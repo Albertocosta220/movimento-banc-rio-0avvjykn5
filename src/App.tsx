@@ -1,8 +1,8 @@
-/* Main App Component - Handles routing (using react-router-dom), query client and other providers - use this file to add all routes */
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import Erro from './components/Erro'
 import Index from './pages/Index'
 import Pendentes from './pages/Pendentes'
 import Lancamentos from './pages/Lancamentos'
@@ -18,15 +18,17 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Index />} />
-          <Route path="/pendentes" element={<Pendentes />} />
-          <Route path="/lancamentos" element={<Lancamentos />} />
-          <Route path="/historico" element={<Historico />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Erro>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Index />} />
+            <Route path="/pendentes" element={<Pendentes />} />
+            <Route path="/lancamentos" element={<Lancamentos />} />
+            <Route path="/historico" element={<Historico />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Erro>
     </TooltipProvider>
   </BrowserRouter>
 )

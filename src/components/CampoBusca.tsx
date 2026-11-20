@@ -22,6 +22,7 @@ import {
 } from '@/lib/engine'
 
 const COR_FONTE: Record<Candidato['fonte'], string> = {
+  contrapartida: 'bg-emerald-100 text-emerald-800',
   clifor: 'bg-blue-100 text-blue-800',
   historico: 'bg-green-100 text-green-800',
   cnpj: 'bg-purple-100 text-purple-800',
@@ -30,6 +31,7 @@ const COR_FONTE: Record<Candidato['fonte'], string> = {
 }
 
 const NOME_FONTE: Record<Candidato['fonte'], string> = {
+  contrapartida: 'Partida/Contra',
   clifor: 'Cli-For',
   historico: 'Histórico',
   cnpj: 'CNPJ',
@@ -61,11 +63,13 @@ export default function CampoBusca({ estado, linha, campo, aoEscolher }: Props) 
     if (!termo.trim() || termo.trim().length < 2)
       return [] as Array<{ valor: string; rotulo: string; detalhe: string }>
     if (campo === 'Registro cc') {
-      return buscarPlanoContas(indice, termo, 25).map((c) => ({
-        valor: String(c.reduzida ?? ''),
-        rotulo: `${c.reduzida ?? '—'} · ${c.descricao ?? c.conta ?? '—'}`,
-        detalhe: c.grupo ?? '',
-      }))
+      return buscarPlanoContas(indice, termo, 25)
+        .filter((c) => c.reduzida !== null && Number(c.reduzida) > 0)
+        .map((c) => ({
+          valor: String(c.reduzida ?? ''),
+          rotulo: `${c.reduzida ?? '—'} · ${c.descricao ?? c.conta ?? '—'}`,
+          detalhe: c.grupo ?? '',
+        }))
     }
     if (campo === 'CNPJ/CPF' || campo === 'Destino') {
       return buscarCliFor(indice, termo, 25).map((c) => ({

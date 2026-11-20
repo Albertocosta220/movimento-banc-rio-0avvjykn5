@@ -13,6 +13,7 @@
 import { norm, digits, isEmpty, tokens } from './normalize'
 import { buildBases, contaDo, normVal, pick, type Bases } from './keys'
 import { buildNameIndex, matchRazaoSocial, type IndiceNomes } from './routines'
+import { contaDaContrapartida, validarRegistro } from './registro'
 import type { Campo, CliFor, ContaPlano, LinhaBD } from './types'
 import type { EstadoApp } from './estado'
 
@@ -20,7 +21,7 @@ export interface Candidato {
   valor: string
   motivo: string
   forca: number // 0..1
-  fonte: 'clifor' | 'historico' | 'cnpj' | 'plano' | 'lista'
+  fonte: 'contrapartida' | 'clifor' | 'historico' | 'cnpj' | 'plano' | 'lista'
   extra?: string
 }
 
@@ -188,6 +189,35 @@ export function candidatosPara(estado: EstadoApp, linha: LinhaBD, campo: Campo):
   const cliDaLinha = cnpjLinha.length >= 11 ? cliPorCnpj.get(cnpjLinha) : undefined
   const match = matchRazaoSocial(linha.t, nomes)
 
+  // --- 0. Contrapartida: a Partida (saída) ou a Contra (entrada) ---
+  // Regra do Alberto, medida nos 21.959 lançamentos: 99,7% de acerto.
+  // Vem primeiro porque é a referência mais forte que existe para o Registro cc.
+  if (campo === 'Registro cc') {
+    const cp = contaDaContrapartida(linha)
+    if (cp) {
+      const desc = descricaoConta(indice, cp.valor)
+      if (desc) {
+        add({
+          valor: String(cp.valor),
+          motivo:
+            cp.via === 'partida'
+              ? `saída: o Registro cc é a Partida (AD) — ${cp.valor}`
+              : `entrada: o Registro cc é a Contra (AE) — ${cp.valor}`,
+          forca: 0.99,
+          fonte: 'contrapartida',
+          extra: desc,
+        })
+      } else {
+        add({
+          valor: String(cp.valor),
+          motivo: `contrapartida (${cp.via === 'partida' ? 'AD' : 'AE'}), mas a conta não está no Plano de Contas`,
+          forca: 0.35,
+          fonte: 'contrapartida',
+        })
+      }
+    }
+  }
+
   // --- 1. Cli-For pela razão social ---
   if (match) {
     if (campo === 'CNPJ/CPF') {
@@ -307,13 +337,9 @@ export function conferirEscolha(
   valor: string,
 ): { ok: boolean; aviso?: string } {
   if (campo === 'Registro cc') {
-    const n = Number(valor)
-    if (!Number.isFinite(n))
-      return { ok: false, aviso: 'Registro cc precisa ser um número de conta.' }
-    const c = indice.planoPorReduzida.get(Math.trunc(n))
-    if (!c)
-      return { ok: true, aviso: 'Essa conta não aparece no Plano de Contas — confira a reduzida.' }
-    return { ok: true, aviso: `conta ${Math.trunc(n)}: ${c.descricao ?? c.conta ?? '—'}` }
+    // O Registro cc é validado pelo Plano de Contas: precisa existir como reduzida.
+    const v = validarRegistro(indice, valor)
+    return { ok: v.ok, aviso: v.aviso }
   }
   if (campo === 'CNPJ/CPF') {
     const d = digits(valor)

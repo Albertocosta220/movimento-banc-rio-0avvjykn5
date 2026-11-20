@@ -174,11 +174,15 @@ export async function lerPlanilha(
       const nomeRaw = (abaCli[`C${row}`] as Celula)?.v
       const cnpj = String(cnpjRaw ?? '').replace(/\D/g, '')
       if (cnpj.length < 11 || !nomeRaw) continue
+      // ATENÇÃO às colunas (cabeçalho real da aba Cli-For):
+      //   B = CNPJ/CPF · C = NOME · Q = EMAIL · R = CONTACLIENTE · S = CONTAFORNECEDOR
+      // A conta do cliente é R (17) e a do fornecedor é S (18). Ler Q/R aqui
+      // devolvia e-mail no lugar da conta e corrompia todo o Registro cc.
       cliFor.push({
         cnpj,
         nome: String(nomeRaw),
-        cli: numero((abaCli[`Q${row}`] as Celula)?.v),
-        forn: numero((abaCli[`R${row}`] as Celula)?.v),
+        cli: numero((abaCli[`R${row}`] as Celula)?.v),
+        forn: numero((abaCli[`S${row}`] as Celula)?.v),
       })
     }
   }
