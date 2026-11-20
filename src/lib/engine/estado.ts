@@ -1,4 +1,9 @@
-// Estado da sessão: planilha carregada, resultado das rotinas e decisões da revisão.
+// Estado em memória do app.
+//
+// Antes o estado ia para o sessionStorage e, com 21.959 lançamentos, estourava a
+// cota de ~5 MB: o setItem lançava, o erro era engolido e a navegação perdia tudo
+// — a tela voltava vazia. Agora vive em memória, com store mínimo e assinatura.
+import { useSyncExternalStore } from 'react'
 import type { LinhaBD, CliFor, Resultado, Campo } from './types'
 
 export interface EstadoApp {
@@ -6,6 +11,7 @@ export interface EstadoApp {
   bd: LinhaBD[]
   cliFor: CliFor[]
   resultado: Resultado
+  executadoEm: string
 }
 
 export interface Decisao {
@@ -14,39 +20,61 @@ export interface Decisao {
   valor: string
 }
 
-const CHAVE_ESTADO = 'movimento:estado'
-const CHAVE_DECISOES = 'movimento:decisoes'
+type Ouvinte = () => void
 
-export function salvarEstado(e: EstadoApp): void {
-  try {
-    sessionStorage.setItem(CHAVE_ESTADO, JSON.stringify(e))
-  } catch {
-    // planilha grande demais para o sessionStorage: segue só em memória
+let versao = 0
+let estado: EstadoApp | null = null
+let decisoes: Record<string, Decisao> = {}
+const ouvintes = new Set<Ouvinte>()
+
+function notificar(): void {
+  versao++
+  for (const o of ouvintes) o()
+}
+
+function inscrever(o: Ouvinte): () => void {
+  ouvintes.add(o)
+  return () => {
+    ouvintes.delete(o)
   }
 }
 
-export function lerEstado(): EstadoApp | null {
-  try {
-    const raw = sessionStorage.getItem(CHAVE_ESTADO)
-    return raw ? (JSON.parse(raw) as EstadoApp) : null
-  } catch {
-    return null
-  }
+export function definirEstado(e: EstadoApp | null): void {
+  estado = e
+  notificar()
 }
 
-export function lerDecisoes(): Record<string, Decisao> {
-  try {
-    return JSON.parse(sessionStorage.getItem(CHAVE_DECISOES) ?? '{}') as Record<string, Decisao>
-  } catch {
-    return {}
-  }
+export function definirDecisao(d: Decisao): void {
+  decisoes = { ...decisoes, [`${d.linha}|${d.campo}`]: d }
+  notificar()
 }
 
-export function salvarDecisoes(d: Record<string, Decisao>): void {
-  sessionStorage.setItem(CHAVE_DECISOES, JSON.stringify(d))
+export function removerDecisao(linha: number, campo: Campo): void {
+  const proximo = { ...decisoes }
+  delete proximo[`${linha}|${campo}`]
+  decisoes = proximo
+  notificar()
 }
 
-export function limparSessao(): void {
-  sessionStorage.removeItem(CHAVE_ESTADO)
-  sessionStorage.removeItem(CHAVE_DECISOES)
+export function definirDecisoesEmLote(novas: Decisao[]): void {
+  const proximo = { ...decisoes }
+  for (const d of novas) proximo[`${d.linha}|${d.campo}`] = d
+  decisoes = proximo
+  notificar()
+}
+
+export function limparTudo(): void {
+  estado = null
+  decisoes = {}
+  notificar()
+}
+
+// Hook único: estado + decisões, com re-render a cada alteração.
+export function useApp(): { estado: EstadoApp | null; decisoes: Record<string, Decisao> } {
+  useSyncExternalStore(
+    inscrever,
+    () => versao,
+    () => 0,
+  )
+  return { estado, decisoes }
 }

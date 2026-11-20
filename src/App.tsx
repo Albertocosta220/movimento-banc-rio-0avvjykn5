@@ -4,9 +4,9 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Index from './pages/Index'
-import Revisao from './pages/Revisao'
+import Pendentes from './pages/Pendentes'
 import Lancamentos from './pages/Lancamentos'
-import Exportar from './pages/Exportar'
+import Historico from './pages/Historico'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 
@@ -21,9 +21,9 @@ const App = () => (
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Index />} />
-          <Route path="/revisao" element={<Revisao />} />
+          <Route path="/pendentes" element={<Pendentes />} />
           <Route path="/lancamentos" element={<Lancamentos />} />
-          <Route path="/exportar" element={<Exportar />} />
+          <Route path="/historico" element={<Historico />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>

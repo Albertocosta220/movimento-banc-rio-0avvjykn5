@@ -1,17 +1,20 @@
-// Leitura da planilha .xlsm/.xlsx no navegador: extrai BD e Cli-For.
-// Usa SheetJS carregado sob demanda, para não pesar o bundle inicial.
+// Leitura da planilha no navegador: BD e Cli-For.
+// `sheetRows` corta a leitura em 21.991 linhas — a aba GPT cache tem 739 mil
+// linhas e é a causa da lentidão ao abrir o arquivo.
 import type { LinhaBD, CliFor } from './types'
 
-type Celula = { v?: unknown; w?: string } | undefined
+type Celula = { v?: unknown; w?: string; f?: string } | undefined
 
 interface Aba {
-  [endereco: string]: { v?: unknown; w?: string }
+  [endereco: string]: { v?: unknown; w?: string; f?: string }
 }
 
 interface Livro {
   SheetNames: string[]
   Sheets: Record<string, Aba>
 }
+
+const MAX_LINHAS = 21991
 
 function texto(v: unknown): string | null {
   if (v === null || v === undefined) return null
@@ -27,7 +30,10 @@ function numero(v: unknown): number | null {
 
 function dataISO(v: unknown): string | null {
   if (!v) return null
-  if (v instanceof Date) return v.toISOString().slice(0, 10)
+  if (v instanceof Date) {
+    const d = new Date(v.getTime() + v.getTimezoneOffset() * 60000)
+    return d.toISOString().slice(0, 10)
+  }
   if (typeof v === 'number') {
     const ms = Math.round((v - 25569) * 86400 * 1000)
     const d = new Date(ms)
@@ -60,14 +66,25 @@ export interface Importado {
   nomeArquivo: string
 }
 
-export async function lerPlanilha(file: File): Promise<Importado> {
+export async function lerPlanilha(
+  file: File,
+  aoProgredir?: (etapa: string) => void,
+): Promise<Importado> {
+  aoProgredir?.('Lendo o arquivo…')
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
-  const wb = XLSX.read(buffer, { type: 'array', cellDates: true }) as unknown as Livro
+
+  aoProgredir?.('Abrindo as abas BD e Cli-For…')
+  const wb = XLSX.read(buffer, {
+    type: 'array',
+    cellDates: true,
+    sheetRows: MAX_LINHAS,
+  }) as unknown as Livro
 
   const abaBD = wb.Sheets.BD
   if (!abaBD) throw new Error('A planilha precisa ter a aba "BD".')
 
+  aoProgredir?.('Lendo os lançamentos…')
   const bd: LinhaBD[] = []
   for (let row = 32; row <= 21990; row++) {
     const c: Record<string, unknown> = {}
@@ -100,6 +117,7 @@ export async function lerPlanilha(file: File): Promise<Importado> {
     })
   }
 
+  aoProgredir?.('Lendo clientes e fornecedores…')
   const cliFor: CliFor[] = []
   const abaCli = wb.Sheets['Cli-For']
   if (abaCli) {

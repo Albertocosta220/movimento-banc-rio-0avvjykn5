@@ -1,0 +1,213 @@
+// Banco de dados local (IndexedDB).
+//
+// Por que IndexedDB e não o backend do Skip: são 21.959 lançamentos bancários.
+// Aqui eles ficam no navegador do dono — não saem da máquina, não pagam latência
+// de rede e continuam disponíveis entre sessões. O banco guarda o retrato de cada
+// lançamento (chave = seq) e o histórico de tudo que mudou.
+import type { LancamentoGravado, Evento } from './sincronizar'
+
+const BANCO = 'movimento-bancario'
+const VERSAO = 1
+const LOJA_LANC = 'lancamentos'
+const LOJA_HIST = 'historico'
+const LOJA_META = 'meta'
+
+export interface RegistroHistorico {
+  id?: number
+  lote: string
+  quando: string
+  chave: string
+  tipo: 'inserido' | 'alterado' | 'excluido'
+  campo: string
+  valorAnterior: string | null
+  valorNovo: string | null
+  linhaAntiga: number | null
+  linhaNova: number | null
+}
+
+let promessa: Promise<IDBDatabase> | null = null
+
+function abrir(): Promise<IDBDatabase> {
+  if (promessa) return promessa
+  promessa = new Promise((resolve, reject) => {
+    const req = indexedDB.open(BANCO, VERSAO)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      if (!db.objectStoreNames.contains(LOJA_LANC)) {
+        const s = db.createObjectStore(LOJA_LANC, { keyPath: 'chave' })
+        s.createIndex('linha', 'linha')
+        s.createIndex('data', 'data')
+        s.createIndex('empresa', 'empresa')
+      }
+      if (!db.objectStoreNames.contains(LOJA_HIST)) {
+        const s = db.createObjectStore(LOJA_HIST, { keyPath: 'id', autoIncrement: true })
+        s.createIndex('lote', 'lote')
+        s.createIndex('chave', 'chave')
+        s.createIndex('tipo', 'tipo')
+        s.createIndex('quando', 'quando')
+      }
+      if (!db.objectStoreNames.contains(LOJA_META)) {
+        db.createObjectStore(LOJA_META, { keyPath: 'chave' })
+      }
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error ?? new Error('Falha ao abrir o banco local'))
+  })
+  return promessa
+}
+
+function transacao<T>(
+  lojas: string[],
+  modo: IDBTransactionMode,
+  fn: (tx: IDBTransaction) => Promise<T> | T,
+): Promise<T> {
+  return abrir().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const tx = db.transaction(lojas, modo)
+        // Guarda a promessa do trabalho e só resolve no oncomplete, depois dela.
+        // Resolver no oncomplete sem esperar aqui perderia o resultado (corrida
+        // entre o microtask do .then e o evento de complete).
+        const trabalho = Promise.resolve(fn(tx))
+        trabalho.catch(() => {
+          /* o erro real vem do tx.onerror/onabort */
+        })
+        tx.oncomplete = () => {
+          trabalho.then(resolve, reject)
+        }
+        tx.onerror = () => reject(tx.error ?? new Error('Falha na transação'))
+        tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'))
+      }),
+  )
+}
+
+function pedido<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+// ---------- lançamentos ----------
+
+export async function todosLancamentos(): Promise<LancamentoGravado[]> {
+  return transacao([LOJA_LANC], 'readonly', (tx) =>
+    pedido(tx.objectStore(LOJA_LANC).getAll() as IDBRequest<LancamentoGravado[]>),
+  )
+}
+
+export async function contarLancamentos(): Promise<number> {
+  return transacao([LOJA_LANC], 'readonly', (tx) => pedido(tx.objectStore(LOJA_LANC).count()))
+}
+
+export async function gravarLancamentos(lancamentos: LancamentoGravado[]): Promise<void> {
+  if (lancamentos.length === 0) return
+  await transacao([LOJA_LANC], 'readwrite', (tx) => {
+    const store = tx.objectStore(LOJA_LANC)
+    for (const l of lancamentos) store.put(l)
+  })
+}
+
+export async function excluirLancamentos(chaves: string[]): Promise<void> {
+  if (chaves.length === 0) return
+  await transacao([LOJA_LANC], 'readwrite', (tx) => {
+    const store = tx.objectStore(LOJA_LANC)
+    for (const c of chaves) store.delete(c)
+  })
+}
+
+// Marca como excluído sem apagar, para o histórico continuar coerente.
+export async function marcarExcluidos(chaves: string[]): Promise<void> {
+  if (chaves.length === 0) return
+  await transacao([LOJA_LANC], 'readwrite', (tx) => {
+    const store = tx.objectStore(LOJA_LANC)
+    for (const c of chaves) {
+      const req = store.get(c) as IDBRequest<LancamentoGravado | undefined>
+      req.onsuccess = () => {
+        const atual = req.result
+        if (atual) store.put({ ...atual, excluido: true, hash: `${atual.hash}-x` })
+      }
+    }
+  })
+}
+
+// ---------- histórico ----------
+
+export async function gravarEventos(lote: string, eventos: Evento[]): Promise<void> {
+  if (eventos.length === 0) return
+  const quando = new Date().toISOString()
+  await transacao([LOJA_HIST], 'readwrite', (tx) => {
+    const store = tx.objectStore(LOJA_HIST)
+    for (const e of eventos) {
+      const reg: RegistroHistorico = {
+        lote,
+        quando,
+        chave: e.chave,
+        tipo: e.tipo,
+        campo: e.campo,
+        valorAnterior: e.valorAnterior,
+        valorNovo: e.valorNovo,
+        linhaAntiga: e.linhaAntiga ?? null,
+        linhaNova: e.linhaNova ?? null,
+      }
+      store.add(reg)
+    }
+  })
+}
+
+export async function historicoPorLote(lote: string): Promise<RegistroHistorico[]> {
+  return transacao([LOJA_HIST], 'readonly', (tx) =>
+    pedido(tx.objectStore(LOJA_HIST).index('lote').getAll(lote) as IDBRequest<RegistroHistorico[]>),
+  )
+}
+
+export async function historicoRecente(limite = 500): Promise<RegistroHistorico[]> {
+  return transacao(
+    [LOJA_HIST],
+    'readonly',
+    (tx) =>
+      new Promise<RegistroHistorico[]>((resolve, reject) => {
+        const out: RegistroHistorico[] = []
+        const req = tx.objectStore(LOJA_HIST).index('quando').openCursor(null, 'prev')
+        req.onsuccess = () => {
+          const cur = req.result
+          if (!cur || out.length >= limite) {
+            resolve(out)
+            return
+          }
+          out.push(cur.value as RegistroHistorico)
+          cur.continue()
+        }
+        req.onerror = () => reject(req.error)
+      }),
+  )
+}
+
+export async function contarHistorico(): Promise<number> {
+  return transacao([LOJA_HIST], 'readonly', (tx) => pedido(tx.objectStore(LOJA_HIST).count()))
+}
+
+// ---------- meta ----------
+
+export async function lerMeta<T>(chave: string): Promise<T | null> {
+  const r = await transacao([LOJA_META], 'readonly', (tx) =>
+    pedido(
+      tx.objectStore(LOJA_META).get(chave) as IDBRequest<{ chave: string; valor: T } | undefined>,
+    ),
+  )
+  return r ? r.valor : null
+}
+
+export async function gravarMeta<T>(chave: string, valor: T): Promise<void> {
+  await transacao([LOJA_META], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_META).put({ chave, valor })
+  })
+}
+
+export async function limparBanco(): Promise<void> {
+  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_LANC).clear()
+    tx.objectStore(LOJA_HIST).clear()
+    tx.objectStore(LOJA_META).clear()
+  })
+}

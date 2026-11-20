@@ -1,14 +1,23 @@
-// Pipeline: encadeia as três rotinas sem sobreposição e devolve o resumo.
+// Pipeline: roda as três rotinas em sequência e devolve o resultado.
 import { buildBases, getField, normVal } from './keys'
 import { rotina1, rotina2, rotina3 } from './routines'
 import { CAMPOS, type Campo, type CliFor, type LinhaBD, type Resultado } from './types'
 
 export * from './types'
 export { norm, digits, isEmpty, tokens } from './normalize'
-export { pick, normVal } from './keys'
+export { pick, normVal, getField, setField } from './keys'
 export { rotina1, rotina2, rotina3, matchRazaoSocial, buildNameIndex } from './routines'
-export { lerEstado, salvarEstado, lerDecisoes, salvarDecisoes, limparSessao } from './estado'
+export {
+  useApp,
+  definirEstado,
+  definirDecisao,
+  removerDecisao,
+  definirDecisoesEmLote,
+  limparTudo,
+} from './estado'
 export type { EstadoApp, Decisao } from './estado'
+export { bdResolvida, linhasPendentes, mapaAplicacoes, resumoTratamento } from './aplicar'
+export type { LinhaResolvida, ValorAplicado, Origem } from './aplicar'
 
 export function processar(bd: LinhaBD[], cliFor: CliFor[]): Resultado {
   const bases = buildBases(bd, cliFor)
@@ -31,24 +40,21 @@ export function processar(bd: LinhaBD[], cliFor: CliFor[]): Resultado {
     {} as Record<Campo, number>,
   )
 
-  const deduzidos = r1.filter((x) => x.status === 'deduzido').length + r2.length
-  const conflitos = r1.filter((x) => x.status === 'conflito').length
-
   return {
     rotina1: r1,
     rotina2: r2,
     rotina3: r3,
     resumo: {
       total: bd.length,
-      deduzidos,
-      conflitos,
+      deduzidos: r1.filter((x) => x.status === 'deduzido').length + r2.length,
+      conflitos: r1.filter((x) => x.status === 'conflito').length,
       pendentes: r3.length,
       porCampo,
     },
   }
 }
 
-// Listas para os campos: valores já usados na BD, do mais frequente ao menos frequente.
+// Listas para os campos: valores já usados na BD, do mais frequente ao menos.
 export function listasPorCampo(bd: LinhaBD[]): Record<Campo, string[]> {
   const contagem = {} as Record<Campo, Map<string, number>>
   const original = new Map<string, unknown>()

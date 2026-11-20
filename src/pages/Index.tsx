@@ -1,154 +1,269 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
-import { ArrowRight, FileSpreadsheet, Sparkles, AlertTriangle, ListChecks } from 'lucide-react'
-import { processar } from '@/lib/engine'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Database,
+  FileSpreadsheet,
+  Loader2,
+  PlusCircle,
+  PencilLine,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { processar, useApp, definirEstado, limparTudo } from '@/lib/engine'
 import { lerPlanilha } from '@/lib/engine/importar'
-import { lerEstado, salvarEstado, type EstadoApp } from '@/lib/engine/estado'
+import { resumoTratamento } from '@/lib/engine/aplicar'
+import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
+import type { ResumoSync } from '@/lib/engine/db-bridge'
 
 export default function Index() {
-  const [estado, setEstado] = useState<EstadoApp | null>(null)
-  const [carregando, setCarregando] = useState(false)
+  const { estado, decisoes } = useApp()
+  const [etapa, setEtapa] = useState<string>('')
   const [erro, setErro] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [sync, setSync] = useState<ResumoSync | null>(null)
+  const [noBanco, setNoBanco] = useState<number | null>(null)
+  const [ultima, setUltima] = useState<{ lote: string; quando: string } | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const salvo = lerEstado()
-    if (salvo) setEstado(salvo)
+    void (async () => {
+      setNoBanco(await contarLancamentos())
+      const u = await ultimaSincronizacao()
+      setUltima(u ? { lote: u.lote, quando: u.quando } : null)
+    })()
   }, [])
 
-  async function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setCarregando(true)
+  async function importar(file: File) {
+    setOcupado(true)
     setErro(null)
+    setSync(null)
     try {
-      const { bd, cliFor, nomeArquivo } = await lerPlanilha(file)
-      const resultado = processar(bd, cliFor)
-      const novo: EstadoApp = { nomeArquivo, bd, cliFor, resultado }
-      salvarEstado(novo)
-      setEstado(novo)
+      const { bd, cliFor, nomeArquivo } = await lerPlanilha(file, setEtapa)
+
+      setEtapa('Comparando com o banco…')
+      await new Promise((r) => setTimeout(r, 30))
+      const resultado = await sincronizar(bd, true)
+      setSync(resultado)
+
+      setEtapa('Rodando as rotinas 1, 2 e 3…')
+      await new Promise((r) => setTimeout(r, 30))
+      const rotinas = processar(bd, cliFor)
+
+      definirEstado({
+        nomeArquivo,
+        bd,
+        cliFor,
+        resultado: rotinas,
+        executadoEm: new Date().toISOString(),
+      })
+      setNoBanco(await contarLancamentos())
+      setEtapa('')
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Não foi possível ler a planilha.')
     } finally {
-      setCarregando(false)
+      setOcupado(false)
     }
   }
 
-  const r = estado?.resultado
+  function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    if (f) void importar(f)
+    e.target.value = ''
+  }
+
+  // Aviso de sincronização, quando houve diferença
+  const avisoSync = sync && (
+    <Card className="mt-4">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Database className="h-4 w-4" /> O que mudou desde a última importação
+        </CardTitle>
+        <CardDescription>
+          {sync.primeiraImportacao
+            ? 'Primeira importação: todos os lançamentos foram gravados no banco.'
+            : `${sync.inalterados.toLocaleString('pt-BR')} lançamentos já estavam iguais e não foram reimportados.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        <Badge className="bg-green-100 text-green-800">
+          <PlusCircle className="mr-1 h-3 w-3" /> {sync.inseridos.length} inseridos
+        </Badge>
+        <Badge className="bg-amber-100 text-amber-800">
+          <PencilLine className="mr-1 h-3 w-3" /> {sync.alterados.length} alterados
+        </Badge>
+        <Badge className="bg-red-100 text-red-800">
+          <Trash2 className="mr-1 h-3 w-3" /> {sync.excluidos.length} excluídos
+        </Badge>
+        <Badge variant="outline">
+          Banco: {sync.totalBancoAntes.toLocaleString('pt-BR')} →{' '}
+          {sync.totalBancoDepois.toLocaleString('pt-BR')}
+        </Badge>
+        <Button asChild size="sm" variant="ghost">
+          <Link to="/historico">
+            Ver histórico <ArrowRight className="ml-1 h-3 w-3" />
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+
+  if (!estado) {
+    return (
+      <div className="mx-auto w-full max-w-2xl px-4 py-16">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Movimento Bancário</h1>
+          <p className="mt-2 text-slate-600">
+            Importe a planilha. O sistema roda as três rotinas e mostra apenas o que falta tratar.
+          </p>
+        </div>
+
+        <Card>
+          <CardContent className="space-y-4 pt-6">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={ocupado}
+              className="flex w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-12 transition hover:border-slate-400 hover:bg-slate-100 disabled:opacity-60"
+            >
+              {ocupado ? (
+                <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+              ) : (
+                <Upload className="h-10 w-10 text-slate-400" />
+              )}
+              <span className="text-base font-medium text-slate-800">
+                {ocupado ? 'Processando…' : 'Escolher a planilha (.xlsm)'}
+              </span>
+              <span className="text-sm text-slate-500">
+                Lida no seu navegador — o arquivo não sai do seu computador
+              </span>
+            </button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".xlsm,.xlsx"
+              onChange={aoEscolher}
+              className="hidden"
+            />
+
+            {etapa && <p className="text-center text-sm text-slate-500">{etapa}</p>}
+            {erro && (
+              <p className="rounded-md bg-red-50 p-3 text-center text-sm font-medium text-red-700">
+                {erro}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between border-t pt-4 text-sm text-slate-500">
+              <span>
+                <Database className="mr-1 inline h-3 w-3" />
+                {noBanco === null
+                  ? 'Consultando o banco…'
+                  : noBanco === 0
+                    ? 'Banco vazio'
+                    : `${noBanco.toLocaleString('pt-BR')} lançamentos no banco`}
+              </span>
+              {ultima && (
+                <Link to="/historico" className="text-slate-500 underline hover:text-slate-900">
+                  última: {new Date(ultima.quando).toLocaleDateString('pt-BR')}
+                </Link>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {avisoSync}
+      </div>
+    )
+  }
+
+  const r = estado.resultado
+  const resumo = resumoTratamento(estado, decisoes)
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Movimento Bancário</h1>
-        <p className="mt-2 text-slate-600">
-          Preenchimento dos campos vazios da aba BD em três rotinas: mesmo Complemento planilha,
-          razão social com CNPJ e, por último, revisão manual.
-        </p>
+    <div className="mx-auto w-full max-w-3xl px-4 py-12">
+      <header className="mb-8 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Movimento Bancário</h1>
+          <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
+            <FileSpreadsheet className="h-4 w-4" /> {estado.nomeArquivo}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/historico">Histórico</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              limparTudo()
+              setSync(null)
+              void (async () => {
+                setNoBanco(await contarLancamentos())
+              })()
+            }}
+          >
+            Trocar planilha
+          </Button>
+        </div>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" />
-            Carregar a planilha
-          </CardTitle>
-          <CardDescription>
-            Envie o arquivo .xlsm do Movimento Bancário. As abas BD e Cli-For são lidas no seu
-            navegador — nada é enviado para fora.
+      <Card className="border-green-200 bg-green-50/50">
+        <CardHeader className="pb-3">
+          <CardDescription className="flex items-center gap-2 text-green-800">
+            <CheckCircle2 className="h-4 w-4" /> Rotinas 1, 2 e 3 executadas
           </CardDescription>
+          <CardTitle className="text-4xl">
+            {resumo.pendentes.toLocaleString('pt-BR')}
+            <span className="ml-2 text-base font-normal text-slate-600">
+              {resumo.pendentes === 1
+                ? 'lançamento precisa de você'
+                : 'lançamentos precisam de você'}
+            </span>
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <input
-            type="file"
-            accept=".xlsm,.xlsx"
-            onChange={aoEscolher}
-            disabled={carregando}
-            className="block w-full cursor-pointer rounded-md border border-slate-300 bg-white p-2 text-sm file:mr-4 file:rounded-md file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700"
-          />
-          {carregando && (
-            <div className="space-y-2">
-              <Progress value={undefined} className="h-2" />
-              <p className="text-sm text-slate-500">Lendo a planilha e rodando as três rotinas…</p>
-            </div>
-          )}
-          {erro && <p className="text-sm font-medium text-red-600">{erro}</p>}
-          {estado && (
-            <p className="text-sm text-slate-500">
-              <span className="font-medium text-slate-700">{estado.nomeArquivo}</span> —{' '}
-              {r?.resumo.total} lançamentos carregados.
-            </p>
-          )}
+        <CardContent className="space-y-3">
+          <p className="text-sm text-slate-600">
+            {resumo.resolvidas.toLocaleString('pt-BR')} de {resumo.total.toLocaleString('pt-BR')}{' '}
+            lançamentos já estão completos. Restam{' '}
+            <strong>{resumo.camposPendentes.toLocaleString('pt-BR')}</strong> campos vazios.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+              Deduzidos: {r.resumo.deduzidos}
+            </Badge>
+            <Badge variant="secondary" className="bg-amber-100 text-amber-800">
+              Conflitos: {r.resumo.conflitos}
+            </Badge>
+            <Badge variant="secondary" className="bg-purple-100 text-purple-800">
+              Aguardando você: {r.resumo.pendentes}
+            </Badge>
+          </div>
         </CardContent>
       </Card>
 
-      {r && (
-        <>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1">
-                  <Sparkles className="h-4 w-4" /> Rotinas 1 e 2
-                </CardDescription>
-                <CardTitle className="text-3xl">{r.resumo.deduzidos}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-500">valores deduzidos e prontos para aplicar</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1">
-                  <AlertTriangle className="h-4 w-4" /> Conflitos
-                </CardDescription>
-                <CardTitle className="text-3xl">{r.resumo.conflitos}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-500">mesma descrição com valores diferentes</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1">
-                  <ListChecks className="h-4 w-4" /> Revisão manual
-                </CardDescription>
-                <CardTitle className="text-3xl">{r.resumo.pendentes}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-500">campos que nunca apareceram preenchidos</p>
-              </CardContent>
-            </Card>
-          </div>
+      {avisoSync}
 
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>Pendências por campo</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {Object.entries(r.resumo.porCampo).map(([campo, qtd]) => (
-                <Badge key={campo} variant="secondary" className="text-sm">
-                  {campo}: {qtd}
-                </Badge>
-              ))}
-            </CardContent>
-          </Card>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <Button asChild size="lg" className="h-20 text-base">
+          <Link to="/pendentes">
+            Tratar pendentes <ArrowRight className="ml-2 h-5 w-5" />
+          </Link>
+        </Button>
+        <Button asChild size="lg" variant="outline" className="h-20 text-base">
+          <Link to="/lancamentos">Lançamentos e exportação</Link>
+        </Button>
+      </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link to="/revisao">
-                Revisar pendências <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link to="/lancamentos">Lançamentos contábeis</Link>
-            </Button>
-            <Button asChild variant="secondary" size="lg">
-              <Link to="/exportar">Aplicar na planilha</Link>
-            </Button>
-          </div>
-        </>
+      {erro && (
+        <p className="mt-4 flex items-start gap-2 rounded-md bg-red-50 p-3 text-sm text-red-700">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {erro}
+        </p>
       )}
     </div>
   )
