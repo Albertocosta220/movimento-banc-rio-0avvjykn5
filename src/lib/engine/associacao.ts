@@ -34,21 +34,31 @@ const CONFIG = {
   minPalavras: 2,
 }
 
-// Palavras do texto, com siglas: "J. B. da Silva" -> ["JB", "SILVA"].
+// Palavras do texto, com siglas: "J. B. da Silva" -> ["JB", "SILVA"]
+// e "JB DA SILVA" -> ["JB", "SILVA"].
+//
+// Detalhe que só o teste com os dados reais mostrou: cortar tudo abaixo de 4 letras
+// fazia "JB" desaparecer, e aí o caso que o Alberto citou não casava com a conta
+// "JB DA SILVA EIRELI ME" do Plano de Contas. Por isso sigla de 2–3 letras escrita
+// em MAIÚSCULA no original é mantida ("JB", "AD"), enquanto minúscula comum
+// ("da", "de", "e") continua descartada pelas palavras de parada.
 export function palavras(texto: unknown, minLetras = CONFIG.minLetras): string[] {
-  const base = String(texto ?? '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9 ]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (!base) return []
+  const bruto = String(texto ?? '')
+  if (!bruto.trim()) return []
+
+  // Palavras na grafia original, para distinguir "JB" (sigla) de "da" (conectivo).
+  const originais = bruto.match(/[A-Za-zÀ-ÿ0-9]+/g) ?? []
 
   const out: string[] = []
   let sigla = ''
-  for (const w of base.split(' ')) {
-    if (!w) continue
+
+  for (const original of originais) {
+    const w = original
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+
+    // letra única vira parte de uma sigla: "J B" -> "JB"
     if (w.length === 1 && /[A-Z]/.test(w)) {
       sigla += w
       continue
@@ -57,11 +67,18 @@ export function palavras(texto: unknown, minLetras = CONFIG.minLetras): string[]
       if (sigla.length >= 2) out.push(sigla)
       sigla = ''
     }
+
     if (PARADAS.has(w)) continue
     if (/^\d+$/.test(w)) continue
-    if (w.length < minLetras) continue
+
+    const maiusculaNoOriginal = original === original.toUpperCase()
+    const siglaCurta =
+      w.length >= 2 && w.length < minLetras && maiusculaNoOriginal && /^[A-Z]+$/.test(w)
+
+    if (w.length < minLetras && !siglaCurta) continue
     out.push(w)
   }
+
   if (sigla.length >= 2) out.push(sigla)
   return [...new Set(out)]
 }
