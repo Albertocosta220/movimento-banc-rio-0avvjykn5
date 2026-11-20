@@ -5,16 +5,19 @@
 // validações e parte das 149 mil fórmulas da BD. E embutir 5 mil registros dentro do
 // código VBA estoura o limite de módulo (~64 KB por procedimento com segurança).
 // Então a macro é pequena e fixa: ela lê um arquivo .csv ao lado e aplica.
+//
+// TODOS os valores deduzidos são gravados, cada um com a cor da sua origem, para o
+// Alberto avaliar depois e alterar o que estiver errado (regra dele).
 import type { Campo } from './types'
 import type { EstadoApp, Decisao } from './estado'
-
-export type OrigemAplicacao = 'rotina1' | 'rotina2' | 'manual'
+import { mapaAplicacoes, CORES_ORIGEM, type Origem } from './aplicar'
 
 export interface Aplicacao {
   linha: number
   campo: Campo
   valor: string
-  origem: OrigemAplicacao
+  origem: Origem
+  probabilidade: number
 }
 
 export const COLUNA: Record<Campo, string> = {
@@ -24,40 +27,40 @@ export const COLUNA: Record<Campo, string> = {
   'Registro cc': 'O',
 }
 
-// Reúne o que deve ser gravado: deduções das rotinas 1 e 2 (nunca os conflitos)
-// mais as decisões manuais, que sempre prevalecem sobre a automática.
+// Cores na planilha, por origem (as mesmas da tela).
+export const RGB_ORIGEM: Record<Origem, [number, number, number]> = {
+  contrapartida: [5, 150, 105],
+  texto: [101, 163, 13],
+  clifor: [2, 132, 199],
+  historico: [13, 148, 136],
+  rotina1: [79, 70, 229],
+  rotina2: [124, 58, 237],
+  manual: [217, 119, 6],
+}
+
+// Tudo o que deve ser gravado: as quatro regras + as sugestões de menor confiança
+// + as decisões do Alberto, que sempre prevalecem.
 export function montarAplicacoes(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
   incluirAutomaticas = true,
 ): Aplicacao[] {
-  const out = new Map<string, Aplicacao>()
-
-  if (incluirAutomaticas) {
-    for (const s of estado.resultado.rotina1) {
-      if (s.status !== 'deduzido') continue
-      const valor = s.valor === null || s.valor === undefined ? '' : String(s.valor)
-      if (valor.trim() === '') continue
-      out.set(`${s.linha}|${s.campo}`, { linha: s.linha, campo: s.campo, valor, origem: 'rotina1' })
-    }
-    for (const s of estado.resultado.rotina2) {
-      const valor = s.valor === null || s.valor === undefined ? '' : String(s.valor)
-      if (valor.trim() === '') continue
-      out.set(`${s.linha}|${s.campo}`, { linha: s.linha, campo: s.campo, valor, origem: 'rotina2' })
-    }
-  }
-
-  for (const d of Object.values(decisoes)) {
-    if (!d.valor || d.valor.trim() === '') continue
-    out.set(`${d.linha}|${d.campo}`, {
-      linha: d.linha,
-      campo: d.campo,
-      valor: d.valor,
-      origem: 'manual',
+  const out: Aplicacao[] = []
+  const apps = mapaAplicacoes(estado, decisoes)
+  for (const [chave, a] of apps) {
+    if (!incluirAutomaticas && a.origem !== 'manual') continue
+    const [linha, campo] = chave.split('|')
+    const valor = a.valor === null || a.valor === undefined ? '' : String(a.valor)
+    if (valor.trim() === '') continue
+    out.push({
+      linha: Number(linha),
+      campo: campo as Campo,
+      valor,
+      origem: a.origem,
+      probabilidade: a.probabilidade,
     })
   }
-
-  return [...out.values()].sort((a, b) => a.linha - b.linha || a.campo.localeCompare(b.campo))
+  return out.sort((a, b) => a.linha - b.linha || a.campo.localeCompare(b.campo))
 }
 
 // ---------- arquivo de dados ----------
@@ -86,7 +89,7 @@ export function gerarDados(apps: Aplicacao[]): string {
 
 // CSV para conferência humana (Excel abre direto, com BOM UTF-8).
 export function gerarCSV(apps: Aplicacao[]): string {
-  const cabecalho = ['Linha BD', 'Coluna', 'Celula', 'Campo', 'Valor', 'Origem']
+  const cabecalho = ['Linha BD', 'Coluna', 'Celula', 'Campo', 'Valor', 'Origem', 'Probabilidade']
   const linhas = apps.map((a) => [
     a.linha,
     COLUNA[a.campo],
@@ -94,6 +97,7 @@ export function gerarCSV(apps: Aplicacao[]): string {
     a.campo,
     `"${a.valor.replace(/"/g, '""')}"`,
     a.origem,
+    `${Math.round(a.probabilidade * 100)}%`,
   ])
   return ['\ufeff' + cabecalho.join(';'), ...linhas.map((l) => l.join(';'))].join('\r\n')
 }
@@ -106,15 +110,29 @@ export function gerarVBA(apps: Aplicacao[]): string {
     return acc
   }, {})
 
+  const casos = (Object.keys(CORES_ORIGEM) as Origem[])
+    .map((o) => {
+      const [r, g, b] = RGB_ORIGEM[o]
+      return `                            Case "${o}": celula.Font.Color = RGB(${r}, ${g}, ${b})`
+    })
+    .join('\n')
+
+  const legenda = (Object.keys(CORES_ORIGEM) as Origem[])
+    .map(
+      (o) =>
+        `'    ${o.padEnd(14)} ${String(porOrigem[o] ?? 0).padStart(6)}   ${CORES_ORIGEM[o].rotulo}`,
+    )
+    .join('\n')
+
   return `Attribute VB_Name = "AplicarBD"
 Option Explicit
 
 ' ===========================================================================
 '  Movimento Bancario - aplicacao das decisoes na aba BD
 '  Gerado em ${agora} | registros: ${apps.length}
-'    rotina 1 (azul):   ${porOrigem.rotina1 ?? 0}
-'    rotina 2 (verde):  ${porOrigem.rotina2 ?? 0}
-'    manual   (roxo):   ${porOrigem.manual ?? 0}
+'
+'  LEGENDA DAS CORES (fonte colorida por origem do valor)
+${legenda}
 '
 '  COMO USAR
 '  1. Salve o arquivo de dados (movimento_dados.txt) na MESMA PASTA da planilha.
@@ -125,9 +143,8 @@ Option Explicit
 '
 '  O QUE ESTA MACRO FAZ
 '  - Grava SOMENTE celulas vazias e que NAO tenham formula (nunca quebra vinculo).
-'  - Colore a fonte por origem: azul rotina 1, verde rotina 2, roxo manual.
+'  - Colore a fonte por origem, conforme a legenda acima.
 '  - Nao altera nenhuma outra celula, formato, aba ou formula.
-'  - Roda em segundos, mesmo com milhares de registros.
 ' ===========================================================================
 
 Public Sub AplicarDecisoesBD()
@@ -151,6 +168,7 @@ Public Sub AplicarDecisoesBD()
     caminho = Application.GetOpenFilename("Arquivo de dados (*.txt),*.txt", , _
               "Escolha o movimento_dados.txt")
     If caminho = "False" Then Exit Sub
+    If caminho = "" Then Exit Sub
 
     Set ws = ThisWorkbook.Worksheets("BD")
 
@@ -183,9 +201,8 @@ Public Sub AplicarDecisoesBD()
                         End If
 
                         Select Case origem
-                            Case "rotina1": celula.Font.Color = RGB(0, 0, 204)
-                            Case "rotina2": celula.Font.Color = RGB(0, 128, 0)
-                            Case Else:      celula.Font.Color = RGB(112, 48, 160)
+${casos}
+                            Case Else:      celula.Font.Color = RGB(0, 0, 204)
                         End Select
                         celula.Font.Bold = True
                         aplicados = aplicados + 1

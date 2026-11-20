@@ -25,7 +25,13 @@ export {
   limparTudo,
 } from './estado'
 export type { EstadoApp, Decisao } from './estado'
-export { bdResolvida, linhasPendentes, mapaAplicacoes, resumoTratamento } from './aplicar'
+export {
+  bdResolvida,
+  linhasPendentes,
+  mapaAplicacoes,
+  resumoTratamento,
+  CORES_ORIGEM,
+} from './aplicar'
 export type { LinhaResolvida, ValorAplicado, Origem } from './aplicar'
 export { carregarDecisoes, salvarDecisao, salvarDecisoesEmLote, desfazerDecisao } from './decisoes'
 export {
@@ -111,6 +117,13 @@ export {
 export type { DeducaoTexto, MapaAssociacao } from './associacao'
 export { indexarContas, contasNoTexto, tokenizar } from './textoConta'
 export type { CasamentoTexto, IndiceTexto, ContaComTokens } from './textoConta'
+export {
+  propostasParaConfirmar,
+  aprovacoesAutomaticas,
+  duvidasParaUsuario,
+  ROTULO_FONTE,
+} from './confirmar'
+export type { Proposta, Sinal, NomeFonte, Faixa } from './confirmar'
 
 // Listas para os campos: valores já usados na BD, do mais frequente ao menos.
 export function listasPorCampo(bd: LinhaBD[]): Record<Campo, string[]> {

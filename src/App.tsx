@@ -7,6 +7,7 @@ import Index from './pages/Index'
 import Pendentes from './pages/Pendentes'
 import Lancamentos from './pages/Lancamentos'
 import Historico from './pages/Historico'
+import Revisao from './pages/Revisao'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 
@@ -25,6 +26,7 @@ const App = () => (
             <Route path="/pendentes" element={<Pendentes />} />
             <Route path="/lancamentos" element={<Lancamentos />} />
             <Route path="/historico" element={<Historico />} />
+            <Route path="/revisao" element={<Revisao />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
