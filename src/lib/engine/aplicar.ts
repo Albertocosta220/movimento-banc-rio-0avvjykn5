@@ -4,7 +4,7 @@
 // conforme a origem/probabilidade, para ele avaliar depois e alterar o que estiver
 // errado. Então aqui entram as três rotinas e também as sugestões de menor confiança:
 // nada fica de fora só por ser incerto — fica marcado.
-import { CAMPOS, type Campo, type LinhaBD } from './types'
+import { CAMPOS, CAMPOS_OBRIGATORIOS, type Campo, type LinhaBD } from './types'
 import { getField, setField } from './keys'
 import type { EstadoApp, Decisao } from './estado'
 
@@ -176,7 +176,9 @@ export function bdResolvida(
         linha.origemPorCampo[campo] = aplicado.origem
         linha.probabilidadePorCampo[campo] = aplicado.probabilidade
         linha.motivoPorCampo[campo] = aplicado.motivo
-      } else {
+      } else if (CAMPOS_OBRIGATORIOS.includes(campo)) {
+        // Só vira pendência o que é obrigatório: CNPJ/CPF fica de fora porque
+        // despesas e receitas podem não ter fornecedor nem cliente.
         linha.pendentes.push(campo)
       }
     }
@@ -203,6 +205,7 @@ export function resumoTratamento(
   camposPendentes: number
   porOrigem: Record<Origem, number>
   porCampo: Record<Campo, number>
+  cnpjOpcional: number
 } {
   const linhas = bdResolvida(estado, decisoes)
   let pendentes = 0
@@ -222,6 +225,7 @@ export function resumoTratamento(
     'CNPJ/CPF': 0,
     'Registro cc': 0,
   }
+  let cnpjOpcional = 0
 
   for (const l of linhas) {
     if (l.pendentes.length > 0) {
@@ -234,6 +238,11 @@ export function resumoTratamento(
     }
   }
 
+  // Quantos lançamentos têm CNPJ vazio e nada mais faltando: contam como resolvidos.
+  for (const l of linhas) {
+    if (l.pendentes.length === 0 && vazioValor(l.n)) cnpjOpcional++
+  }
+
   return {
     total: linhas.length,
     resolvidas: linhas.length - pendentes,
@@ -241,5 +250,10 @@ export function resumoTratamento(
     camposPendentes: campos,
     porOrigem,
     porCampo,
+    cnpjOpcional,
   }
+}
+
+function vazioValor(v: unknown): boolean {
+  return v === null || v === undefined || String(v).trim() === ''
 }

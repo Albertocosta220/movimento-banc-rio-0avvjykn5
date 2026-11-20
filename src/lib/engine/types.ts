@@ -6,6 +6,18 @@ export type Campo = 'TP Movimentos' | 'Destino' | 'CNPJ/CPF' | 'Registro cc'
 
 export const CAMPOS: Campo[] = ['TP Movimentos', 'Destino', 'CNPJ/CPF', 'Registro cc']
 
+// Campos que precisam estar preenchidos para o lançamento fechar.
+//
+// CNPJ/CPF fica de fora DE PROPÓSITO (regra do Alberto): existem pagamentos e
+// recebimentos que não são de fornecedor nem de cliente — são despesas e receitas.
+// Nesses casos não há CNPJ a informar, e o que determina a contabilização é a conta
+// do Registro cc, digitada à mão. Então o CNPJ é exibido e pode ser preenchido, mas
+// nunca cobrado como pendência.
+export const CAMPOS_OBRIGATORIOS: Campo[] = ['TP Movimentos', 'Destino', 'Registro cc']
+
+// Exibidos e preenchíveis, porém opcionais.
+export const OPCIONAIS: Campo[] = ['CNPJ/CPF']
+
 // coluna da planilha (letra) para exibir na tela
 export const COLUNA: Record<Campo, string> = {
   'TP Movimentos': 'L',
@@ -30,6 +42,8 @@ export interface LinhaBD {
   ae?: number | null
   ac?: number | null
   af?: string | null
+  s?: string | null // S - Histórico (banco)
+  u?: string | null // U - Pagto/Recto
   // --- demais colunas, para exibir o contexto completo da linha ---
   b?: string | null // B - Contas Principal
   d?: string | null // D - Conc
