@@ -33,7 +33,7 @@ const ROTULO: Record<Campo, string> = {
   'Registro cc': 'Registro cc',
 }
 
-export default function Pendentes() {
+export default function Pendentes({ embutido = false }: { embutido?: boolean } = {}) {
   const { estado, decisoes } = useApp()
   const [busca, setBusca] = useState('')
   const [soCampo, setSoCampo] = useState<string>('todos')
@@ -113,13 +113,23 @@ export default function Pendentes() {
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link
-            to="/"
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+          {!embutido && (
+            <Link
+              to="/"
+              className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+            >
+              <ArrowLeft className="h-4 w-4" /> Início
+            </Link>
+          )}
+          <h1
+            className={
+              embutido
+                ? 'text-xl font-bold text-slate-900'
+                : 'mt-2 text-2xl font-bold text-slate-900'
+            }
           >
-            <ArrowLeft className="h-4 w-4" /> Início
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">Tratar pendentes</h1>
+            {embutido ? 'Lançamentos pendentes' : 'Tratar pendentes'}
+          </h1>
           <p className="text-sm text-slate-600">
             {pendentes.length.toLocaleString('pt-BR')} lançamentos com campo vazio. Escolha um valor
             e a linha sai da lista.
