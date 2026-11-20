@@ -47,7 +47,6 @@ import {
   salvarDecisoesEmLote,
   indiceDe,
   contaFormatada,
-  formatarTextoPlano,
   liberarLinha,
   CORES_ORIGEM,
   type Campo,
@@ -65,6 +64,8 @@ interface DefCampo {
   tipo: 'preenche' | 'consulta'
   campo?: Campo
   opcional?: boolean
+  // true = esta coluna mostra só a conta reduzida (419), sem o texto do plano
+  reduzida?: boolean
 }
 
 // A ordem segue a planilha (L, M, N, O, R, S, T, U), para o olho acompanhar a BD.
@@ -80,6 +81,10 @@ const CAMPOS_TELA: DefCampo[] = [
     opcional: true,
   },
   { letra: 'O', rotulo: 'Registro cc', chave: 'o', tipo: 'preenche', campo: 'Registro cc' },
+  // Coluna só de leitura, antes do Plano Contas: mostra a conta reduzida (419) e
+  // deixa o R mostrar apenas o texto ("CC- REFEIÇÃO"), como na planilha.
+  // É ajuda visual para preencher — não grava nada e não toca em fórmula nenhuma.
+  { letra: 'O', rotulo: 'Conta reduzida', chave: 'o', tipo: 'consulta', reduzida: true },
   { letra: 'R', rotulo: 'Plano Contas', chave: 'pc', tipo: 'consulta' },
   { letra: 'S', rotulo: 'Histórico', chave: 's', tipo: 'consulta' },
   { letra: 'T', rotulo: 'Complemento planilha', chave: 't', tipo: 'consulta' },
@@ -324,7 +329,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                       const vazioAgora = vazio(valor)
                       if (falta || vazioAgora || editando === chaveEdit) {
                         return (
-                          <div key={def.letra} className="min-w-0">
+                          <div key={`${def.letra}-${def.rotulo}`} className="min-w-0">
                             {cabecalho}
                             <CampoBusca
                               estado={estado}
@@ -340,7 +345,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                       }
                       // Já preenchido: mostra o valor, colorido pela origem
                       return (
-                        <div key={def.letra} className="min-w-0">
+                        <div key={`${def.letra}-${def.rotulo}`} className="min-w-0">
                           {cabecalho}
                           <div
                             className={`flex h-9 items-center gap-1.5 rounded-md border px-2 ${
@@ -361,25 +366,39 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                     }
 
                     // Campo de consulta: só leitura, sempre visível.
-                    // O Plano Contas aparece com a reduzida na frente ("419-CC- REFEIÇÃO"),
-                    // porque é isso que explica por que o lançamento não tem CNPJ.
-                    const textoConsulta =
-                      def.chave === 'pc'
-                        ? formatarTextoPlano(
-                            valor === null || valor === undefined ? null : String(valor),
-                            l.o,
-                          )
+                    //
+                    // A coluna "Conta reduzida" mostra SÓ o número (419) e o Plano Contas
+                    // mostra SÓ o texto ("CC- REFEIÇÃO"), como na planilha. É ajuda para
+                    // preencher: nada disto é gravado e nenhuma fórmula é tocada.
+                    const textoConsulta = def.reduzida
+                      ? vazio(l.o)
+                        ? '—'
+                        : String(Math.trunc(Number(l.o)))
+                      : def.chave === 'pc'
+                        ? vazio(valor)
+                          ? '—'
+                          : String(valor)
                         : vazio(valor)
                           ? '—'
                           : String(valor)
 
                     return (
-                      <div key={def.letra} className="min-w-0">
+                      <div key={`${def.letra}-${def.rotulo}`} className="min-w-0">
                         {cabecalho}
-                        <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5">
+                        <div
+                          className={`rounded-md border px-2 py-1.5 ${
+                            def.reduzida
+                              ? 'border-emerald-200 bg-emerald-50'
+                              : 'border-slate-200 bg-slate-50'
+                          }`}
+                        >
                           <p
                             className={`line-clamp-2 text-sm ${
-                              textoConsulta === '—' ? 'text-slate-400' : 'text-slate-800'
+                              textoConsulta === '—'
+                                ? 'text-slate-400'
+                                : def.reduzida
+                                  ? 'font-mono font-semibold text-emerald-900'
+                                  : 'text-slate-800'
                             }`}
                             title={textoConsulta === '—' ? '' : textoConsulta}
                           >
