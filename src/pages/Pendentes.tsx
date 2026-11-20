@@ -484,7 +484,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                       )
                     }
                     const pendSet = new Set(pendentes.map((p) => p.linha))
-                    const { iguais } = quantosIguais(estado, l, pendSet, 'Registro cc')
+                    const { iguais } = quantosIguais(estado.bd, l, pendSet, 'Registro cc')
                     return (
                       <span className="text-xs text-slate-500">
                         vai gravar sem{' '}
