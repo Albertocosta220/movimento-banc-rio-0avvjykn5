@@ -28,7 +28,6 @@ import {
   resumoTratamento,
   salvarDecisao,
   salvarDecisoesEmLote,
-  duvidasParaUsuario,
   propostasParaConfirmar,
   indiceDe,
   descricaoConta,
@@ -62,14 +61,12 @@ export default function Revisao() {
     () => (estado ? resumoTratamento(estado, decisoes) : null),
     [estado, decisoes],
   )
-  const duvidas = useMemo(
-    () => (estado ? duvidasParaUsuario(estado, decisoes) : []),
-    [estado, decisoes],
-  )
+  // Uma única passagem: percorrer 21.959 linhas duas vezes travaria a troca de aba.
   const propostas = useMemo(
     () => (estado ? propostasParaConfirmar(estado, decisoes) : []),
     [estado, decisoes],
   )
+  const duvidas = useMemo(() => propostas.filter((p) => p.faixa === 'duvida'), [propostas])
   const indice = useMemo(() => (estado ? indiceDe(estado) : null), [estado])
 
   if (!estado || !resumo) {
