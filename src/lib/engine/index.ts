@@ -18,6 +18,7 @@ export {
 export type { EstadoApp, Decisao } from './estado'
 export { bdResolvida, linhasPendentes, mapaAplicacoes, resumoTratamento } from './aplicar'
 export type { LinhaResolvida, ValorAplicado, Origem } from './aplicar'
+export { carregarDecisoes, salvarDecisao, salvarDecisoesEmLote, desfazerDecisao } from './decisoes'
 
 export function processar(bd: LinhaBD[], cliFor: CliFor[]): Resultado {
   const bases = buildBases(bd, cliFor)

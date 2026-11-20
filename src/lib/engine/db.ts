@@ -7,10 +7,21 @@
 import type { LancamentoGravado, Evento } from './sincronizar'
 
 const BANCO = 'movimento-bancario'
-const VERSAO = 1
+const VERSAO = 2
 const LOJA_LANC = 'lancamentos'
 const LOJA_HIST = 'historico'
 const LOJA_META = 'meta'
+const LOJA_DEC = 'decisoes'
+
+// Decisão manual presa à chave natural (seq), para sobreviver a recarregar a página
+// e a uma nova importação em que a linha mude de posição.
+export interface DecisaoGravada {
+  chave: string // SEQ:<seq>|<campo>
+  seq: string
+  campo: string
+  valor: string
+  quando: string
+}
 
 export interface RegistroHistorico {
   id?: number
@@ -48,6 +59,10 @@ function abrir(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(LOJA_META)) {
         db.createObjectStore(LOJA_META, { keyPath: 'chave' })
+      }
+      if (!db.objectStoreNames.contains(LOJA_DEC)) {
+        const s = db.createObjectStore(LOJA_DEC, { keyPath: 'chave' })
+        s.createIndex('seq', 'seq')
       }
     }
     req.onsuccess = () => resolve(req.result)
@@ -204,10 +219,43 @@ export async function gravarMeta<T>(chave: string, valor: T): Promise<void> {
   })
 }
 
+// ---------- decisões manuais ----------
+
+export async function todasDecisoes(): Promise<DecisaoGravada[]> {
+  return transacao([LOJA_DEC], 'readonly', (tx) =>
+    pedido(tx.objectStore(LOJA_DEC).getAll() as IDBRequest<DecisaoGravada[]>),
+  )
+}
+
+export async function gravarDecisao(d: DecisaoGravada): Promise<void> {
+  await transacao([LOJA_DEC], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_DEC).put(d)
+  })
+}
+
+export async function gravarDecisoes(ds: DecisaoGravada[]): Promise<void> {
+  if (ds.length === 0) return
+  await transacao([LOJA_DEC], 'readwrite', (tx) => {
+    const store = tx.objectStore(LOJA_DEC)
+    for (const d of ds) store.put(d)
+  })
+}
+
+export async function apagarDecisao(chave: string): Promise<void> {
+  await transacao([LOJA_DEC], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_DEC).delete(chave)
+  })
+}
+
+export async function contarDecisoes(): Promise<number> {
+  return transacao([LOJA_DEC], 'readonly', (tx) => pedido(tx.objectStore(LOJA_DEC).count()))
+}
+
 export async function limparBanco(): Promise<void> {
-  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META], 'readwrite', (tx) => {
+  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META, LOJA_DEC], 'readwrite', (tx) => {
     tx.objectStore(LOJA_LANC).clear()
     tx.objectStore(LOJA_HIST).clear()
     tx.objectStore(LOJA_META).clear()
+    tx.objectStore(LOJA_DEC).clear()
   })
 }

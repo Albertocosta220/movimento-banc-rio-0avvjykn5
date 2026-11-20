@@ -15,11 +15,12 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { processar, useApp, definirEstado, limparTudo } from '@/lib/engine'
+import { processar, useApp, definirEstado, limparTudo, carregarDecisoes } from '@/lib/engine'
 import { lerPlanilha } from '@/lib/engine/importar'
 import { resumoTratamento } from '@/lib/engine/aplicar'
 import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
 import type { ResumoSync } from '@/lib/engine/db-bridge'
+import { contarDecisoes } from '@/lib/engine/db'
 
 export default function Index() {
   const { estado, decisoes } = useApp()
@@ -29,11 +30,16 @@ export default function Index() {
   const [sync, setSync] = useState<ResumoSync | null>(null)
   const [noBanco, setNoBanco] = useState<number | null>(null)
   const [ultima, setUltima] = useState<{ lote: string; quando: string } | null>(null)
+  const [recuperadas, setRecuperadas] = useState<{ recuperadas: number; orfas: number } | null>(
+    null,
+  )
+  const [noBancoDecisoes, setNoBancoDecisoes] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void (async () => {
       setNoBanco(await contarLancamentos())
+      setNoBancoDecisoes(await contarDecisoes())
       const u = await ultimaSincronizacao()
       setUltima(u ? { lote: u.lote, quando: u.quando } : null)
     })()
@@ -55,13 +61,19 @@ export default function Index() {
       await new Promise((r) => setTimeout(r, 30))
       const rotinas = processar(bd, cliFor)
 
-      definirEstado({
+      const novoEstado = {
         nomeArquivo,
         bd,
         cliFor,
         resultado: rotinas,
         executadoEm: new Date().toISOString(),
-      })
+      }
+      definirEstado(novoEstado)
+
+      // Traz de volta as decisões já tomadas, presas pela chave natural (seq).
+      setEtapa('Recuperando as decisões já tomadas…')
+      const rec = await carregarDecisoes(novoEstado)
+      setRecuperadas(rec)
       setNoBanco(await contarLancamentos())
       setEtapa('')
     } catch (err) {
@@ -104,6 +116,12 @@ export default function Index() {
           Banco: {sync.totalBancoAntes.toLocaleString('pt-BR')} →{' '}
           {sync.totalBancoDepois.toLocaleString('pt-BR')}
         </Badge>
+        {recuperadas && recuperadas.recuperadas > 0 && (
+          <Badge className="bg-purple-100 text-purple-800">
+            {recuperadas.recuperadas} decisões suas recuperadas
+            {recuperadas.orfas > 0 ? ` · ${recuperadas.orfas} sem lançamento` : ''}
+          </Badge>
+        )}
         <Button asChild size="sm" variant="ghost">
           <Link to="/historico">
             Ver histórico <ArrowRight className="ml-1 h-3 w-3" />

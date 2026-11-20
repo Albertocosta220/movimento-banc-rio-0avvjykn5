@@ -20,8 +20,8 @@ import {
   useApp,
   listasPorCampo,
   linhasPendentes,
-  definirDecisao,
-  definirDecisoesEmLote,
+  salvarDecisao,
+  salvarDecisoesEmLote,
   type Campo,
   CAMPOS,
 } from '@/lib/engine'
@@ -105,7 +105,7 @@ export default function Pendentes() {
       toast.info('Nenhuma sugestão de confiança alta ou média nesta lista.')
       return
     }
-    definirDecisoesEmLote(novas)
+    void salvarDecisoesEmLote(estado!, novas)
     toast.success(`${novas.length} campos preenchidos com a sugestão`)
   }
 
@@ -193,7 +193,9 @@ export default function Pendentes() {
                         {ROTULO[campo]}
                       </span>
                       <Select
-                        onValueChange={(v) => definirDecisao({ linha: l.linha, campo, valor: v })}
+                        onValueChange={(v) =>
+                          void salvarDecisao(estado!, { linha: l.linha, campo, valor: v })
+                        }
                       >
                         <SelectTrigger className="h-9">
                           <SelectValue placeholder={s ? `★ ${String(s.valor)}` : 'Escolher'} />
