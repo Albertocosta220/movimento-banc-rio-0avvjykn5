@@ -84,7 +84,7 @@ const CAMPOS_TELA: DefCampo[] = [
   // Coluna só de leitura, antes do Plano Contas: mostra a conta reduzida (419) e
   // deixa o R mostrar apenas o texto ("CC- REFEIÇÃO"), como na planilha.
   // É ajuda visual para preencher — não grava nada e não toca em fórmula nenhuma.
-  { letra: 'O', rotulo: 'Conta reduzida', chave: 'o', tipo: 'consulta', reduzida: true },
+  { letra: '', rotulo: 'Conta reduzida', chave: 'o', tipo: 'consulta', reduzida: true },
   { letra: 'R', rotulo: 'Plano Contas', chave: 'pc', tipo: 'consulta' },
   { letra: 'S', rotulo: 'Histórico', chave: 's', tipo: 'consulta' },
   { letra: 'T', rotulo: 'Complemento planilha', chave: 't', tipo: 'consulta' },
