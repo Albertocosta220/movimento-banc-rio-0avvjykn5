@@ -10,6 +10,7 @@
 // cartões (busca no Plano de Contas / Cli-For + referências). Clicar numa célula já
 // preenchida abre o editor para corrigir.
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -78,10 +79,17 @@ export default function TabelaPendentes({ embutido = false }: Props) {
   const indice = useMemo(() => (estado ? indiceDe(estado) : null), [estado])
 
   if (!estado) {
+    // O estado vive em memória: abrir esta URL direto (ou recarregar) perde a
+    // planilha carregada. Aqui o usuário é levado direto para a importação.
     return (
       <Card>
-        <CardContent className="py-10 text-center text-sm text-slate-500">
-          Importe a planilha para ver os lançamentos.
+        <CardContent className="py-10 text-center">
+          <p className="text-sm text-slate-600">
+            A planilha ainda não está carregada nesta sessão.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/">Importar a planilha</Link>
+          </Button>
         </CardContent>
       </Card>
     )
