@@ -83,9 +83,13 @@ export function contaFormatada(indice: IndiceReferencia, reduzida: unknown): str
   if (!Number.isFinite(n) || n <= 0) return null
   const c = indice.planoPorReduzida.get(Math.trunc(n))
   if (!c) return `${Math.trunc(n)}`
+  // O grupo da coluna G é o que aparece na planilha e é o que explica a conta:
+  // 419 (reduzida) + "CC- REFEIÇÃO" (grupo) = "419-CC- REFEIÇÃO".
+  const grupo = (c.grupo ?? '').trim()
   const descricao = (c.descricao ?? '').trim()
-  if (!descricao) return `${Math.trunc(n)}`
-  return `${Math.trunc(n)}-${descricao}`
+  const rotulo = grupo || descricao
+  if (!rotulo) return `${Math.trunc(n)}`
+  return `${Math.trunc(n)}-${rotulo}`
 }
 
 // O mesmo, para um texto de Plano Contas (coluna R), quando a reduzida é desconhecida.
