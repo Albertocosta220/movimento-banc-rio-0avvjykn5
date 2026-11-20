@@ -50,6 +50,7 @@ import {
   descricaoConta,
   liberarLinhaPersistente,
   bloquearLinhaPersistente,
+  quantosIguais,
   CORES_ORIGEM,
   type Campo,
   CAMPOS_OBRIGATORIOS,
@@ -173,6 +174,11 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
 
   // "Gravar do jeito que está": libera a linha mesmo sem TP/Destino/CNPJ.
   // O Registro cc é a única exigência — sem a conta não há contabilização.
+  //
+  // GRAVA TODOS OS IGUAIS DE UMA VEZ: se existem outros lançamentos com o mesmo
+  // Complemento planilha + empresa + tipo ainda pendentes, eles são liberados junto.
+  // O valor da conferência não conta, porque dois pagamentos do mesmo fornecedor
+  // são iguais para efeito de classificação.
   function gravarComoEsta(l: (typeof pendentes)[number]): void {
     const registroVazio = l.o === null || l.o === undefined || String(l.o).trim() === ''
     if (registroVazio) {
@@ -180,9 +186,21 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
       setEditando(`${l.linha}|Registro cc`)
       return
     }
+
+    const pendentesSet = new Set(pendentes.map((p) => p.linha))
+    const { iguais } = quantosIguais(estado!.bd, l, pendentesSet, 'Registro cc')
+
     // Persiste no banco: sem isto, a próxima importação apagava a gravação.
     void liberarLinhaPersistente(estado!, l.linha)
-    toast.success(`Linha ${l.linha} gravada como está`)
+    for (const outro of iguais) void liberarLinhaPersistente(estado!, outro.linha)
+
+    if (iguais.length > 0) {
+      toast.success(
+        `Linha ${l.linha} gravada, e mais ${iguais.length} ${iguais.length === 1 ? 'lançamento igual' : 'lançamentos iguais'} de uma vez`,
+      )
+    } else {
+      toast.success(`Linha ${l.linha} gravada como está`)
+    }
   }
 
   return (
@@ -456,13 +474,33 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                     <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
                     Gravar do jeito que está
                   </Button>
-                  {l.pendentes.length > 0 && (
-                    <span className="text-xs text-slate-500">
-                      {l.pendentes.includes('Registro cc')
-                        ? 'informe o Registro cc para liberar'
-                        : `vai gravar sem ${l.pendentes.map((c) => c.replace('CNPJ/CPF', 'CNPJ')).join(', ')}`}
-                    </span>
-                  )}
+                  {(() => {
+                    if (l.pendentes.length === 0) return null
+                    if (l.pendentes.includes('Registro cc')) {
+                      return (
+                        <span className="text-xs text-slate-500">
+                          informe o Registro cc para liberar
+                        </span>
+                      )
+                    }
+                    const pendSet = new Set(pendentes.map((p) => p.linha))
+                    const { iguais } = quantosIguais(estado, l, pendSet, 'Registro cc')
+                    return (
+                      <span className="text-xs text-slate-500">
+                        vai gravar sem{' '}
+                        {l.pendentes.map((c) => c.replace('CNPJ/CPF', 'CNPJ')).join(', ')}
+                        {iguais.length > 0 && (
+                          <>
+                            {' '}
+                            ·{' '}
+                            <strong className="text-emerald-700">
+                              +{iguais.length} {iguais.length === 1 ? 'igual' : 'iguais'} de uma vez
+                            </strong>
+                          </>
+                        )}
+                      </span>
+                    )
+                  })()}
                   <button
                     type="button"
                     onClick={() => alternar(l.linha)}

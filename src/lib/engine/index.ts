@@ -139,6 +139,10 @@ export {
   CONFIG_ASSOCIACAO,
 } from './associacao'
 export type { DeducaoTexto, MapaAssociacao } from './associacao'
+export { gruposPendentes, quantosIguais, chaveGrupo } from './iguais'
+export type { Grupo } from './iguais'
+export { SEQ_TESTE_MINIMO } from './importar'
+export type { OpcoesLeitura } from './importar'
 export { indexarContas, contasNoTexto, tokenizar } from './textoConta'
 export type { CasamentoTexto, IndiceTexto, ContaComTokens } from './textoConta'
 export {

@@ -62,6 +62,7 @@ export default function Index() {
   )
   const [noBancoDecisoes, setNoBancoDecisoes] = useState<number | null>(null)
   const [gravadasAntes, setGravadasAntes] = useState(0)
+  const [incluirTeste, setIncluirTeste] = useState(false)
   const [backup, setBackup] = useState<{
     quando: string
     decisoes: number
@@ -98,7 +99,11 @@ export default function Index() {
       setEtapa('Fazendo backup das suas decisões…')
       await salvarBackup(file.name, true)
 
-      const { bd, cliFor, planoContas, nomeArquivo } = await lerPlanilha(file, setEtapa)
+      const { bd, cliFor, planoContas, nomeArquivo, ignoradosTeste } = await lerPlanilha(
+        file,
+        setEtapa,
+        { incluirTeste },
+      )
 
       setEtapa('Comparando com o banco…')
       await new Promise((r) => setTimeout(r, 30))
@@ -116,6 +121,7 @@ export default function Index() {
         planoContas,
         resultado: rotinas,
         executadoEm: new Date().toISOString(),
+        ignoradosTeste,
       }
       definirEstado(novoEstado)
 
@@ -227,6 +233,21 @@ export default function Index() {
               onChange={aoEscolher}
               className="hidden"
             />
+
+            {/* Filtro dos lançamentos de teste */}
+            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-left">
+              <input
+                type="checkbox"
+                checked={incluirTeste}
+                onChange={(e) => setIncluirTeste(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <span className="text-xs text-slate-600">
+                <strong className="text-slate-800">Incluir lançamentos de teste</strong> — os de Seq
+                99.000 em diante. Desmarcado (recomendado), só a base real é processada; a planilha
+                não é alterada em nenhum dos casos.
+              </span>
+            </label>
 
             {etapa && <p className="text-center text-sm text-slate-500">{etapa}</p>}
             {erro && (

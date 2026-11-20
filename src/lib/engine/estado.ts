@@ -13,6 +13,8 @@ export interface EstadoApp {
   planoContas: ContaPlano[]
   resultado: Resultado
   executadoEm: string
+  // Lançamentos de teste (Seq >= 99.000) deixados fora da importação.
+  ignoradosTeste?: number
 }
 
 export interface Decisao {

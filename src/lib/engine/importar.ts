@@ -141,12 +141,27 @@ export interface Importado {
   cliFor: CliFor[]
   planoContas: ContaPlano[]
   nomeArquivo: string
+  // Quantos lançamentos foram deixados de fora por serem de teste.
+  ignoradosTeste: number
+  // Faixa de Seq considerada teste (para relatar ao usuário).
+  seqTesteMinimo: number
+}
+
+// Lançamentos de teste: na planilha do Alberto eles vêm com Seq a partir de 99.000
+// (os reais usam a numeração normal, até ~60 mil). Ficam FORA do processamento
+// quando o filtro está ligado, mas continuam intactos na planilha.
+export const SEQ_TESTE_MINIMO = 99000
+
+export interface OpcoesLeitura {
+  incluirTeste?: boolean
 }
 
 export async function lerPlanilha(
   file: File,
   aoProgredir?: (etapa: string) => void,
+  opcoes: OpcoesLeitura = {},
 ): Promise<Importado> {
+  const incluirTeste = opcoes.incluirTeste ?? false
   aoProgredir?.('Lendo o arquivo…')
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
@@ -169,6 +184,7 @@ export async function lerPlanilha(
   aoProgredir?.('Lendo os lançamentos…')
   const bd: LinhaBD[] = []
   const linhasBD = abaBD as unknown as Array<Array<Celula | undefined> | undefined>
+  let ignoradosTeste = 0
 
   for (let row = 32; row <= 21990; row++) {
     const l = linhasBD[row - 1]
@@ -185,6 +201,15 @@ export async function lerPlanilha(
     if (!temDado) continue
 
     const g = (letra: string): unknown => l[indiceColuna(letra)]?.v
+
+    // Lançamentos de teste (Seq >= 99.000) ficam fora quando o filtro está ligado.
+    if (!incluirTeste) {
+      const seqNum = Number(g('A'))
+      if (Number.isFinite(seqNum) && seqNum >= SEQ_TESTE_MINIMO) {
+        ignoradosTeste++
+        continue
+      }
+    }
 
     const linha: LinhaBD = {
       linha: row,
@@ -248,5 +273,12 @@ export async function lerPlanilha(
   }
 
   if (bd.length === 0) throw new Error('Não encontrei lançamentos na aba BD (linha 32 em diante).')
-  return { bd, cliFor, planoContas, nomeArquivo: file.name }
+  return {
+    bd,
+    cliFor,
+    planoContas,
+    nomeArquivo: file.name,
+    ignoradosTeste,
+    seqTesteMinimo: SEQ_TESTE_MINIMO,
+  }
 }
