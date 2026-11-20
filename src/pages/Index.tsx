@@ -21,6 +21,7 @@ import { resumoTratamento } from '@/lib/engine/aplicar'
 import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
 import type { ResumoSync } from '@/lib/engine/db-bridge'
 import { contarDecisoes } from '@/lib/engine/db'
+import Pendentes from './Pendentes'
 
 export default function Index() {
   const { estado, decisoes } = useApp()
@@ -269,13 +270,18 @@ export default function Index() {
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <Button asChild size="lg" className="h-20 text-base">
-          <Link to="/pendentes">
-            Tratar pendentes <ArrowRight className="ml-2 h-5 w-5" />
+          <Link to="/lancamentos">
+            Lançamentos e exportação <ArrowRight className="ml-2 h-5 w-5" />
           </Link>
         </Button>
         <Button asChild size="lg" variant="outline" className="h-20 text-base">
-          <Link to="/lancamentos">Lançamentos e exportação</Link>
+          <Link to="/historico">Histórico de alterações</Link>
         </Button>
+      </div>
+
+      {/* A entrada principal já abre na lista de pendentes: é onde o trabalho acontece. */}
+      <div className="mt-10 border-t pt-6">
+        <Pendentes embutido />
       </div>
 
       {erro && (
