@@ -26,6 +26,9 @@ type Ouvinte = () => void
 let versao = 0
 let estado: EstadoApp | null = null
 let decisoes: Record<string, Decisao> = {}
+// Linhas que o Alberto mandou "gravar como estão": ficam resolvidas mesmo com
+// TP/Destino/CNPJ vazios. O Registro cc, porém, é exigido antes de liberar.
+let liberados: Record<number, true> = {}
 const ouvintes = new Set<Ouvinte>()
 
 function notificar(): void {
@@ -67,15 +70,42 @@ export function definirDecisoesEmLote(novas: Decisao[]): void {
 export function limparTudo(): void {
   estado = null
   decisoes = {}
+  liberados = {}
   notificar()
 }
 
-// Hook único: estado + decisões, com re-render a cada alteração.
-export function useApp(): { estado: EstadoApp | null; decisoes: Record<string, Decisao> } {
+// "Gravar do jeito que está": a linha sai da lista de pendentes mesmo faltando campo.
+export function liberarLinha(linha: number): void {
+  liberados = { ...liberados, [linha]: true }
+  notificar()
+}
+
+export function bloquearLinha(linha: number): void {
+  const proximo = { ...liberados }
+  delete proximo[linha]
+  liberados = proximo
+  notificar()
+}
+
+export function estaLiberada(linha: number): boolean {
+  return liberados[linha] === true
+}
+
+export function definirlLiberados(novas: Record<number, true>): void {
+  liberados = { ...liberados, ...novas }
+  notificar()
+}
+
+// Hook único: estado + decisões + linhas liberadas.
+export function useApp(): {
+  estado: EstadoApp | null
+  decisoes: Record<string, Decisao>
+  liberados: Record<number, true>
+} {
   useSyncExternalStore(
     inscrever,
     () => versao,
     () => 0,
   )
-  return { estado, decisoes }
+  return { estado, decisoes, liberados }
 }

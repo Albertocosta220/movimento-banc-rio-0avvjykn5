@@ -67,7 +67,8 @@ export default function CampoBusca({ estado, linha, campo, aoEscolher }: Props) 
         .filter((c) => c.reduzida !== null && Number(c.reduzida) > 0)
         .map((c) => ({
           valor: String(c.reduzida ?? ''),
-          rotulo: `${c.reduzida ?? '—'} · ${c.descricao ?? c.conta ?? '—'}`,
+          // Formato que o Alberto lê: "419-CC- REFEIÇÃO"
+          rotulo: `${c.reduzida ?? '—'}-${c.descricao ?? c.conta ?? '—'}`,
           detalhe: c.grupo ?? '',
         }))
     }

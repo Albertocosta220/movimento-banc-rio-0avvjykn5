@@ -145,12 +145,18 @@ export interface LinhaResolvida extends LinhaBD {
   probabilidadePorCampo: Partial<Record<Campo, number>>
   motivoPorCampo: Partial<Record<Campo, string>>
   pendentes: Campo[]
+  // true quando o Alberto escolheu "gravar do jeito que está"
+  liberada?: boolean
 }
 
 // Devolve as linhas com os valores já aplicados e a lista do que ainda falta em cada uma.
+//
+// `liberados` traz as linhas que o Alberto mandou "gravar como estão": elas não
+// entram na lista de pendentes, mas continuam com os campos vazios à mostra.
 export function bdResolvida(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
+  liberados: Record<number, true> = {},
 ): LinhaResolvida[] {
   const apps = mapaAplicacoes(estado, decisoes)
   return estado.bd.map((original) => {
@@ -182,6 +188,13 @@ export function bdResolvida(
         linha.pendentes.push(campo)
       }
     }
+
+    // Linha liberada ("gravar como está"): deixa de ser pendente, mas o que está
+    // vazio continua vazio e visível.
+    const liberada = liberados[original.linha] === true
+    linha.liberada = liberada
+    if (liberada) linha.pendentes = []
+
     return linha
   })
 }
@@ -190,14 +203,16 @@ export function bdResolvida(
 export function linhasPendentes(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
+  liberados: Record<number, true> = {},
 ): LinhaResolvida[] {
-  return bdResolvida(estado, decisoes).filter((l) => l.pendentes.length > 0)
+  return bdResolvida(estado, decisoes, liberados).filter((l) => l.pendentes.length > 0)
 }
 
 // Contagem para os cartões das telas.
 export function resumoTratamento(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
+  liberados: Record<number, true> = {},
 ): {
   total: number
   resolvidas: number
@@ -206,10 +221,12 @@ export function resumoTratamento(
   porOrigem: Record<Origem, number>
   porCampo: Record<Campo, number>
   cnpjOpcional: number
+  liberadas: number
 } {
-  const linhas = bdResolvida(estado, decisoes)
+  const linhas = bdResolvida(estado, decisoes, liberados)
   let pendentes = 0
   let campos = 0
+  let liberadas = 0
   const porOrigem: Record<Origem, number> = {
     contrapartida: 0,
     texto: 0,
@@ -228,6 +245,7 @@ export function resumoTratamento(
   let cnpjOpcional = 0
 
   for (const l of linhas) {
+    if (l.liberada) liberadas++
     if (l.pendentes.length > 0) {
       pendentes++
       campos += l.pendentes.length
@@ -251,6 +269,7 @@ export function resumoTratamento(
     porOrigem,
     porCampo,
     cnpjOpcional,
+    liberadas,
   }
 }
 

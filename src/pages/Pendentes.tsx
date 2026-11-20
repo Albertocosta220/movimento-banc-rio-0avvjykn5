@@ -46,7 +46,9 @@ import {
   salvarDecisao,
   salvarDecisoesEmLote,
   indiceDe,
-  descricaoConta,
+  contaFormatada,
+  formatarTextoPlano,
+  liberarLinha,
   CORES_ORIGEM,
   type Campo,
   CAMPOS_OBRIGATORIOS,
@@ -85,7 +87,7 @@ const CAMPOS_TELA: DefCampo[] = [
 ]
 
 export default function Pendentes({ embutido = false }: { embutido?: boolean } = {}) {
-  const { estado, decisoes } = useApp()
+  const { estado, decisoes, liberados } = useApp()
   const [busca, setBusca] = useState('')
   const [soCampo, setSoCampo] = useState<string>('todos')
   const [limite, setLimite] = useState(25)
@@ -94,7 +96,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
 
   const pendentes = useMemo(() => {
     if (!estado) return []
-    let linhas = linhasPendentes(estado, decisoes)
+    let linhas = linhasPendentes(estado, decisoes, liberados)
     if (soCampo !== 'todos') linhas = linhas.filter((l) => l.pendentes.includes(soCampo as Campo))
     if (busca.trim()) {
       const q = busca.trim().toLowerCase()
@@ -105,7 +107,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
       )
     }
     return linhas
-  }, [estado, decisoes, busca, soCampo])
+  }, [estado, decisoes, liberados, busca, soCampo])
 
   const indice = useMemo(() => (estado ? indiceDe(estado) : null), [estado])
 
@@ -160,6 +162,19 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
     if (valor === null || valor === undefined) return
     void salvarDecisao(estado!, { linha, campo, valor: String(valor) })
     toast.success('Confirmado')
+  }
+
+  // "Gravar do jeito que está": libera a linha mesmo sem TP/Destino/CNPJ.
+  // O Registro cc é a única exigência — sem a conta não há contabilização.
+  function gravarComoEsta(l: (typeof pendentes)[number]): void {
+    const registroVazio = l.o === null || l.o === undefined || String(l.o).trim() === ''
+    if (registroVazio) {
+      toast.error('Informe o Registro cc antes de gravar: é a conta que contabiliza o lançamento.')
+      setEditando(`${l.linha}|Registro cc`)
+      return
+    }
+    liberarLinha(l.linha)
+    toast.success(`Linha ${l.linha} gravada como está`)
   }
 
   return (
@@ -333,26 +348,42 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                             }`}
                           >
                             <span className="truncate text-sm font-medium text-slate-800">
-                              {String(valor ?? '')}
+                              {campo === 'Registro cc'
+                                ? (contaFormatada(indice!, valor) ?? String(valor ?? ''))
+                                : String(valor ?? '')}
                             </span>
-                            {desc && <span className="truncate text-xs opacity-70">· {desc}</span>}
+                            {desc && campo !== 'Registro cc' && (
+                              <span className="truncate text-xs opacity-70">· {desc}</span>
+                            )}
                           </div>
                         </div>
                       )
                     }
 
-                    // Campo de consulta: só leitura, sempre visível
+                    // Campo de consulta: só leitura, sempre visível.
+                    // O Plano Contas aparece com a reduzida na frente ("419-CC- REFEIÇÃO"),
+                    // porque é isso que explica por que o lançamento não tem CNPJ.
+                    const textoConsulta =
+                      def.chave === 'pc'
+                        ? formatarTextoPlano(
+                            valor === null || valor === undefined ? null : String(valor),
+                            l.o,
+                          )
+                        : vazio(valor)
+                          ? '—'
+                          : String(valor)
+
                     return (
                       <div key={def.letra} className="min-w-0">
                         {cabecalho}
                         <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5">
                           <p
                             className={`line-clamp-2 text-sm ${
-                              vazio(valor) ? 'text-slate-400' : 'text-slate-800'
+                              textoConsulta === '—' ? 'text-slate-400' : 'text-slate-800'
                             }`}
-                            title={vazio(valor) ? '' : String(valor)}
+                            title={textoConsulta === '—' ? '' : textoConsulta}
                           >
-                            {vazio(valor) ? '—' : String(valor)}
+                            {textoConsulta}
                           </p>
                         </div>
                       </div>
@@ -389,18 +420,38 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => alternar(l.linha)}
-                  className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
-                >
-                  {expandida ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
+                {/* Ação principal: gravar mesmo faltando TP/Destino/CNPJ.
+                    Exige o Registro cc, que é a conta que contabiliza. */}
+                <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                  <Button
+                    size="sm"
+                    onClick={() => gravarComoEsta(l)}
+                    disabled={l.pendentes.length === 0}
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
+                    Gravar do jeito que está
+                  </Button>
+                  {l.pendentes.length > 0 && (
+                    <span className="text-xs text-slate-500">
+                      {l.pendentes.includes('Registro cc')
+                        ? 'informe o Registro cc para liberar'
+                        : `vai gravar sem ${l.pendentes.map((c) => c.replace('CNPJ/CPF', 'CNPJ')).join(', ')}`}
+                    </span>
                   )}
-                  {expandida ? 'Ocultar' : 'Ver'} os outros campos da linha (33 colunas)
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => alternar(l.linha)}
+                    className="ml-auto flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
+                  >
+                    {expandida ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
+                    {expandida ? 'Ocultar' : 'Ver'} os outros campos (33 colunas)
+                  </button>
+                </div>
 
                 {expandida && (
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 sm:grid-cols-3 lg:grid-cols-4">

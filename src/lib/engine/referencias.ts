@@ -72,6 +72,31 @@ export function descricaoConta(indice: IndiceReferencia, reduzida: unknown): str
   return c.descricao ?? c.conta ?? null
 }
 
+// Conta no formato que o Alberto lê: "419-CC- REFEIÇÃO".
+//
+// Na planilha o Plano de Contas tem a reduzida na coluna H (419) e a descrição na D
+// ("CC- REFEIÇÃO"); o grupo da coluna G já vem começando pelo prefixo "CC-". Mostrar
+// os dois juntos é o que explica por que aquele lançamento não tem CNPJ: 419 é a
+// conta de despesa (refeição), não um fornecedor.
+export function contaFormatada(indice: IndiceReferencia, reduzida: unknown): string | null {
+  const n = Number(reduzida)
+  if (!Number.isFinite(n) || n <= 0) return null
+  const c = indice.planoPorReduzida.get(Math.trunc(n))
+  if (!c) return `${Math.trunc(n)}`
+  const descricao = (c.descricao ?? '').trim()
+  if (!descricao) return `${Math.trunc(n)}`
+  return `${Math.trunc(n)}-${descricao}`
+}
+
+// O mesmo, para um texto de Plano Contas (coluna R), quando a reduzida é desconhecida.
+export function formatarTextoPlano(texto: string | null | undefined, reduzida?: unknown): string {
+  const t = (texto ?? '').trim()
+  const n = Number(reduzida)
+  if (Number.isFinite(n) && n > 0 && t) return `${Math.trunc(n)}-${t}`
+  if (Number.isFinite(n) && n > 0) return `${Math.trunc(n)}`
+  return t
+}
+
 // ---------------- busca livre ----------------
 
 export function buscarPlanoContas(

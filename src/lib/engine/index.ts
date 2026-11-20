@@ -23,6 +23,9 @@ export {
   removerDecisao,
   definirDecisoesEmLote,
   limparTudo,
+  liberarLinha,
+  bloquearLinha,
+  estaLiberada,
 } from './estado'
 export type { EstadoApp, Decisao } from './estado'
 export {
@@ -37,6 +40,8 @@ export { carregarDecisoes, salvarDecisao, salvarDecisoesEmLote, desfazerDecisao 
 export {
   indiceDe,
   descricaoConta,
+  contaFormatada,
+  formatarTextoPlano,
   buscarPlanoContas,
   buscarCliFor,
   candidatosPara,
