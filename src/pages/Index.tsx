@@ -144,6 +144,9 @@ export default function Index() {
             <Button asChild variant="outline" size="lg">
               <Link to="/lancamentos">Lançamentos contábeis</Link>
             </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link to="/exportar">Aplicar na planilha</Link>
+            </Button>
           </div>
         </>
       )}

@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
-import { ArrowLeft, Check, Search, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Search, RotateCcw } from 'lucide-react'
 import { listasPorCampo, CAMPOS, type Campo, type Pendencia } from '@/lib/engine'
 import { lerEstado, lerDecisoes, salvarDecisoes, type Decisao } from '@/lib/engine/estado'
 
@@ -107,9 +107,16 @@ export default function Revisao() {
             {feitas} de {total} campos revisados. A sugestão vem das rotinas 1 e 2.
           </p>
         </div>
-        <Button onClick={aceitarSugeridas} variant="outline">
-          <Check className="mr-2 h-4 w-4" /> Aceitar sugestões de confiança alta e média
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={aceitarSugeridas} variant="outline">
+            <Check className="mr-2 h-4 w-4" /> Aceitar confiança alta e média
+          </Button>
+          <Button asChild>
+            <Link to="/exportar">
+              Aplicar na planilha <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <Card className="mb-4">
