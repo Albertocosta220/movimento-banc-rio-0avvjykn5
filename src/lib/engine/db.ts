@@ -38,11 +38,27 @@ export interface RegistroHistorico {
 }
 
 let promessa: Promise<IDBDatabase> | null = null
+let ultimoErro: string | null = null
+
+export function erroDoBanco(): string | null {
+  return ultimoErro
+}
 
 function abrir(): Promise<IDBDatabase> {
   if (promessa) return promessa
   promessa = new Promise((resolve, reject) => {
     const req = indexedDB.open(BANCO, VERSAO)
+
+    // Se outra aba estiver com o banco aberto numa versão antiga, o navegador
+    // BLOQUEIA a atualização e nunca chama onsuccess — toda gravação morria em
+    // silêncio. Aqui a gente detecta e recusa com mensagem clara.
+    req.onblocked = () => {
+      ultimoErro =
+        'O banco está aberto em outra aba do navegador. Feche as outras abas deste sistema e recarregue.'
+      promessa = null
+      reject(new Error(ultimoErro))
+    }
+
     req.onupgradeneeded = () => {
       const db = req.result
       if (!db.objectStoreNames.contains(LOJA_LANC)) {
@@ -71,8 +87,17 @@ function abrir(): Promise<IDBDatabase> {
         db.createObjectStore(LOJA_LIB, { keyPath: 'seq' })
       }
     }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error ?? new Error('Falha ao abrir o banco local'))
+    req.onsuccess = () => {
+      const db = req.result
+      // Se outra aba pedir uma versão nova, fecha para não bloquear.
+      db.onversionchange = () => db.close()
+      resolve(db)
+    }
+    req.onerror = () => {
+      ultimoErro = req.error?.message ?? 'Falha ao abrir o banco local'
+      promessa = null
+      reject(req.error ?? new Error(ultimoErro))
+    }
   })
   return promessa
 }

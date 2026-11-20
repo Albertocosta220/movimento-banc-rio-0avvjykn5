@@ -37,11 +37,20 @@ import {
   recuperarDoBackupLocal,
   lerBackupDeTexto,
 } from '@/lib/engine'
-import { ShieldCheck } from 'lucide-react'
+import {
+  ShieldCheck,
+  Download,
+  FileCode2,
+  FileText,
+  LayoutDashboard,
+  ListChecks,
+} from 'lucide-react'
+import { toast } from 'sonner'
 import Pendentes from './Pendentes'
+import { montarAplicacoes, gerarVBA, gerarDados, baixar, gerarCSV } from '@/lib/engine/exportar'
 
 export default function Index() {
-  const { estado, decisoes } = useApp()
+  const { estado, decisoes, liberados } = useApp()
   const [etapa, setEtapa] = useState<string>('')
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -250,7 +259,8 @@ export default function Index() {
   }
 
   const r = estado.resultado
-  const resumo = resumoTratamento(estado, decisoes)
+  const resumo = resumoTratamento(estado, decisoes, liberados)
+  const somaConferencia = estado.bd.reduce((a, l) => a + (typeof l.ac === 'number' ? l.ac : 0), 0)
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-12">
@@ -316,6 +326,57 @@ export default function Index() {
       </Card>
 
       {avisoSync}
+
+      {/* Lançamentos e exportação — consolidado na tela principal */}
+      <Card className="mt-4">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <LayoutDashboard className="h-4 w-4" /> Lançamentos e exportação
+          </CardTitle>
+          <CardDescription>
+            {r.resumo.deduzidos.toLocaleString('pt-BR')} valores deduzidos pelas rotinas ·{' '}
+            {resumo.pendentes.toLocaleString('pt-BR')} lançamentos ainda esperando · soma da
+            conferência R$ {somaConferencia.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link to="/lancamentos">
+              <ListChecks className="mr-2 h-4 w-4" /> Ver todos os lançamentos
+            </Link>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const apps = montarAplicacoes(estado!, decisoes, true)
+              if (apps.length === 0) {
+                toast.info('Nada para aplicar na planilha.')
+                return
+              }
+              baixar('AplicarBD.bas', gerarVBA(apps), 'text/plain')
+              setTimeout(() => baixar('movimento_dados.txt', gerarDados(apps), 'text/plain'), 400)
+              toast.success(`${apps.length} valores para aplicar na planilha`)
+            }}
+          >
+            <FileCode2 className="mr-2 h-4 w-4" /> Aplicar na planilha (macro)
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const apps = montarAplicacoes(estado!, decisoes, true)
+              baixar('valores_gravados.csv', gerarCSV(apps), 'text/csv')
+              toast.success(`${apps.length} registros no CSV de conferência`)
+            }}
+          >
+            <FileText className="mr-2 h-4 w-4" /> CSV dos valores gravados
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/revisao">
+              <Download className="mr-2 h-4 w-4" /> Revisar o que foi gravado
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Backup automático */}
       <Card className="mt-4 border-emerald-200 bg-emerald-50/40">

@@ -186,7 +186,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8">
+    <div className="mx-auto w-full max-w-[1500px] px-4 py-8">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           {!embutido && (
@@ -284,8 +284,10 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                   </Badge>
                 </div>
 
-                {/* TODOS os campos juntos, na ordem da planilha */}
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {/* TODOS os campos juntos, na ordem da planilha.
+                    Grid mais largo (4 colunas em tela grande) para o texto dos campos
+                    de consulta não ficar espremido. */}
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {CAMPOS_TELA.map((def) => {
                     const valor = l[def.chave]
                     const preencher = def.tipo === 'preenche'
