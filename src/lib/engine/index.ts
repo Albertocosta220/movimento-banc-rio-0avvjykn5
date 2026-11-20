@@ -36,7 +36,15 @@ export {
   CORES_ORIGEM,
 } from './aplicar'
 export type { LinhaResolvida, ValorAplicado, Origem } from './aplicar'
-export { carregarDecisoes, salvarDecisao, salvarDecisoesEmLote, desfazerDecisao } from './decisoes'
+export {
+  carregarDecisoes,
+  carregarLiberadas,
+  liberarLinhaPersistente,
+  bloquearLinhaPersistente,
+  salvarDecisao,
+  salvarDecisoesEmLote,
+  desfazerDecisao,
+} from './decisoes'
 export {
   indiceDe,
   descricaoConta,

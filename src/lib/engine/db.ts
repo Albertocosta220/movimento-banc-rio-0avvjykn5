@@ -7,11 +7,12 @@
 import type { LancamentoGravado, Evento } from './sincronizar'
 
 const BANCO = 'movimento-bancario'
-const VERSAO = 2
+const VERSAO = 3
 const LOJA_LANC = 'lancamentos'
 const LOJA_HIST = 'historico'
 const LOJA_META = 'meta'
 const LOJA_DEC = 'decisoes'
+const LOJA_LIB = 'liberados'
 
 // Decisão manual presa à chave natural (seq), para sobreviver a recarregar a página
 // e a uma nova importação em que a linha mude de posição.
@@ -63,6 +64,11 @@ function abrir(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(LOJA_DEC)) {
         const s = db.createObjectStore(LOJA_DEC, { keyPath: 'chave' })
         s.createIndex('seq', 'seq')
+      }
+      // Linhas liberadas ("gravar do jeito que está"). Ficam no banco porque, sem
+      // isto, uma nova importação da planilha apagava o que o Alberto já tinha gravado.
+      if (!db.objectStoreNames.contains(LOJA_LIB)) {
+        db.createObjectStore(LOJA_LIB, { keyPath: 'seq' })
       }
     }
     req.onsuccess = () => resolve(req.result)
@@ -251,11 +257,41 @@ export async function contarDecisoes(): Promise<number> {
   return transacao([LOJA_DEC], 'readonly', (tx) => pedido(tx.objectStore(LOJA_DEC).count()))
 }
 
+// ---------- linhas liberadas ----------
+
+export interface LinhaLiberada {
+  seq: string
+  quando: string
+}
+
+export async function todasLiberadas(): Promise<LinhaLiberada[]> {
+  return transacao([LOJA_LIB], 'readonly', (tx) =>
+    pedido(tx.objectStore(LOJA_LIB).getAll() as IDBRequest<LinhaLiberada[]>),
+  )
+}
+
+export async function gravarLiberada(seq: string): Promise<void> {
+  await transacao([LOJA_LIB], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_LIB).put({ seq, quando: new Date().toISOString() })
+  })
+}
+
+export async function apagarLiberada(seq: string): Promise<void> {
+  await transacao([LOJA_LIB], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_LIB).delete(seq)
+  })
+}
+
+export async function contarLiberadas(): Promise<number> {
+  return transacao([LOJA_LIB], 'readonly', (tx) => pedido(tx.objectStore(LOJA_LIB).count()))
+}
+
 export async function limparBanco(): Promise<void> {
-  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META, LOJA_DEC], 'readwrite', (tx) => {
+  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META, LOJA_DEC, LOJA_LIB], 'readwrite', (tx) => {
     tx.objectStore(LOJA_LANC).clear()
     tx.objectStore(LOJA_HIST).clear()
     tx.objectStore(LOJA_META).clear()
     tx.objectStore(LOJA_DEC).clear()
+    tx.objectStore(LOJA_LIB).clear()
   })
 }

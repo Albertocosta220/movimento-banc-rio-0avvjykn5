@@ -15,7 +15,14 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { processar, useApp, definirEstado, limparTudo, carregarDecisoes } from '@/lib/engine'
+import {
+  processar,
+  useApp,
+  definirEstado,
+  limparTudo,
+  carregarDecisoes,
+  carregarLiberadas,
+} from '@/lib/engine'
 import { lerPlanilha } from '@/lib/engine/importar'
 import { resumoTratamento } from '@/lib/engine/aplicar'
 import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
@@ -35,6 +42,7 @@ export default function Index() {
     null,
   )
   const [noBancoDecisoes, setNoBancoDecisoes] = useState<number | null>(null)
+  const [gravadasAntes, setGravadasAntes] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -75,7 +83,16 @@ export default function Index() {
       // Traz de volta as decisões já tomadas, presas pela chave natural (seq).
       setEtapa('Recuperando as decisões já tomadas…')
       const rec = await carregarDecisoes(novoEstado)
-      setRecuperadas(rec)
+
+      // Traz também as linhas que ele já mandou "gravar do jeito que está".
+      // Sem isto, toda nova importação apagava o trabalho anterior.
+      const lib = await carregarLiberadas(novoEstado)
+
+      setRecuperadas({
+        recuperadas: rec.recuperadas + lib.recuperadas,
+        orfas: rec.orfas + lib.orfas,
+      })
+      setGravadasAntes(lib.recuperadas)
       setNoBanco(await contarLancamentos())
       setEtapa('')
     } catch (err) {
@@ -121,6 +138,7 @@ export default function Index() {
         {recuperadas && recuperadas.recuperadas > 0 && (
           <Badge className="bg-purple-100 text-purple-800">
             {recuperadas.recuperadas} decisões suas recuperadas
+            {gravadasAntes > 0 ? ` (${gravadasAntes} já gravadas como estavam)` : ''}
             {recuperadas.orfas > 0 ? ` · ${recuperadas.orfas} sem lançamento` : ''}
           </Badge>
         )}

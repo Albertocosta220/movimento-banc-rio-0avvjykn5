@@ -1,16 +1,25 @@
 <!-- HTML template for the frontend react app: https://developer.mozilla.org/en-US/docs/Web/HTML -->
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR" translate="no">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Um incrível projeto do Skip</title>
-    <meta name="description" content="Projeto gerado usando Skip (https://goskip.dev)" />
-    <meta name="author" content="Skip (https://goskip.dev)" />
+    <title>Movimento Bancário</title>
+    <meta name="description" content="Preenchimento dos campos vazios da BD do Movimento Bancário" />
+    <!--
+      translate="no" + class="notranslate" no <body>:
+      O app é escrito em português, mas o template vinha com lang="en". O Chrome
+      então oferecia/executava a tradução automática, que REESCREVE nós do DOM por
+      baixo do React. Isso causa exatamente o erro que apareceu na tela:
+        Failed to execute 'removeChild' on 'Node': The node to be removed is
+        not a child of this node.
+      Não é bug do app: é a tradução mexendo na árvore que o React controla.
+    -->
+    <meta name="google" content="notranslate" />
     <meta property="og:image" content="/og-image.png" />
   </head>
 
-  <body>
+  <body class="notranslate">
     <div id="root"></div>
     <!-- @skip-protected: Do not remove. Required for app features. -->
     <script src="https://goskip.dev/skip.js"></script>

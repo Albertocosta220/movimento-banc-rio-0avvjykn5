@@ -48,7 +48,8 @@ import {
   indiceDe,
   contaFormatada,
   descricaoConta,
-  liberarLinha,
+  liberarLinhaPersistente,
+  bloquearLinhaPersistente,
   CORES_ORIGEM,
   type Campo,
   CAMPOS_OBRIGATORIOS,
@@ -179,7 +180,8 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
       setEditando(`${l.linha}|Registro cc`)
       return
     }
-    liberarLinha(l.linha)
+    // Persiste no banco: sem isto, a próxima importação apagava a gravação.
+    void liberarLinhaPersistente(estado!, l.linha)
     toast.success(`Linha ${l.linha} gravada como está`)
   }
 

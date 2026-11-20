@@ -135,7 +135,15 @@ export default function CampoBusca({ estado, linha, campo, aoEscolher }: Props) 
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const primeiro = resultadosBusca[0]
-                  if (primeiro) escolher(primeiro.valor)
+                  if (primeiro) {
+                    escolher(primeiro.valor)
+                    return
+                  }
+                  // Sem resultado na lista: aceita o texto digitado.
+                  // No Registro cc vale qualquer número de conta (o Alberto digita a
+                  // reduzida direto); nos outros campos, o que ele escreveu.
+                  const digitado = termo.trim()
+                  if (digitado) escolher(digitado)
                 }
                 if (e.key === 'Escape') setAberto(false)
               }}
@@ -166,13 +174,13 @@ export default function CampoBusca({ estado, linha, campo, aoEscolher }: Props) 
             >
               {conferencia.ok ? '⟶ ' : '⚠ '}
               {conferencia.aviso}
-              {conferencia.ok && termo.trim() && (
+              {termo.trim() && (
                 <button
                   type="button"
                   onClick={() => escolher(termo.trim())}
                   className="ml-2 font-semibold underline"
                 >
-                  usar este
+                  {conferencia.ok ? 'usar este' : 'usar assim mesmo'}
                 </button>
               )}
             </p>

@@ -3,13 +3,23 @@
 // A decisão é gravada pela chave natural (SEQ:<seq> + campo), nunca pela linha:
 // se a planilha for reordenada, a decisão continua valendo no mesmo lançamento.
 import type { EstadoApp, Decisao } from './estado'
-import { definirDecisao, definirDecisoesEmLote, removerDecisao } from './estado'
+import {
+  definirDecisao,
+  definirDecisoesEmLote,
+  removerDecisao,
+  liberarLinha,
+  bloquearLinha,
+  definirlLiberados,
+} from './estado'
 import { chaveDe } from './sincronizar'
 import {
   todasDecisoes,
   gravarDecisao,
   gravarDecisoes,
   apagarDecisao,
+  todasLiberadas,
+  gravarLiberada,
+  apagarLiberada,
   type DecisaoGravada,
 } from './db'
 import type { Campo } from './types'
@@ -102,4 +112,47 @@ export async function desfazerDecisao(
   const chave = r ? chaveDe(r) : `CMP:linha-${linha}`
   const seq = chave.startsWith('SEQ:') ? chave.slice(4) : String(linha)
   await apagarDecisao(chaveDecisao(seq, campo))
+}
+
+// ---------- linhas liberadas ("gravar do jeito que está") ----------
+//
+// Isto PRECISA ir para o banco: antes só existia na memória, e por isso uma nova
+// importação da planilha apagava tudo o que o Alberto tinha gravado.
+function seqDaLinha(estado: EstadoApp, linha: number): string {
+  const r = estado.bd.find((x) => x.linha === linha)
+  const chave = r ? chaveDe(r) : `CMP:linha-${linha}`
+  return chave.startsWith('SEQ:') ? chave.slice(4) : String(linha)
+}
+
+export async function liberarLinhaPersistente(estado: EstadoApp, linha: number): Promise<void> {
+  liberarLinha(linha)
+  await gravarLiberada(seqDaLinha(estado, linha))
+}
+
+export async function bloquearLinhaPersistente(estado: EstadoApp, linha: number): Promise<void> {
+  bloquearLinha(linha)
+  await apagarLiberada(seqDaLinha(estado, linha))
+}
+
+// Na importação: traz do banco as linhas liberadas e reaplica pela chave natural.
+export async function carregarLiberadas(estado: EstadoApp): Promise<{
+  recuperadas: number
+  orfas: number
+}> {
+  const gravadas = await todasLiberadas()
+  if (gravadas.length === 0) return { recuperadas: 0, orfas: 0 }
+
+  const seqParaLinha = mapaSeq(estado)
+  const novas: Record<number, true> = {}
+  let orfas = 0
+  for (const g of gravadas) {
+    const linha = seqParaLinha.get(g.seq)
+    if (linha === undefined) {
+      orfas++
+      continue
+    }
+    novas[linha] = true
+  }
+  definirlLiberados(novas)
+  return { recuperadas: Object.keys(novas).length, orfas }
 }
