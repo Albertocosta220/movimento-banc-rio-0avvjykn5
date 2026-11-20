@@ -1,7 +1,7 @@
-// Leitura da planilha no navegador: BD e Cli-For.
+// Leitura da planilha no navegador: BD, Cli-For e Plano de Contas.
 // `sheetRows` corta a leitura em 21.991 linhas — a aba GPT cache tem 739 mil
 // linhas e é a causa da lentidão ao abrir o arquivo.
-import type { LinhaBD, CliFor } from './types'
+import type { LinhaBD, CliFor, ContaPlano } from './types'
 
 type Celula = { v?: unknown; w?: string; f?: string } | undefined
 
@@ -43,26 +43,75 @@ function dataISO(v: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10)
 }
 
-const COLUNAS_BD = [
+// Todas as 33 colunas da BD (A..AG). A tela mostra a linha inteira; a leitura
+// completa custa pouco e evita a frustração de não ver um dado que está na planilha.
+const TEXTO_BD: Record<string, keyof LinhaBD> = {
+  B: 'b',
+  C: 'emp',
+  D: 'd',
+  E: 'e',
+  F: 'tipo',
+  G: 'g',
+  I: 'i',
+  J: 'j',
+  K: 'k',
+  L: 'l',
+  M: 'm',
+  N: 'n',
+  P: 'p',
+  Q: 'q',
+  R: 'pc',
+  S: 's',
+  T: 't',
+  U: 'u',
+  V: 'v',
+  W: 'w',
+  X: 'x',
+  Y: 'y',
+  AG: 'ag',
+}
+
+// Colunas que ficam vazias quando a fórmula devolve "" — o que interessa aqui é o valor.
+const TODAS_BD = [
   'A',
+  'B',
   'C',
+  'D',
+  'E',
   'F',
+  'G',
   'H',
+  'I',
+  'J',
+  'K',
   'L',
   'M',
   'N',
   'O',
+  'P',
+  'Q',
   'R',
+  'S',
   'T',
+  'U',
+  'V',
+  'W',
+  'X',
+  'Y',
+  'Z',
+  'AA',
+  'AB',
+  'AC',
   'AD',
   'AE',
-  'AC',
   'AF',
+  'AG',
 ] as const
 
 export interface Importado {
   bd: LinhaBD[]
   cliFor: CliFor[]
+  planoContas: ContaPlano[]
   nomeArquivo: string
 }
 
@@ -74,7 +123,7 @@ export async function lerPlanilha(
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
 
-  aoProgredir?.('Abrindo as abas BD e Cli-For…')
+  aoProgredir?.('Abrindo as abas BD, Cli-For e Plano de Contas…')
   const wb = XLSX.read(buffer, {
     type: 'array',
     cellDates: true,
@@ -89,7 +138,7 @@ export async function lerPlanilha(
   for (let row = 32; row <= 21990; row++) {
     const c: Record<string, unknown> = {}
     let temDado = false
-    for (const col of COLUNAS_BD) {
+    for (const col of TODAS_BD) {
       const celula = abaBD[`${col}${row}`] as Celula
       c[col] = celula?.v
       if (celula?.v !== undefined && celula?.v !== null && String(celula.v).trim() !== '')
@@ -97,24 +146,23 @@ export async function lerPlanilha(
     }
     if (!temDado) continue
 
-    const seqRaw = c.A
-    bd.push({
+    const linha: LinhaBD = {
       linha: row,
-      seq: typeof seqRaw === 'number' ? seqRaw : texto(seqRaw),
+      seq: typeof c.A === 'number' ? (c.A as number) : texto(c.A),
       dt: dataISO(c.H),
-      emp: texto(c.C),
-      tipo: texto(c.F),
-      t: texto(c.T),
-      pc: texto(c.R),
-      l: texto(c.L),
-      m: texto(c.M),
-      n: texto(c.N),
       o: numero(c.O),
       ad: numero(c.AD),
       ae: numero(c.AE),
       ac: numero(c.AC),
       af: texto(c.AF),
-    })
+      z: numero(c.Z),
+      aa: numero(c.AA),
+      ab: numero(c.AB),
+    }
+    for (const [col, campo] of Object.entries(TEXTO_BD)) {
+      linha[campo] = texto(c[col])
+    }
+    bd.push(linha)
   }
 
   aoProgredir?.('Lendo clientes e fornecedores…')
@@ -135,6 +183,20 @@ export async function lerPlanilha(
     }
   }
 
+  aoProgredir?.('Lendo o Plano de Contas…')
+  const planoContas: ContaPlano[] = []
+  const abaPlano = wb.Sheets['Plano de Contas']
+  if (abaPlano) {
+    for (let row = 2; row <= 6000; row++) {
+      const descricao = texto((abaPlano[`D${row}`] as Celula)?.v)
+      const conta = texto((abaPlano[`C${row}`] as Celula)?.v)
+      const reduzida = numero((abaPlano[`H${row}`] as Celula)?.v)
+      const grupo = texto((abaPlano[`G${row}`] as Celula)?.v)
+      if (!descricao && !conta) continue
+      planoContas.push({ reduzida, conta, descricao, grupo })
+    }
+  }
+
   if (bd.length === 0) throw new Error('Não encontrei lançamentos na aba BD (linha 32 em diante).')
-  return { bd, cliFor, nomeArquivo: file.name }
+  return { bd, cliFor, planoContas, nomeArquivo: file.name }
 }

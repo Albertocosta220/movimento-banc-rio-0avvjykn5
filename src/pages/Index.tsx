@@ -51,7 +51,7 @@ export default function Index() {
     setErro(null)
     setSync(null)
     try {
-      const { bd, cliFor, nomeArquivo } = await lerPlanilha(file, setEtapa)
+      const { bd, cliFor, planoContas, nomeArquivo } = await lerPlanilha(file, setEtapa)
 
       setEtapa('Comparando com o banco…')
       await new Promise((r) => setTimeout(r, 30))
@@ -66,6 +66,7 @@ export default function Index() {
         nomeArquivo,
         bd,
         cliFor,
+        planoContas,
         resultado: rotinas,
         executadoEm: new Date().toISOString(),
       }

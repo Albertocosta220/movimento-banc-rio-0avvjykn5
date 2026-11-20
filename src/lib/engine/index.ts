@@ -19,6 +19,18 @@ export type { EstadoApp, Decisao } from './estado'
 export { bdResolvida, linhasPendentes, mapaAplicacoes, resumoTratamento } from './aplicar'
 export type { LinhaResolvida, ValorAplicado, Origem } from './aplicar'
 export { carregarDecisoes, salvarDecisao, salvarDecisoesEmLote, desfazerDecisao } from './decisoes'
+export {
+  indiceDe,
+  descricaoConta,
+  buscarPlanoContas,
+  buscarCliFor,
+  candidatosPara,
+  conferirEscolha,
+  valoresUsados,
+} from './referencias'
+export type { Candidato, IndiceReferencia } from './referencias'
+export { COLUNAS_BD, moeda, dataBR, vazio, exibir } from './colunas'
+export type { Coluna } from './colunas'
 
 export function processar(bd: LinhaBD[], cliFor: CliFor[]): Resultado {
   const bases = buildBases(bd, cliFor)

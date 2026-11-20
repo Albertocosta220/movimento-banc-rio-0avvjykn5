@@ -4,12 +4,13 @@
 // cota de ~5 MB: o setItem lançava, o erro era engolido e a navegação perdia tudo
 // — a tela voltava vazia. Agora vive em memória, com store mínimo e assinatura.
 import { useSyncExternalStore } from 'react'
-import type { LinhaBD, CliFor, Resultado, Campo } from './types'
+import type { LinhaBD, CliFor, ContaPlano, Resultado, Campo } from './types'
 
 export interface EstadoApp {
   nomeArquivo: string
   bd: LinhaBD[]
   cliFor: CliFor[]
+  planoContas: ContaPlano[]
   resultado: Resultado
   executadoEm: string
 }

@@ -49,7 +49,7 @@ export function rotina1(rows: LinhaBD[], bases: Bases): Sugestao[] {
 }
 
 // ---------------- índice de razão social ----------------
-interface IndiceNomes {
+export interface IndiceNomes {
   records: Array<CliFor & { ntk: Set<string> }>
   inv: Map<string, Set<number>>
 }
