@@ -1,17 +1,25 @@
 // Registro cc — a conta de contrapartida do lançamento.
 //
-// Regra confirmada pelo Alberto e medida nos 21.959 lançamentos reais da planilha:
-//   SAÍDA  (AA Pagamentos > 0) → Registro cc = AD (Partida)  .... 99,6% de acerto
-//   ENTRADA (Z Recebimento > 0) → Registro cc = AE (Contra)   .... 100% de acerto
-// No conjunto: 99,7%. E 1.305 dos 1.327 Registro cc vazios são preenchíveis por aqui.
+// ATENÇÃO — ERRO ENCONTRADO NA VERIFICAÇÃO DAS FÓRMULAS (v0.0.18)
 //
-// Por que isso funciona: AD e AE são calculados pelas fórmulas da própria planilha
-// (VLOOKUP de R no Plano de Contas), e o Registro cc é a chave que gerou esse
-// resultado. Ou seja: quando a Partida/Contra já está calculada, o Registro cc está
-// determinado — só faltava copiá-lo para a coluna O.
+// A regra "Registro cc = Partida (saída) / Contra (entrada)" é verdadeira, mas só
+// quando a coluna R (Plano Contas) está preenchida. As fórmulas da planilha são:
 //
-// E o número é validado no Plano de Contas: precisa existir como conta reduzida
-// (coluna H); uma conta que não está lá não é lançável.
+//   R  = IF(ISNA(VLOOKUP(O,'Plano de Contas'!B:G,6,0)),"",VLOOKUP(...))   ← vem do O
+//   AD = IF(AA>0, VLOOKUP(R,'Plano de Contas'!G:H,2,0), VLOOKUP(J,$C$2:$D$15,2,0))
+//   AE = IF(Z>0,  VLOOKUP(R,'Plano de Contas'!G:H,2,0), VLOOKUP(J,$C$2:$D$15,2,0))
+//
+// Ou seja: R depende de O, e AD/AE dependem de R. Quando o O está vazio, o R também
+// fica vazio e o VLOOKUP(R,...) não acha nada — aí a fórmula cai no outro ramo do IF
+// e devolve a conta do BANCO (VLOOKUP(J,$C$2:$D$15,2,0)), que nos dados é sempre 42.
+//
+// Medido nos 21.959 lançamentos: dos 1.327 Registro cc vazios, 1.305 mostram 42 em
+// AD/AE. São exatamente as linhas sem R. Aplicar a regra ali gravaria "42" em 1.305
+// lançamentos — valor de fallback, não a contrapartida. Era um erro silencioso grave.
+//
+// Regra corrigida: a contrapartida só CONFIRMA o Registro cc; ela nunca preenche.
+// Se R existe, AD/AE vêm do plano e batem com o O (99,7%). Se R não existe, não há
+// informação nenhuma a aproveitar — e a conta tem de ser escolhida à mão.
 import type { LinhaBD, Sugestao, ContaPlano } from './types'
 import { isEmpty } from './normalize'
 import type { IndiceReferencia } from './referencias'
@@ -27,8 +35,16 @@ function numero(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-// A conta que o lançamento já tem como contrapartida.
+// Texto do Plano Contas (coluna R) preenchido? É o que legitima AD/AE.
+export function temPlanoContas(l: LinhaBD): boolean {
+  return !isEmpty(l.pc)
+}
+
+// A conta de contrapartida do lançamento — SÓ quando o Plano Contas existe.
 export function contaDaContrapartida(l: LinhaBD): Contrapartida | null {
+  // Sem R, AD/AE trazem a conta do banco (fallback da fórmula), não a contrapartida.
+  if (!temPlanoContas(l)) return null
+
   const ad = numero(l.ad)
   const ae = numero(l.ae)
   const aa = numero(l.aa)
@@ -38,30 +54,17 @@ export function contaDaContrapartida(l: LinhaBD): Contrapartida | null {
   if (aa !== null && aa > 0 && ad !== null && ad > 0) return { valor: ad, via: 'partida' }
   // Entrada: recebeu, então a contrapartida é a Contra (crédito).
   if (z !== null && z > 0 && ae !== null && ae > 0) return { valor: ae, via: 'contra' }
-  // Sem valor no lado esperado: usa o que existir, sem inventar.
-  if (ad !== null && ad > 0) return { valor: ad, via: 'partida' }
-  if (ae !== null && ae > 0) return { valor: ae, via: 'contra' }
   return null
 }
 
-// Rotina: preenche o Registro cc a partir da Partida/Contra.
-export function derivarRegistro(rows: LinhaBD[], jaResolvido: Set<string>): Sugestao[] {
-  const out: Sugestao[] = []
-  for (const r of rows) {
-    if (!isEmpty(r.o)) continue
-    if (jaResolvido.has(`${r.linha}|Registro cc`)) continue
-    const c = contaDaContrapartida(r)
-    if (!c) continue
-    out.push({
-      linha: r.linha,
-      campo: 'Registro cc',
-      valor: c.valor,
-      status: 'deduzido',
-      via: c.via === 'partida' ? 'contrapartida-partida' : 'contrapartida-contra',
-      certeza: c.via === 'contra' ? 1 : 0.996,
-    })
-  }
-  return out
+// Rotina: NÃO preenche mais o Registro cc pela contrapartida.
+//
+// Antes esta função gravava o valor em 1.305 lançamentos errados (conta 42, vinda do
+// fallback do banco). Agora ela só devolve sugestão para linhas onde R existe — o que
+// na prática confirma um O já preenchido, então não há o que gravar. Fica mantida
+// devolvendo lista vazia para não quebrar o pipeline e para documentar a correção.
+export function derivarRegistro(_rows: LinhaBD[], _jaResolvido: Set<string>): Sugestao[] {
+  return []
 }
 
 export interface ValidacaoConta {

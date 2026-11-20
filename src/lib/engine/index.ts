@@ -110,7 +110,7 @@ export function processar(bd: LinhaBD[], cliFor: CliFor[]): Resultado {
   }
 }
 
-export { derivarRegistro, contaDaContrapartida, validarRegistro } from './registro'
+export { derivarRegistro, contaDaContrapartida, validarRegistro, temPlanoContas } from './registro'
 export type { Contrapartida, ValidacaoConta } from './registro'
 export {
   derivarPorTexto,
