@@ -47,6 +47,7 @@ import {
   salvarDecisoesEmLote,
   indiceDe,
   contaFormatada,
+  descricaoConta,
   liberarLinha,
   CORES_ORIGEM,
   type Campo,
