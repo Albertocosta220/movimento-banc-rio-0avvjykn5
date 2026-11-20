@@ -5,7 +5,15 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
-import { CheckCheck, Database, HelpCircle, History, ListChecks, Upload } from 'lucide-react'
+import {
+  CheckCheck,
+  Database,
+  HelpCircle,
+  History,
+  LayoutGrid,
+  ListChecks,
+  Upload,
+} from 'lucide-react'
 
 interface Item {
   para: string
@@ -16,7 +24,10 @@ interface Item {
 
 const ITENS: Item[] = [
   { para: '/', rotulo: 'Importar', icone: Upload, fim: true },
-  { para: '/pendentes', rotulo: 'Pendentes', icone: ListChecks },
+  // Duas formas de tratar a mesma fila: em tabela (formato da planilha) ou em
+  // cartões (linha inteira, com as referências à vista).
+  { para: '/pendentes', rotulo: 'Pendentes (tabela)', icone: ListChecks },
+  { para: '/cartoes', rotulo: 'Pendentes (cartões)', icone: LayoutGrid },
   { para: '/lancamentos', rotulo: 'Lançamentos', icone: Database },
   { para: '/revisao', rotulo: 'Revisão', icone: CheckCheck },
   { para: '/historico', rotulo: 'Histórico', icone: History },

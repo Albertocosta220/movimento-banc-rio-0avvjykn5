@@ -204,7 +204,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] px-4 py-8">
+    <div className="w-full px-3 py-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           {!embutido && (
