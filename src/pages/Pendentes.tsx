@@ -1,18 +1,20 @@
-// Tela de trabalho: uma linha da BD por cartão.
+// Tela de trabalho: uma linha da BD por cartão, com TODOS os campos pedidos juntos.
 //
-// Mostra SEMPRE À VISTA os campos que o Alberto pediu, na ordem em que ele usa:
+// O Alberto pediu os campos lado a lado, na ordem da planilha, para decidir olhando
+// tudo de uma vez:
 //   L  TP Movimentos        (preenche)
 //   M  Destino              (preenche)
-//   N  CNPJ/CPF             (preenche — OPCIONAL: despesa/receita pode não ter)
+//   N  CNPJ/CPF             (preenche — OPCIONAL)
 //   O  Registro cc          (preenche)
-//   R  Plano Contas         (consulta — é o que explica a conta)
-//   S  Histórico            (consulta — histórico do banco)
+//   R  Plano Contas         (consulta)
+//   S  Histórico            (consulta)
 //   T  Complemento planilha (consulta — a chave de tudo)
 //   U  Pagto/Recto          (consulta)
 //
-// CNPJ/CPF NÃO entra na contagem de pendências (regra do Alberto): pagamentos e
-// recebimentos que são despesa ou receita não têm fornecedor nem cliente, e a
-// contabilização é determinada pela conta do Registro cc, digitada à mão.
+// CNPJ/CPF NÃO conta como pendência (regra do Alberto): existem pagamentos e
+// recebimentos que são despesa ou receita, sem fornecedor nem cliente; nesses casos
+// a contabilização é determinada só pela conta do Registro cc, digitada à mão.
+// Ele fica visível e preenchível, mas nunca é cobrado.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,6 +35,7 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronRight,
+  Pencil,
   Search,
   Wand2,
 } from 'lucide-react'
@@ -47,37 +50,38 @@ import {
   CORES_ORIGEM,
   type Campo,
   CAMPOS_OBRIGATORIOS,
-  OPCIONAIS,
 } from '@/lib/engine'
 import { COLUNAS_BD, exibir, vazio, moeda, dataBR } from '@/lib/engine/colunas'
 
-const ROTULO: Record<Campo, string> = {
-  'TP Movimentos': 'TP Movimentos',
-  Destino: 'Destino',
-  'CNPJ/CPF': 'CNPJ/CPF',
-  'Registro cc': 'Registro cc',
+type ChaveLinha = 'l' | 'm' | 'n' | 'o' | 'pc' | 's' | 'u' | 't'
+
+interface DefCampo {
+  letra: string
+  rotulo: string
+  chave: ChaveLinha
+  // 'preenche' = campo que o Alberto edita · 'consulta' = só leitura, para decidir
+  tipo: 'preenche' | 'consulta'
+  campo?: Campo
+  opcional?: boolean
 }
 
-const LETRA: Record<Campo, string> = {
-  'TP Movimentos': 'L',
-  Destino: 'M',
-  'CNPJ/CPF': 'N',
-  'Registro cc': 'O',
-}
-
-const CHAVE: Record<Campo, 'l' | 'm' | 'n' | 'o'> = {
-  'TP Movimentos': 'l',
-  Destino: 'm',
-  'CNPJ/CPF': 'n',
-  'Registro cc': 'o',
-}
-
-// Campos de consulta que ficam sempre à vista, com a letra da planilha.
-const CONSULTA: Array<{ letra: string; rotulo: string; campo: 'pc' | 's' | 'u' | 't' }> = [
-  { letra: 'R', rotulo: 'Plano Contas', campo: 'pc' },
-  { letra: 'S', rotulo: 'Histórico', campo: 's' },
-  { letra: 'U', rotulo: 'Pagto/Recto', campo: 'u' },
-  { letra: 'T', rotulo: 'Complemento planilha', campo: 't' },
+// A ordem segue a planilha (L, M, N, O, R, S, T, U), para o olho acompanhar a BD.
+const CAMPOS_TELA: DefCampo[] = [
+  { letra: 'L', rotulo: 'TP Movimentos', chave: 'l', tipo: 'preenche', campo: 'TP Movimentos' },
+  { letra: 'M', rotulo: 'Destino', chave: 'm', tipo: 'preenche', campo: 'Destino' },
+  {
+    letra: 'N',
+    rotulo: 'CNPJ/CPF',
+    chave: 'n',
+    tipo: 'preenche',
+    campo: 'CNPJ/CPF',
+    opcional: true,
+  },
+  { letra: 'O', rotulo: 'Registro cc', chave: 'o', tipo: 'preenche', campo: 'Registro cc' },
+  { letra: 'R', rotulo: 'Plano Contas', chave: 'pc', tipo: 'consulta' },
+  { letra: 'S', rotulo: 'Histórico', chave: 's', tipo: 'consulta' },
+  { letra: 'T', rotulo: 'Complemento planilha', chave: 't', tipo: 'consulta' },
+  { letra: 'U', rotulo: 'Pagto/Recto', chave: 'u', tipo: 'consulta' },
 ]
 
 export default function Pendentes({ embutido = false }: { embutido?: boolean } = {}) {
@@ -86,6 +90,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
   const [soCampo, setSoCampo] = useState<string>('todos')
   const [limite, setLimite] = useState(25)
   const [aberta, setAberta] = useState<Set<number>>(new Set())
+  const [editando, setEditando] = useState<string | null>(null)
 
   const pendentes = useMemo(() => {
     if (!estado) return []
@@ -151,68 +156,10 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
     })
   }
 
-  // Um cartão de campo: editável quando está vazio, colorido quando veio do sistema.
-  function CampoTela({ l, campo }: { l: (typeof pendentes)[number]; campo: Campo }) {
-    const valorAtual = l[CHAVE[campo]]
-    const faltaObrigatorio = l.pendentes.includes(campo)
-    const vazioAgora = vazio(valorAtual)
-    const origem = l.origemPorCampo[campo]
-    const desc = campo === 'Registro cc' && indice ? descricaoConta(indice, valorAtual) : null
-    const opcional = OPCIONAIS.includes(campo)
-
-    return (
-      <div className="min-w-0">
-        <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
-          <span className="font-mono text-slate-300">{LETRA[campo]}</span>
-          {ROTULO[campo]}
-          {opcional && <span className="normal-case text-slate-400">(opcional)</span>}
-          {origem && (
-            <span
-              className={`ml-1 rounded px-1 text-[9px] ${CORES_ORIGEM[origem].classe}`}
-              title={l.motivoPorCampo[campo] ?? ''}
-            >
-              {CORES_ORIGEM[origem].rotulo}
-            </span>
-          )}
-        </span>
-
-        {faltaObrigatorio || (vazioAgora && !opcional) ? (
-          <CampoBusca
-            estado={estado!}
-            linha={l}
-            campo={campo}
-            aoEscolher={(v) => void salvarDecisao(estado!, { linha: l.linha, campo, valor: v })}
-          />
-        ) : vazioAgora && opcional ? (
-          // Vazio e opcional: mostra o campo de busca discreto, sem cobrar.
-          <CampoBusca
-            estado={estado!}
-            linha={l}
-            campo={campo}
-            aoEscolher={(v) => void salvarDecisao(estado!, { linha: l.linha, campo, valor: v })}
-          />
-        ) : (
-          <div
-            className={`flex h-9 items-center gap-1.5 rounded-md border px-2 ${
-              origem ? CORES_ORIGEM[origem].classe : 'border-slate-200 bg-slate-50'
-            }`}
-          >
-            <span className="truncate text-sm font-medium text-slate-800">
-              {String(valorAtual ?? '')}
-            </span>
-            {desc && <span className="truncate text-xs opacity-70">· {desc}</span>}
-            <button
-              type="button"
-              onClick={() => void salvarDecisao(estado!, { linha: l.linha, campo, valor: '' })}
-              className="ml-auto shrink-0 text-[10px] opacity-0 hover:opacity-100"
-              title="Limpar"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-      </div>
-    )
+  function confirmarAutomatico(linha: number, campo: Campo, valor: unknown): void {
+    if (valor === null || valor === undefined) return
+    void salvarDecisao(estado!, { linha, campo, valor: String(valor) })
+    toast.success('Confirmado')
   }
 
   return (
@@ -237,8 +184,9 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
             {embutido ? 'Lançamentos pendentes' : 'Tratar pendentes'}
           </h1>
           <p className="text-sm text-slate-600">
-            {pendentes.length.toLocaleString('pt-BR')} lançamentos esperando. O CNPJ/CPF é opcional:
-            despesas e receitas podem não ter fornecedor nem cliente — nesses casos quem manda é o
+            {pendentes.length.toLocaleString('pt-BR')} lançamentos esperando. Todos os campos da
+            linha ficam juntos: os quatro de preenchimento e os quatro de consulta. O CNPJ/CPF é
+            opcional — despesa e receita podem não ter fornecedor nem cliente, e aí quem manda é o
             Registro cc.
           </p>
         </div>
@@ -274,7 +222,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                 <SelectItem value="todos">Todos os campos</SelectItem>
                 {CAMPOS_OBRIGATORIOS.map((c) => (
                   <SelectItem key={c} value={c}>
-                    Falta {ROTULO[c]} ({LETRA[c]})
+                    Falta {c}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -289,7 +237,7 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
           return (
             <Card key={l.linha} className="overflow-hidden">
               <CardContent className="space-y-3 py-3">
-                {/* Cabeçalho */}
+                {/* Cabeçalho: identificação do lançamento */}
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <Badge variant="outline">Linha {l.linha}</Badge>
                   {l.seq !== null && l.seq !== undefined && (
@@ -313,43 +261,133 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                   </Badge>
                 </div>
 
-                {/* Campos que se preenchem */}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {(['TP Movimentos', 'Destino', 'CNPJ/CPF', 'Registro cc'] as Campo[]).map(
-                    (campo) => (
-                      <CampoTela key={campo} l={l} campo={campo} />
-                    ),
-                  )}
-                </div>
+                {/* TODOS os campos juntos, na ordem da planilha */}
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {CAMPOS_TELA.map((def) => {
+                    const valor = l[def.chave]
+                    const preencher = def.tipo === 'preenche'
+                    const campo = def.campo
+                    const falta = campo ? l.pendentes.includes(campo) : false
+                    const origem = campo ? l.origemPorCampo[campo] : undefined
+                    const chaveEdit = campo ? `${l.linha}|${campo}` : ''
+                    const desc =
+                      campo === 'Registro cc' && indice ? descricaoConta(indice, valor) : null
 
-                {/* Campos de consulta, sempre à vista */}
-                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    Para consultar e decidir
-                  </p>
-                  <dl className="grid gap-x-3 gap-y-1.5 sm:grid-cols-2">
-                    {CONSULTA.map((c) => {
-                      const v = l[c.campo]
-                      const texto = vazio(v) ? '—' : String(v)
-                      return (
-                        <div key={c.letra} className="min-w-0">
-                          <dt className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                            <span className="font-mono text-slate-300">{c.letra}</span>
-                            {c.rotulo}
-                          </dt>
-                          <dd
-                            className={`truncate text-sm ${
-                              vazio(v) ? 'text-slate-400' : 'text-slate-800'
-                            }`}
-                            title={texto}
+                    // Cabeçalho do campo
+                    const cabecalho = (
+                      <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                        <span className="font-mono text-slate-300">{def.letra}</span>
+                        <span className="truncate">{def.rotulo}</span>
+                        {def.opcional && (
+                          <span className="shrink-0 normal-case text-[9px] text-slate-400">
+                            opcional
+                          </span>
+                        )}
+                        {origem && (
+                          <span
+                            className={`ml-auto shrink-0 rounded px-1 text-[9px] ${CORES_ORIGEM[origem].classe}`}
+                            title={campo ? (l.motivoPorCampo[campo] ?? '') : ''}
                           >
-                            {texto}
-                          </dd>
+                            {CORES_ORIGEM[origem].rotulo}
+                          </span>
+                        )}
+                        {preencher && valor !== null && valor !== undefined && !falta && (
+                          <button
+                            type="button"
+                            onClick={() => setEditando(chaveEdit)}
+                            className="ml-auto shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-800"
+                            title="Corrigir este valor"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    )
+
+                    // Campo de preenchimento vazio ou em edição: busca de verdade
+                    if (preencher && campo) {
+                      const vazioAgora = vazio(valor)
+                      if (falta || vazioAgora || editando === chaveEdit) {
+                        return (
+                          <div key={def.letra} className="min-w-0">
+                            {cabecalho}
+                            <CampoBusca
+                              estado={estado}
+                              linha={l}
+                              campo={campo}
+                              aoEscolher={(v) => {
+                                void salvarDecisao(estado, { linha: l.linha, campo, valor: v })
+                                setEditando(null)
+                              }}
+                            />
+                          </div>
+                        )
+                      }
+                      // Já preenchido: mostra o valor, colorido pela origem
+                      return (
+                        <div key={def.letra} className="min-w-0">
+                          {cabecalho}
+                          <div
+                            className={`flex h-9 items-center gap-1.5 rounded-md border px-2 ${
+                              origem ? CORES_ORIGEM[origem].classe : 'border-slate-200 bg-slate-50'
+                            }`}
+                          >
+                            <span className="truncate text-sm font-medium text-slate-800">
+                              {String(valor ?? '')}
+                            </span>
+                            {desc && <span className="truncate text-xs opacity-70">· {desc}</span>}
+                          </div>
                         </div>
                       )
-                    })}
-                  </dl>
+                    }
+
+                    // Campo de consulta: só leitura, sempre visível
+                    return (
+                      <div key={def.letra} className="min-w-0">
+                        {cabecalho}
+                        <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5">
+                          <p
+                            className={`line-clamp-2 text-sm ${
+                              vazio(valor) ? 'text-slate-400' : 'text-slate-800'
+                            }`}
+                            title={vazio(valor) ? '' : String(valor)}
+                          >
+                            {vazio(valor) ? '—' : String(valor)}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
+
+                {/* Sugestões do sistema ainda não aceitas, para resolver num clique */}
+                {l.pendentes.some((c) => sugestoes.get(`${l.linha}|${c}`)) && (
+                  <div className="rounded-md border border-blue-100 bg-blue-50/60 p-2">
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+                      Sugestão do sistema
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {l.pendentes.map((campo) => {
+                        const s = sugestoes.get(`${l.linha}|${campo}`)
+                        if (!s) return null
+                        return (
+                          <button
+                            key={campo}
+                            type="button"
+                            onClick={() => confirmarAutomatico(l.linha, campo, s.valor)}
+                            className="flex items-center gap-1 rounded border border-blue-200 bg-white px-2 py-1 text-xs hover:bg-blue-50"
+                          >
+                            <CheckCheck className="h-3 w-3 text-blue-600" />
+                            <strong>{campo}:</strong> {String(s.valor)}
+                            <span className="text-[10px] text-slate-400">
+                              {s.confianca.toLowerCase()}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -361,13 +399,15 @@ export default function Pendentes({ embutido = false }: { embutido?: boolean } =
                   ) : (
                     <ChevronRight className="h-3.5 w-3.5" />
                   )}
-                  {expandida ? 'Ocultar' : 'Ver'} todos os campos da linha (33 colunas)
+                  {expandida ? 'Ocultar' : 'Ver'} os outros campos da linha (33 colunas)
                 </button>
 
                 {expandida && (
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 sm:grid-cols-3 lg:grid-cols-4">
                     {COLUNAS_BD.filter(
-                      (c) => !['l', 'm', 'n', 'o'].includes(c.campo as string),
+                      (c) =>
+                        !['l', 'm', 'n', 'o'].includes(c.campo as string) &&
+                        !['pc', 's', 't', 'u'].includes(c.campo as string),
                     ).map((col) => (
                       <div key={col.letra} className="min-w-0">
                         <dt className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
