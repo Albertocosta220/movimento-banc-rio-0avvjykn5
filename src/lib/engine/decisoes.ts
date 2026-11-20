@@ -22,6 +22,7 @@ import {
   apagarLiberada,
   type DecisaoGravada,
 } from './db'
+import { salvarBackup } from './backup'
 import type { Campo } from './types'
 
 // seq (texto) -> linha atual na planilha importada
@@ -77,6 +78,8 @@ export async function salvarDecisao(estado: EstadoApp, d: Decisao): Promise<void
     valor: d.valor,
     quando: new Date().toISOString(),
   })
+  // Backup automático: sobrevive a limpar os dados do site ou trocar de navegador.
+  void salvarBackup(estado.nomeArquivo)
 }
 
 // Grava um lote (botão "aceitar sugestões") no estado e no banco.
@@ -99,6 +102,7 @@ export async function salvarDecisoesEmLote(estado: EstadoApp, ds: Decisao[]): Pr
     })
   }
   await gravarDecisoes(gravadas)
+  void salvarBackup(estado.nomeArquivo, true)
 }
 
 // Desfazer: remove do estado e do banco.
@@ -127,6 +131,7 @@ function seqDaLinha(estado: EstadoApp, linha: number): string {
 export async function liberarLinhaPersistente(estado: EstadoApp, linha: number): Promise<void> {
   liberarLinha(linha)
   await gravarLiberada(seqDaLinha(estado, linha))
+  void salvarBackup(estado.nomeArquivo, true)
 }
 
 export async function bloquearLinhaPersistente(estado: EstadoApp, linha: number): Promise<void> {

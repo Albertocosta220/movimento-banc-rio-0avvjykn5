@@ -46,6 +46,17 @@ export {
   desfazerDecisao,
 } from './decisoes'
 export {
+  salvarBackup,
+  lerBackup,
+  infoBackup,
+  baixarBackup,
+  restaurarBackup,
+  recuperarDoBackupLocal,
+  limparBackup,
+  lerBackupDeTexto,
+} from './backup'
+export type { Backup } from './backup'
+export {
   indiceDe,
   descricaoConta,
   contaFormatada,

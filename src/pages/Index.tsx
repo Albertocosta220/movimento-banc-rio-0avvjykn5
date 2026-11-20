@@ -28,6 +28,16 @@ import { resumoTratamento } from '@/lib/engine/aplicar'
 import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
 import type { ResumoSync } from '@/lib/engine/db-bridge'
 import { contarDecisoes } from '@/lib/engine/db'
+import {
+  salvarBackup,
+  infoBackup,
+  baixarBackup,
+  lerBackup,
+  restaurarBackup,
+  recuperarDoBackupLocal,
+  lerBackupDeTexto,
+} from '@/lib/engine'
+import { ShieldCheck } from 'lucide-react'
 import Pendentes from './Pendentes'
 
 export default function Index() {
@@ -43,12 +53,27 @@ export default function Index() {
   )
   const [noBancoDecisoes, setNoBancoDecisoes] = useState<number | null>(null)
   const [gravadasAntes, setGravadasAntes] = useState(0)
+  const [backup, setBackup] = useState<{
+    quando: string
+    decisoes: number
+    liberadas: number
+  } | null>(null)
+  const [restaurado, setRestaurado] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const backupRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void (async () => {
+      // Se o banco foi limpo mas o snapshot automático sobreviveu, restaura primeiro.
+      const rec = await recuperarDoBackupLocal()
+      if (rec) {
+        setRestaurado(
+          `Backup automático restaurado: ${rec.decisoes} decisões e ${rec.liberadas} linhas gravadas`,
+        )
+      }
       setNoBanco(await contarLancamentos())
       setNoBancoDecisoes(await contarDecisoes())
+      setBackup(infoBackup())
       const u = await ultimaSincronizacao()
       setUltima(u ? { lote: u.lote, quando: u.quando } : null)
     })()
@@ -59,6 +84,11 @@ export default function Index() {
     setErro(null)
     setSync(null)
     try {
+      // Backup completo ANTES de mexer em qualquer coisa: se a leitura falhar no
+      // meio, o que o Alberto já tinha decidido continua salvo.
+      setEtapa('Fazendo backup das suas decisões…')
+      await salvarBackup(file.name, true)
+
       const { bd, cliFor, planoContas, nomeArquivo } = await lerPlanilha(file, setEtapa)
 
       setEtapa('Comparando com o banco…')
@@ -286,6 +316,87 @@ export default function Index() {
       </Card>
 
       {avisoSync}
+
+      {/* Backup automático */}
+      <Card className="mt-4 border-emerald-200 bg-emerald-50/40">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-4 w-4 text-emerald-700" /> Backup automático
+          </CardTitle>
+          <CardDescription>
+            {backup
+              ? `Último backup: ${new Date(backup.quando).toLocaleString('pt-BR')} · ${backup.decisoes} decisões e ${backup.liberadas} linhas gravadas salvas`
+              : 'Nenhum backup ainda — ele é feito a cada gravação e antes de cada importação.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void (async () => {
+                const b = await salvarBackup(estado!.nomeArquivo, true)
+                setBackup(infoBackup())
+                toast.success(b ? 'Backup salvo agora' : 'Backup feito, mas não coube no navegador')
+              })()
+            }}
+          >
+            Fazer backup agora
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void (async () => {
+                const b = await salvarBackup(estado!.nomeArquivo, true)
+                if (!b) {
+                  toast.error('Não foi possível montar o backup')
+                  return
+                }
+                baixarBackup(estado!.nomeArquivo, b)
+                toast.success('Arquivo de backup baixado')
+              })()
+            }}
+          >
+            Baixar backup (.json)
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => backupRef.current?.click()}>
+            Restaurar de um arquivo
+          </Button>
+          <input
+            ref={backupRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              void (async () => {
+                try {
+                  const texto = await f.text()
+                  const b = lerBackupDeTexto(texto)
+                  if (!b) {
+                    toast.error('Esse arquivo não é um backup do Movimento Bancário.')
+                    return
+                  }
+                  const r = await restaurarBackup(b)
+                  setBackup(infoBackup())
+                  toast.success(
+                    `Restaurado: ${r.decisoes} decisões e ${r.liberadas} linhas. Reimporte a planilha para aplicar.`,
+                  )
+                } catch {
+                  toast.error('Não foi possível ler o arquivo de backup.')
+                }
+              })()
+            }}
+          />
+        </CardContent>
+      </Card>
+
+      {restaurado && (
+        <p className="mt-3 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">{restaurado}</p>
+      )}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <Button asChild size="lg" className="h-20 text-base">
