@@ -45,7 +45,7 @@ import {
   type RegraCfop,
 } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
-import { baixarBlob, salvarDocumentos, ANO_EXERCICIO, ehSaida } from '@/lib/engine'
+import { baixarBlob, salvarDocumentos, ANO_EXERCICIO, ehSaida, nomeComApelido } from '@/lib/engine'
 
 function dataBR(iso: string | null): string {
   if (!iso) return '—'
@@ -201,7 +201,11 @@ export default function EscritaFiscal() {
       toast.error('Nenhum lançamento pronto: ligue os CFOPs às contas primeiro.')
       return
     }
-    baixarBlob('lancamentos-phoenix.xlsx', gerarXlsxPhoenix(validos))
+    // O apelido da empresa vai na frente do nome do arquivo, como o Alberto pediu.
+    baixarBlob(
+      nomeComApelido(estado?.apelido ?? null, 'lancamentos-phoenix.xlsx'),
+      gerarXlsxPhoenix(validos),
+    )
     toast.success(`${validos.length} lançamentos no leiaute do Phoenix`)
   }
 
@@ -213,7 +217,10 @@ export default function EscritaFiscal() {
       return
     }
     const txt = gerarTxtPhoenix(validos)
-    baixarBlob('lancamentos-phoenix.txt', new Blob([txt], { type: 'text/plain;charset=utf-8' }))
+    baixarBlob(
+      nomeComApelido(estado?.apelido ?? null, 'lancamentos-phoenix.txt'),
+      new Blob([txt], { type: 'text/plain;charset=utf-8' }),
+    )
     toast.success(`${validos.length} lançamentos em TXT delimitado`)
   }
 
