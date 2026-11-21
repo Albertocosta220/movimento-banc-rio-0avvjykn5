@@ -58,6 +58,7 @@ import {
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
+import ContaLink from '@/components/ContaLink'
 
 type Modo = 'periodo' | 'mensal' | 'anual'
 type Aba = 'balancete' | 'dre'
@@ -524,7 +525,9 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                       )}
                     </td>
                     <td className="text-right font-mono text-slate-600">
-                      {l.reduzida === null ? '—' : l.reduzida}
+                      {/* CLIQUE NA REDUZIDA → RAZÃO já filtrado no exercício.
+                          Conta sintética não abre razão (ela soma as filhas). */}
+                      <ContaLink reduzida={l.reduzida} sintetica={l.sintetica} de={de} ate={ate} />
                     </td>
                     <td>
                       <span
@@ -603,7 +606,14 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   <tr key={l.codigo} className={l.sintetica ? 'bg-slate-50 font-semibold' : ''}>
                     <td className="max-w-[230px] truncate" title={`${l.codigo} ${l.descricao}`}>
                       <span className="font-mono text-[8px] text-slate-400">
-                        {l.reduzida ?? ''}
+                        <ContaLink
+                          reduzida={l.reduzida}
+                          sintetica={l.sintetica}
+                          de={`${ano}-01-01`}
+                          ate={`${ano}-12-31`}
+                        >
+                          {l.reduzida ?? ''}
+                        </ContaLink>
                       </span>{' '}
                       {l.descricao}
                     </td>

@@ -32,6 +32,7 @@ import {
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
+import ContaLink from '@/components/ContaLink'
 
 function moeda(v: number, casas: number): string {
   return v.toLocaleString('pt-BR', {
@@ -154,7 +155,8 @@ export default function BalancoPatrimonial() {
                     {l.descricao}
                   </td>
                   <td className="text-right font-mono text-slate-500">
-                    {l.reduzida === null ? '—' : l.reduzida}
+                    {/* Clique na reduzida → razão filtrado no período do balanço. */}
+                    <ContaLink reduzida={l.reduzida} sintetica={l.sintetica} de={de} ate={ate} />
                   </td>
                   <td
                     className={`whitespace-nowrap text-right font-mono ${

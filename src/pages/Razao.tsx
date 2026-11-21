@@ -13,8 +13,8 @@
 //   • Saldo Inicial = saldo de 31/12/2025; sem ele, 0,00 — nunca inventado.
 //   • várias contas: cada uma totalizada em separado, na sequência pedida, e um
 //     total geral no fim.
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,10 +51,49 @@ type Periodo = { de: string; ate: string }
 export default function Razao() {
   const { estado, decisoes } = useApp()
 
-  const [selecionadas, setSelecionadas] = useState<number[]>([])
+  // DEEP LINK: chegar aqui por um clique no Plano de Contas, no DRE ou no Balancete.
+  //
+  // A URL traz a conta e o período, e a tela já monta o razão — sem o usuário
+  // procurar a conta de novo. Formato:
+  //   /razao?conta=463&de=2026-01-01&ate=2026-12-31
+  //   /razao?conta=463,1043&de=...        (várias contas)
+  //
+  // A consulta é automática: quem clica na reduzida vê o razão pronto, filtrado no
+  // período do exercício.
+  const [params] = useSearchParams()
+  const contaParam = params.get('conta') ?? ''
+  const deParam = params.get('de') ?? ''
+  const ateParam = params.get('ate') ?? ''
+
+  const contasIniciais = useMemo(() => {
+    return contaParam
+      .split(',')
+      .map((c) => Number(c.trim()))
+      .filter((n) => Number.isFinite(n) && n > 0)
+      .map((n) => Math.trunc(n))
+  }, [contaParam])
+
+  const [selecionadas, setSelecionadas] = useState<number[]>(contasIniciais)
   const [termo, setTermo] = useState('')
-  const [de, setDe] = useState('')
-  const [ate, setAte] = useState('')
+  const [de, setDe] = useState(deParam || '')
+  const [ate, setAte] = useState(ateParam || '')
+  // Marca que já aplicamos o que veio da URL, para não sobrescrever a escolha dele
+  // depois que a tela está aberta.
+  const aplicouUrl = useRef(false)
+
+  useEffect(() => {
+    if (aplicouUrl.current) return
+    if (contasIniciais.length === 0 && !deParam && !ateParam) return
+    setSelecionadas(contasIniciais)
+    if (deParam) setDe(deParam)
+    if (ateParam) setAte(ateParam)
+    aplicouUrl.current = true
+    toast.success(
+      contasIniciais.length === 1
+        ? `Razão da conta ${contasIniciais[0]} carregado`
+        : `Razão de ${contasIniciais.length} contas carregado`,
+    )
+  }, [contasIniciais, deParam, ateParam])
   const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
