@@ -402,7 +402,7 @@ export const CFOP_CONHECIDOS: Record<string, string> = {
 
 // ---------- geração do leiaute Contmatic Phoenix ----------
 
-export export interface LancamentoContabil {
+export interface LancamentoContabil {
   data: string | null
   debito: string
   credito: string
@@ -466,9 +466,7 @@ export function montarLancamentos(
       : d.especie?.toLowerCase().includes('conhec')
         ? 'CTe'
         : 'NFe'
-    const mesAno = d.data
-      ? `${d.data.slice(5, 7)}/${d.data.slice(0, 4)}`
-      : ''
+    const mesAno = d.data ? `${d.data.slice(5, 7)}/${d.data.slice(0, 4)}` : ''
     const referencia = [
       d.numero ? `${especieDoc} Nro ${d.numero}` : '',
       d.participante ? `de ${d.participante}` : '',
