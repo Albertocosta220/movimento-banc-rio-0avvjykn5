@@ -589,6 +589,179 @@
   min-height: 100vh;
 }
 
+/* ============================================================================
+   IMPRESSÃO / PDF DOS RELATÓRIOS
+   ----------------------------------------------------------------------------
+   Regra do Alberto: papel LIMPO, sem tarjas, sem cores fortes, sem sombras,
+   só texto padrão. Aqui a tela inteira é convertida em papel:
+     • tudo vira preto sobre branco, com cinza apenas para hierarquia;
+     • menu, botões, selos, barras de progresso e caixas de aviso não são impressos;
+     • a tabela usa fonte pequena e bordas finas, para caber A4;
+     • o cabeçalho da tabela se repete em cada folha (thead display: table-header-group);
+     • a linha de total (tfoot) se repete no fim de cada folha.
+   ============================================================================ */
+@media print {
+  /* Zera cor de fundo em tudo: sem tarja, sem degradê, sem sombra. */
+  *,
+  *::before,
+  *::after {
+    background: #fff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 9pt;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Nada de interface no papel. */
+  .no-print,
+  nav,
+  aside,
+  header button,
+  button,
+  [role='button'],
+  .no-imprimir,
+  input[type='checkbox'],
+  input[type='file'] {
+    display: none !important;
+  }
+
+  /* O conteúdo ocupa a folha inteira, sem margens de tela. */
+  body * {
+    visibility: visible;
+  }
+
+  main,
+  .w-full,
+  .tema-orbe {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    background: #fff !important;
+    min-height: 0 !important;
+  }
+
+  /* Esconde o menu lateral (o Layout usa <aside>), mas mantém o conteúdo. */
+  body > div > div > aside,
+  .tema-orbe > aside {
+    display: none !important;
+  }
+
+  /* Tabela de relatório: borda fina, sem zebra, cabeçalho repetido. */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 7.5pt !important;
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto;
+  }
+
+  th,
+  td {
+    border-bottom: 0.4pt solid #bbb !important;
+    padding: 1.6pt 3pt !important;
+    background: #fff !important;
+    color: #000 !important;
+    vertical-align: top;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th {
+    border-bottom: 0.9pt solid #000 !important;
+    font-weight: bold !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-size: 7.5pt !important;
+  }
+
+  /* Cabeçalhos de grupo da tela (h1, h2) como títulos de papel. */
+  h1 {
+    font-size: 13pt !important;
+    font-weight: bold !important;
+    margin: 0 0 2pt 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+
+  h2 {
+    font-size: 9.5pt !important;
+    font-weight: bold !important;
+    margin: 6pt 0 2pt 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+
+  /* Cartões e caixas: sem borda decorativa, sem arredondamento. */
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl,
+  .rounded-md,
+  .rounded {
+    border-radius: 0 !important;
+  }
+
+  /* Rolagem interna: no papel a tabela aparece inteira, sem corte. */
+  .overflow-auto,
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .max-h-\[46vh\],
+  .max-h-\[52vh\],
+  .max-h-\[60vh\],
+  .max-h-\[70vh\] {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  /* Cabeçalho e rodapé fixos (sticky) deixam de flutuar no papel. */
+  .sticky,
+  thead.sticky,
+  tfoot.sticky {
+    position: static !important;
+  }
+
+  /* Links: sem sublinhado nem cor de destaque. */
+  a {
+    text-decoration: none !important;
+    color: #000 !important;
+  }
+
+  /* Evita uma folha em branco sobrando no fim. */
+  .page-break-avoid {
+    page-break-inside: avoid;
+  }
+
+  /* Selos/badges coloridos somem: no papel só interessa o número. */
+  .no-papel {
+    display: none !important;
+  }
+}
+
 /* --- superfícies claras viram escuras --- */
 .tema-orbe .bg-white,
 .tema-orbe .bg-white\/50,

@@ -44,6 +44,7 @@ import { useLivro } from '@/lib/engine'
 import type { LancamentoFiscal } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
+import BotaoPdf from '@/components/BotaoPdf'
 
 type Periodo = { de: string; ate: string }
 
@@ -178,11 +179,14 @@ export default function Razao() {
         icone={BookOpen}
         cor="azul"
         acoes={
-          resultado && (
-            <Button size="sm" variant="outline" onClick={baixar}>
-              <Download className="mr-1 h-3.5 w-3.5" /> Baixar razão (CSV)
-            </Button>
-          )
+          <span className="no-print flex items-center gap-1">
+            <BotaoPdf titulo="Razao Contabil" />
+            {resultado && (
+              <Button size="sm" variant="outline" onClick={baixar}>
+                <Download className="mr-1 h-3.5 w-3.5" /> CSV
+              </Button>
+            )}
+          </span>
         }
       />
 

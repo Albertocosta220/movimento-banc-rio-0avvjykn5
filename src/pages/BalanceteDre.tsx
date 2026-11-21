@@ -57,6 +57,7 @@ import {
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
+import BotaoPdf from '@/components/BotaoPdf'
 
 type Modo = 'periodo' | 'mensal' | 'anual'
 type Aba = 'balancete' | 'dre'
@@ -219,10 +220,11 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   return (
     <div className="w-full px-2 py-2">
       <Cabecalho
-        titulo="Balancete de Verificação e DRE"
+        titulo={modo === 'mensal' ? 'Balancete Mensal' : 'Balancete de Verificação e DRE'}
         descricao="Somas pela hierarquia do plano de contas · sintética recebe a soma das analíticas · busca pela reduzida"
         icone={Calculator}
         cor="verde"
+        acoes={<BotaoPdf titulo={modo === 'mensal' ? 'Balancete Mensal' : 'Balancete'} />}
       />
 
       {/* TOTALIZAÇÃO POR ORIGEM: mostra o que já foi gravado no banco, origem por

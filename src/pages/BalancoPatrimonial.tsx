@@ -31,6 +31,7 @@ import {
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
+import BotaoPdf from '@/components/BotaoPdf'
 
 function moeda(v: number, casas: number): string {
   return v.toLocaleString('pt-BR', {
@@ -193,9 +194,12 @@ export default function BalancoPatrimonial() {
         icone={Landmark}
         cor="indigo"
         acoes={
-          <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={exportar}>
-            <Download className="mr-1 h-3 w-3" /> Baixar (CSV)
-          </Button>
+          <span className="no-print flex items-center gap-1">
+            <BotaoPdf titulo="Balanco Patrimonial" />
+            <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={exportar}>
+              <Download className="mr-1 h-3 w-3" /> CSV
+            </Button>
+          </span>
         }
       />
 
