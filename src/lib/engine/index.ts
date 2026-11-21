@@ -68,7 +68,7 @@ export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
 export {
   calcularRazao,
   calcularRazaoMultiplas,
-  indexarContas,
+  indexarContas as indexarContasRazao,
   lerSaldosIniciais,
   gravarSaldosIniciais,
   razaoCSV,

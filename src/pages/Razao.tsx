@@ -30,7 +30,7 @@ import { toast } from 'sonner'
 import { BookOpen, Download, Info, Plus, Search, Trash2, Wallet } from 'lucide-react'
 import {
   useApp,
-  indexarContas,
+  indexarContasRazao,
   calcularRazaoMultiplas,
   lerSaldosIniciais,
   gravarSaldosIniciais,
@@ -55,7 +55,7 @@ export default function Razao() {
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
 
-  const contas = useMemo(() => (estado ? indexarContas(estado) : new Map()), [estado])
+  const contas = useMemo(() => (estado ? indexarContasRazao(estado) : new Map()), [estado])
 
   const resultado = useMemo(() => {
     if (!estado || selecionadas.length === 0) return null
