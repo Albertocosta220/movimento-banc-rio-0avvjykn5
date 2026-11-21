@@ -39,7 +39,13 @@ import {
   apelidosDisponiveis,
   lerApelidoSalvo,
   gravarApelido,
+  protegerAlteracoesDoSistema,
+  salvarSnapshot,
+  resumoSnapshot,
+  lerSnapshot,
+  quandoLegivel,
 } from '@/lib/engine'
+import type { DivergenciaProtegida } from '@/lib/engine'
 import {
   ShieldCheck,
   Download,
@@ -75,6 +81,18 @@ export default function Index() {
     liberadas: number
   } | null>(null)
   const [restaurado, setRestaurado] = useState<string | null>(null)
+  // Conflito planilha × sistema: o que foi protegido na última importação.
+  const [protegidos, setProtegidos] = useState<DivergenciaProtegida[]>([])
+  const [camposBlindados, setCamposBlindados] = useState(0)
+  // Pergunta de abertura: importar planilha nova ou abrir o último banco?
+  const [snapshot, setSnapshot] = useState<{
+    existe: boolean
+    total: number
+    apelido?: string
+    executadoEm?: string
+    nomeArquivo?: string
+  } | null>(null)
+  const [abrindo, setAbrindo] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const backupRef = useRef<HTMLInputElement>(null)
 
@@ -92,8 +110,65 @@ export default function Index() {
       setBackup(infoBackup())
       const u = await ultimaSincronizacao()
       setUltima(u ? { lote: u.lote, quando: u.quando } : null)
+      // Existe banco guardado para abrir sem reimportar a planilha?
+      setSnapshot(await resumoSnapshot())
     })()
   }, [])
+
+  // ABRIR O ÚLTIMO BANCO (sem importar planilha nova).
+  //
+  // Reconstrói o estado a partir do snapshot: as abas ficam como estavam e as
+  // decisões voltam pela chave natural. É a resposta "NÃO" à pergunta da abertura.
+  async function abrirUltimoBanco(): Promise<void> {
+    setAbrindo(true)
+    setErro(null)
+    try {
+      setEtapa('Abrindo o último banco…')
+      const snap = await lerSnapshot()
+      if (!snap) {
+        toast.error('Não há banco guardado para abrir. Importe a planilha.')
+        return
+      }
+
+      setEtapa('Rodando as rotinas sobre o banco guardado…')
+      await new Promise((r) => setTimeout(r, 30))
+      const rotinas = processar(snap.bd, snap.cliFor)
+
+      const novoEstado = {
+        nomeArquivo: snap.nomeArquivo,
+        bd: snap.bd,
+        cliFor: snap.cliFor,
+        planoContas: snap.planoContas,
+        resultado: rotinas,
+        executadoEm: snap.executadoEm,
+        ignoradosTeste: snap.ignoradosTeste,
+        apelido: snap.apelido,
+        ignoradosOutraEmpresa: snap.ignoradosOutraEmpresa,
+      }
+      definirEstado(novoEstado)
+
+      setEtapa('Recuperando as decisões já tomadas…')
+      const rec = await carregarDecisoes(novoEstado)
+      const lib = await carregarLiberadas(novoEstado)
+      setRecuperadas({
+        recuperadas: rec.recuperadas + lib.recuperadas,
+        orfas: rec.orfas + lib.orfas,
+      })
+      setGravadasAntes(lib.recuperadas)
+      if (snap.apelido) {
+        setApelido(snap.apelido)
+        gravarApelido(snap.apelido)
+      }
+      toast.success(
+        `Banco aberto: ${snap.bd.length.toLocaleString('pt-BR')} lançamentos${snap.apelido ? ` de ${snap.apelido}` : ''}`,
+      )
+      setEtapa('')
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Não consegui abrir o banco guardado.')
+    } finally {
+      setAbrindo(false)
+    }
+  }
 
   async function importar(file: File) {
     setOcupado(true)
@@ -105,9 +180,18 @@ export default function Index() {
       setEtapa('Fazendo backup das suas decisões…')
       await salvarBackup(file.name, true)
 
-      const { bd, cliFor, planoContas, nomeArquivo, ignoradosTeste, ignoradosOutraEmpresa } =
-        await lerPlanilha(file, setEtapa, { incluirTeste, apelido })
+      const lido = await lerPlanilha(file, setEtapa, { incluirTeste, apelido })
+      const { cliFor, planoContas, nomeArquivo, ignoradosTeste, ignoradosOutraEmpresa } = lido
       setIgnoradosEmpresa(ignoradosOutraEmpresa)
+
+      // CONFLITO: o que foi alterado NO SISTEMA não é substituído pela planilha.
+      // O que mudou só na planilha é atualizado normalmente. O que a planilha mudou
+      // num campo que você já tinha decidido fica com o SEU valor, e é relatado.
+      setEtapa('Protegendo as alterações que você fez no sistema…')
+      const protecao = await protegerAlteracoesDoSistema(lido.bd, apelido)
+      setProtegidos(protecao.protegidos)
+      setCamposBlindados(protecao.camposBlindados)
+      const bd = protecao.bd
 
       setEtapa('Comparando com o banco…')
       await new Promise((r) => setTimeout(r, 30))
@@ -145,6 +229,11 @@ export default function Index() {
       })
       setGravadasAntes(lib.recuperadas)
       setNoBanco(await contarLancamentos())
+
+      // Guarda a fotografia do banco: é o que permite abrir depois SEM reimportar
+      // a planilha, quando ele responder "não" à pergunta da abertura.
+      await salvarSnapshot(novoEstado)
+      setSnapshot(await resumoSnapshot())
       setEtapa('')
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Não foi possível ler a planilha.')
@@ -214,6 +303,50 @@ export default function Index() {
             Importe a planilha. O sistema roda as três rotinas e mostra apenas o que falta tratar.
           </p>
         </div>
+
+        {/* PERGUNTA DE ABERTURA: importar planilha nova ou continuar do último banco? */}
+        {snapshot?.existe && (
+          <Card className="mb-4 border-indigo-200 bg-indigo-50/50">
+            <CardContent className="space-y-2 pt-4">
+              <p className="text-sm font-semibold text-indigo-900">
+                Deseja importar uma nova atualização da planilha?
+              </p>
+              <p className="text-[11px] text-indigo-800">
+                Já existe um banco guardado com{' '}
+                <strong>{snapshot.total.toLocaleString('pt-BR')} lançamentos</strong>
+                {snapshot.apelido ? ` de ${snapshot.apelido}` : ''}, de{' '}
+                {quandoLegivel(snapshot.executadoEm)}.
+                {snapshot.nomeArquivo ? ` Arquivo: ${snapshot.nomeArquivo}.` : ''}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => inputRef.current?.click()}
+                  disabled={ocupado || abrindo}
+                >
+                  <Upload className="mr-1.5 h-3.5 w-3.5" /> Sim, importar planilha nova
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void abrirUltimoBanco()}
+                  disabled={ocupado || abrindo}
+                >
+                  {abrindo ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Database className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Não, abrir o último banco
+                </Button>
+              </div>
+              <p className="text-[10px] text-indigo-700">
+                Abrindo o último banco, todas as abas ficam disponíveis como se a planilha já
+                tivesse sido atualizada — inclusive suas decisões.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardContent className="space-y-4 pt-6">

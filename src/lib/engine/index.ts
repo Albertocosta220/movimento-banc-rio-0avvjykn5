@@ -65,6 +65,10 @@ export {
   periodoDoBanco,
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
+export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'
+export type { Snapshot } from './snapshot'
+export { protegerAlteracoesDoSistema, resumoProtecao } from './conflito'
+export type { ProtecaoResultado, DivergenciaProtegida } from './conflito'
 export {
   EMPRESAS,
   apelidoDe,
