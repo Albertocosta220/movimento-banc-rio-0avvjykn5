@@ -43,6 +43,7 @@ import {
 import { useLivro } from '@/lib/engine'
 import type { LancamentoFiscal } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
+import TotaisOrigens from '@/components/TotaisOrigens'
 
 type Periodo = { de: string; ate: string }
 
@@ -184,6 +185,9 @@ export default function Razao() {
           )
         }
       />
+
+      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
+      <TotaisOrigens titulo="O que já está no banco, por origem" />
 
       {/* Seleção de contas e período */}
       <Card className="mb-3">

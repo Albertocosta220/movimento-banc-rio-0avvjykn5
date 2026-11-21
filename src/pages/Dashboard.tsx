@@ -44,6 +44,7 @@ import {
   type Classe,
 } from '@/lib/engine/dashboard'
 import { Cabecalho, Indicador } from '@/components/Padrao'
+import TotaisOrigens from '@/components/TotaisOrigens'
 
 const COR_CLASSE: Record<Classe, { barra: string; texto: string; bg: string }> = {
   Ativo: { barra: 'bg-indigo-500', texto: 'text-indigo-700', bg: 'bg-indigo-50' },
@@ -169,6 +170,9 @@ export default function Dashboard() {
           </Button>
         }
       />
+
+      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
+      <TotaisOrigens titulo="O que já está no banco, por origem" />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador
