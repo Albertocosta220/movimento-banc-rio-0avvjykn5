@@ -485,14 +485,16 @@ export default function LancamentoUnico() {
         <div className="max-h-[46vh] overflow-y-auto">
           <table className="tabela-sistema w-full table-fixed border-collapse text-left">
             <colgroup>
-              <col className="w-[56px]" />
-              <col className="w-[68px]" />
-              <col className="w-[62px]" />
+              <col className="w-[52px]" />
+              <col className="w-[64px]" />
+              <col className="w-[58px]" />
               <col />
-              <col className="w-[15%]" />
-              <col className="w-[70px]" />
+              <col className="w-[14%]" />
+              <col className="w-[56px]" />
+              <col className="w-[58px]" />
+              <col className="w-[58px]" />
               <col className="w-[86px]" />
-              <col className="w-[34px]" />
+              <col className="w-[30px]" />
             </colgroup>
             <thead className="sticky top-0 text-[9px] uppercase">
               <tr>
@@ -502,6 +504,13 @@ export default function LancamentoUnico() {
                 <th className="px-1.5 py-0.5 font-semibold">Complemento planilha</th>
                 <th className="px-1.5 py-0.5 font-semibold">Destino</th>
                 <th className="px-1.5 py-0.5 font-semibold">Reg. cc</th>
+                {/* Partida e Contra ANTES da Conferência, como na faixa de cima */}
+                <th className="px-1.5 py-0.5 font-semibold" title="Partida (AD)">
+                  Partida
+                </th>
+                <th className="px-1.5 py-0.5 font-semibold" title="Contra (AE)">
+                  Contra
+                </th>
                 <th className="px-1.5 py-0.5 text-right font-semibold">Conferência</th>
                 <th className="px-1 py-0.5 font-semibold"> </th>
               </tr>
@@ -533,6 +542,13 @@ export default function LancamentoUnico() {
                     </td>
                     <td className="truncate px-1.5 py-[1px] font-mono text-[10px]">
                       {vazio(l.o) ? '—' : l.o}
+                    </td>
+                    {/* Partida (AD) e Contra (AE), antes da Conferência */}
+                    <td className="truncate px-1.5 py-[1px] font-mono text-[10px] text-slate-700">
+                      {vazio(l.ad) ? '—' : l.ad}
+                    </td>
+                    <td className="truncate px-1.5 py-[1px] font-mono text-[10px] text-slate-700">
+                      {vazio(l.ae) ? '—' : l.ae}
                     </td>
                     <td className="whitespace-nowrap px-1.5 py-[1px] text-right font-mono text-[10px]">
                       {moeda(l.ac)}

@@ -12,7 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ArrowLeft, Search } from 'lucide-react'
+import { History, Search } from 'lucide-react'
+import { Cabecalho, Indicador } from '@/components/Padrao'
 import {
   historicoRecente,
   contarLancamentos,
@@ -65,38 +66,35 @@ export default function Historico() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8">
-      <Link to="/" className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
-        <ArrowLeft className="h-4 w-4" /> Início
-      </Link>
-      <h1 className="mt-2 text-2xl font-bold text-slate-900">Histórico de alterações</h1>
-      <p className="text-sm text-slate-600">
-        Tudo que foi inserido, alterado ou excluído nas importações, guardado no seu navegador.
-      </p>
+    <div className="w-full px-3 py-3">
+      <Cabecalho
+        titulo="Histórico de alterações"
+        descricao="Tudo que foi inserido, alterado ou excluído nas importações, guardado no navegador."
+        icone={History}
+        cor="verde"
+      />
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Lançamentos no banco</CardDescription>
-            <CardTitle className="text-2xl">{totais.lancamentos.toLocaleString('pt-BR')}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Eventos registrados</CardDescription>
-            <CardTitle className="text-2xl">{totais.eventos.toLocaleString('pt-BR')}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Última importação</CardDescription>
-            <CardTitle className="text-base">
-              {ultima
-                ? `${ultima.inseridos} novos · ${ultima.alterados} alterados · ${ultima.excluidos} excluídos`
-                : 'nenhuma ainda'}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+      <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <Indicador
+          rotulo="Lançamentos no banco"
+          valor={totais.lancamentos.toLocaleString('pt-BR')}
+          cor="indigo"
+        />
+        <Indicador
+          rotulo="Eventos registrados"
+          valor={totais.eventos.toLocaleString('pt-BR')}
+          cor="violeta"
+        />
+        <Indicador
+          rotulo="Última importação"
+          valor={ultima ? `${ultima.inseridos} novos` : '—'}
+          detalhe={
+            ultima
+              ? `${ultima.alterados} alterados · ${ultima.excluidos} excluídos`
+              : 'nenhuma ainda'
+          }
+          cor="esmeralda"
+        />
       </div>
 
       <Card className="mt-4 mb-4">
@@ -137,8 +135,8 @@ export default function Historico() {
       ) : (
         <Card>
           <CardContent className="overflow-x-auto p-0">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b bg-slate-50 text-xs uppercase text-slate-500">
+            <table className="tabela-sistema w-full min-w-[900px] text-left text-sm">
+              <thead>
                 <tr>
                   <th className="px-2 py-2">Quando</th>
                   <th className="px-2 py-2">Lote</th>
