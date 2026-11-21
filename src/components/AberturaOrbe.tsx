@@ -316,10 +316,8 @@ export default function AberturaOrbe(props: AberturaOrbeProps) {
                 {[
                   {
                     icone: Database,
-                    texto: temBanco
-                      ? `Banco com ${numeroCurto(total)} lançamentos`
-                      : 'Banco vazio',
-                    detalhe: temBanco ? snapshot?.nomeArquivo ?? '' : 'nenhuma importação ainda',
+                    texto: temBanco ? `Banco com ${numeroCurto(total)} lançamentos` : 'Banco vazio',
+                    detalhe: temBanco ? (snapshot?.nomeArquivo ?? '') : 'nenhuma importação ainda',
                     ok: temBanco,
                   },
                   {
@@ -342,7 +340,9 @@ export default function AberturaOrbe(props: AberturaOrbeProps) {
                     <li key={i} className="flex items-start gap-2">
                       <span
                         className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
-                          a.ok ? 'bg-orange-400 shadow-[0_0_7px_rgba(249,115,22,0.85)]' : 'bg-slate-700'
+                          a.ok
+                            ? 'bg-orange-400 shadow-[0_0_7px_rgba(249,115,22,0.85)]'
+                            : 'bg-slate-700'
                         }`}
                       />
                       <div className="min-w-0">
@@ -354,7 +354,7 @@ export default function AberturaOrbe(props: AberturaOrbeProps) {
                           <p className="truncate text-[9px] text-slate-500">{a.detalhe}</p>
                         )}
                       </div>
-                    </div>
+                    </li>
                   )
                 })}
               </ul>
@@ -408,9 +408,7 @@ export default function AberturaOrbe(props: AberturaOrbeProps) {
                   onChange={(e) => onIncluirTeste(e.target.checked)}
                   className="h-3 w-3 accent-orange-500"
                 />
-                <span className="text-[10px] text-slate-400">
-                  incluir lançamentos de teste
-                </span>
+                <span className="text-[10px] text-slate-400">incluir lançamentos de teste</span>
               </label>
 
               <span className="ml-auto flex items-center gap-1.5 pb-1 text-[10px] text-slate-500">
@@ -428,8 +426,8 @@ export default function AberturaOrbe(props: AberturaOrbeProps) {
             </div>
 
             <p className="mt-2 text-[9.5px] leading-snug text-slate-500">
-              O apelido também é lido do nome do arquivo — VBMETAIS entra como VB, RECICLE como ALENA.
-              A planilha é lida no seu navegador e não sai do computador.
+              O apelido também é lido do nome do arquivo — VBMETAIS entra como VB, RECICLE como
+              ALENA. A planilha é lida no seu navegador e não sai do computador.
             </p>
 
             {etapa && (
