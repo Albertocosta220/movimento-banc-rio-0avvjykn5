@@ -16,6 +16,8 @@ import {
 import { toast } from 'sonner'
 import { ArrowLeft, Download, FileCode2, FileText, History, Search } from 'lucide-react'
 import { useApp, bdResolvida } from '@/lib/engine'
+import { Cabecalho } from '@/components/Padrao'
+import { Database } from 'lucide-react'
 import { gerarVBA, gerarDados, montarAplicacoes, baixar } from '@/lib/engine/exportar'
 
 function moeda(v: number | null | undefined): string {
@@ -107,20 +109,13 @@ export default function Lancamentos() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8">
-      <div className="mb-5">
-        <Link
-          to="/"
-          className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" /> Início
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900">Lançamentos</h1>
-        <p className="text-sm text-slate-600">
-          {totalPend.toLocaleString('pt-BR')} pendentes · {totalConf.toLocaleString('pt-BR')}{' '}
-          completos · soma da conferência R$ {moeda(somaConferencia)}
-        </p>
-      </div>
+    <div className="w-full px-3 py-3">
+      <Cabecalho
+        titulo="Lançamentos"
+        descricao={`${totalPend.toLocaleString('pt-BR')} pendentes · ${totalConf.toLocaleString('pt-BR')} completos · soma da conferência R$ ${moeda(somaConferencia)}`}
+        icone={Database}
+        cor="azul"
+      />
 
       <Card className="mb-4">
         <CardHeader className="pb-3">
