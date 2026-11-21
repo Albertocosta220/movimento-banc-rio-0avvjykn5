@@ -1,0 +1,526 @@
+// TELA DE RAZÃO CONTÁBIL
+//
+// Conceito conferido na norma contábil: o Livro Razão mostra, conta por conta, o
+// movimento a débito e a crédito, com data, contrapartida, histórico e o saldo
+// depois de cada lançamento — sempre com indicação D (devedor) ou C (credor).
+//
+// REGRA DO ALBERTO (é a leitura correta da partida dobrada):
+//   • consulta-se UMA ou VÁRIAS contas; o razão busca todos os lançamentos em que a
+//     conta aparece como Partida (AD) OU como Contra (AE) — os dois lados;
+//   • conta na PARTIDA  → valor em RECEBIMENTO, contrapartida = a conta do Contra;
+//   • conta no CONTRA   → valor em PAGAMENTOS, contrapartida = a conta da Partida;
+//   • Saldo Final = Saldo Inicial + Recebimentos − Pagamentos, linha a linha;
+//   • Saldo Inicial = saldo de 31/12/2025; sem ele, 0,00 — nunca inventado.
+//   • várias contas: cada uma totalizada em separado, na sequência pedida, e um
+//     total geral no fim.
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from 'sonner'
+import { BookOpen, Download, Info, Plus, Search, Trash2, Wallet } from 'lucide-react'
+import {
+  useApp,
+  indexarContas,
+  calcularRazaoMultiplas,
+  lerSaldosIniciais,
+  gravarSaldosIniciais,
+  razaoCSV,
+  real,
+  realNum,
+  dataBR,
+  type SaldosIniciais,
+} from '@/lib/engine'
+import { Cabecalho, Indicador } from '@/components/Padrao'
+
+type Periodo = { de: string; ate: string }
+
+export default function Razao() {
+  const { estado, decisoes } = useApp()
+
+  const [selecionadas, setSelecionadas] = useState<number[]>([])
+  const [termo, setTermo] = useState('')
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
+  const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
+  const [valorSaldo, setValorSaldo] = useState('')
+
+  const contas = useMemo(() => (estado ? indexarContas(estado) : new Map()), [estado])
+
+  const resultado = useMemo(() => {
+    if (!estado || selecionadas.length === 0) return null
+    return calcularRazaoMultiplas(estado, decisoes, selecionadas, { de, ate } as Periodo, saldos)
+  }, [estado, decisoes, selecionadas, de, ate, saldos])
+
+  if (!estado) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center">
+          <p className="text-sm text-slate-600">
+            A planilha ainda não está carregada nesta sessão.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/">Importar a planilha</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  // Busca de conta: por reduzida, código ou nome.
+  const t = termo.trim().toLowerCase()
+  const encontradas = [...contas.values()]
+    .filter(
+      (c) =>
+        t === '' ||
+        String(c.reduzida).includes(t) ||
+        c.codigo.toLowerCase().includes(t) ||
+        c.descricao.toLowerCase().includes(t),
+    )
+    .slice(0, t ? 14 : 8)
+
+  function adicionar(r: number): void {
+    if (selecionadas.includes(r)) return
+    setSelecionadas((s) => [...s, r])
+    setTermo('')
+  }
+
+  function remover(r: number): void {
+    setSelecionadas((s) => s.filter((x) => x !== r))
+  }
+
+  function abrirSaldo(r: number): void {
+    setEditandoSaldo(r)
+    setValorSaldo(String(saldos[String(r)] ?? 0))
+  }
+
+  function salvarSaldo(): void {
+    if (editandoSaldo === null) return
+    const v = Number(valorSaldo.replace(/\./g, '').replace(',', '.'))
+    if (!Number.isFinite(v)) {
+      toast.error('Informe um valor válido.')
+      return
+    }
+    const novo = { ...saldos, [String(editandoSaldo)]: v }
+    setSaldos(novo)
+    gravarSaldosIniciais(novo)
+    setEditandoSaldo(null)
+    setValorSaldo('')
+    toast.success(`Saldo inicial de ${editandoSaldo} gravado`)
+  }
+
+  function baixar(): void {
+    if (!resultado) return
+    const csv = razaoCSV(resultado.contas, resultado)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `razao-${selecionadas.join('_')}${de ? `-${de}` : ''}${ate ? `-${ate}` : ''}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success(`${resultado.contas.length} contas exportadas`)
+  }
+
+  const CORES: Record<string, string> = {
+    Ativo: 'bg-indigo-50 text-indigo-700',
+    Passivo: 'bg-amber-50 text-amber-700',
+    Resultado: 'bg-emerald-50 text-emerald-700',
+    Outro: 'bg-slate-50 text-slate-600',
+  }
+
+  return (
+    <div className="w-full px-3 py-3">
+      <Cabecalho
+        titulo="Razão Contábil"
+        descricao="Por conta: data · contrapartida · histórico · recebimentos · pagamentos · saldo final"
+        icone={BookOpen}
+        cor="azul"
+        acoes={
+          resultado && (
+            <Button size="sm" variant="outline" onClick={baixar}>
+              <Download className="mr-1 h-3.5 w-3.5" /> Baixar razão (CSV)
+            </Button>
+          )
+        }
+      />
+
+      {/* Seleção de contas e período */}
+      <Card className="mb-3">
+        <CardContent className="space-y-2 pt-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[260px] flex-1">
+              <Label className="text-[10px] uppercase text-slate-500">
+                Buscar conta (reduzida, código ou nome)
+              </Label>
+              <div className="relative">
+                <Search className="absolute left-1.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                <Input
+                  value={termo}
+                  onChange={(e) => setTermo(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && encontradas[0]) adicionar(encontradas[0].reduzida)
+                  }}
+                  placeholder="ex.: 463 ou BANCO ITAU"
+                  className="h-8 pl-6 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-[10px] uppercase text-slate-500">De</Label>
+              <Input
+                type="date"
+                value={de}
+                onChange={(e) => setDe(e.target.value)}
+                className="h-8 w-[140px] text-xs"
+              />
+            </div>
+            <div>
+              <Label className="text-[10px] uppercase text-slate-500">Até</Label>
+              <Input
+                type="date"
+                value={ate}
+                onChange={(e) => setAte(e.target.value)}
+                className="h-8 w-[140px] text-xs"
+              />
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-xs"
+              onClick={() => {
+                setDe('')
+                setAte('')
+                setSelecionadas([])
+              }}
+            >
+              Limpar
+            </Button>
+          </div>
+
+          {/* Sugestões da busca */}
+          {termo.trim() !== '' && (
+            <div className="rounded border border-slate-200 bg-slate-50 p-1.5">
+              {encontradas.length === 0 ? (
+                <p className="px-1 text-[11px] text-slate-500">Nenhuma conta encontrada.</p>
+              ) : (
+                encontradas.map((c) => (
+                  <button
+                    key={c.reduzida}
+                    type="button"
+                    onClick={() => adicionar(c.reduzida)}
+                    className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[11px] hover:bg-white"
+                  >
+                    <span className="w-12 shrink-0 font-mono font-semibold text-slate-900">
+                      {c.reduzida}
+                    </span>
+                    <span className="truncate flex-1">{c.descricao}</span>
+                    <span className={`rounded px-1 text-[9px] font-semibold ${CORES[c.classe]}`}>
+                      {c.classe}
+                    </span>
+                    <Plus className="h-3 w-3 text-slate-400" />
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Contas selecionadas, na ordem */}
+          {selecionadas.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] uppercase text-slate-500">Contas:</span>
+              {selecionadas.map((r, i) => {
+                const c = contas.get(r)
+                return (
+                  <span
+                    key={r}
+                    className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                  >
+                    <span className="font-mono text-[10px] text-slate-400">{i + 1}.</span>
+                    <strong className="font-mono">{r}</strong>
+                    <span className="max-w-[180px] truncate text-slate-600">
+                      {c?.descricao ?? '?'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => abrirSaldo(r)}
+                      className="rounded bg-amber-100 px-1 text-[9px] text-amber-800 hover:bg-amber-200"
+                      title="Saldo inicial (31/12/2025)"
+                    >
+                      <Wallet className="inline h-2.5 w-2.5" />{' '}
+                      {saldos[String(r)] !== undefined ? realNum(saldos[String(r)]) : '0,00'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remover(r)}
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Edição do saldo inicial */}
+          {editandoSaldo !== null && (
+            <div className="flex flex-wrap items-end gap-2 rounded border border-amber-200 bg-amber-50 p-2">
+              <p className="w-full text-[11px] text-amber-900">
+                <Info className="mr-1 inline h-3 w-3" />
+                Saldo da conta <strong>{editandoSaldo}</strong> em <strong>31/12/2025</strong>.
+                Positivo = devedor, negativo = credor. Sem saldo informado, o razão começa em 0,00.
+              </p>
+              <Input
+                value={valorSaldo}
+                onChange={(e) => setValorSaldo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') salvarSaldo()
+                }}
+                placeholder="0,00"
+                className="h-8 w-[140px] text-xs"
+              />
+              <Button size="sm" className="h-8 text-xs" onClick={salvarSaldo}>
+                Gravar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs"
+                onClick={() => setEditandoSaldo(null)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Indicadores */}
+      {resultado && (
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Indicador
+            rotulo="Saldo inicial"
+            valor={real(resultado.totalSaldoInicial)}
+            detalhe="em 31/12/2025"
+            cor="cinza"
+          />
+          <Indicador
+            rotulo="Recebimentos"
+            valor={real(resultado.totalRecebimentos)}
+            detalhe="conta na Partida (débito)"
+            cor="indigo"
+          />
+          <Indicador
+            rotulo="Pagamentos"
+            valor={real(resultado.totalPagamentos)}
+            detalhe="conta no Contra (crédito)"
+            cor="violeta"
+          />
+          <Indicador
+            rotulo="Saldo final"
+            valor={real(resultado.totalSaldoFinal)}
+            detalhe="inicial + receb. − pag."
+            cor={resultado.totalSaldoFinal >= 0 ? 'verde' : 'rosa'}
+          />
+        </div>
+      )}
+
+      {selecionadas.length === 0 && (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-slate-500">
+            Busque uma conta acima e clique nela para abrir o razão.
+            <br />
+            <span className="text-[11px] text-slate-400">
+              Exemplo: digite <strong>463</strong> e pressione Enter para ver o BANCO ITAU S.A.
+            </span>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Razão de cada conta */}
+      {resultado?.contas.map((conta) => (
+        <Card key={conta.reduzida} className="mb-3 overflow-hidden">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-2.5 py-1.5">
+            <h2 className="flex items-center gap-2 text-[12px] font-bold text-slate-800">
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-white">
+                {conta.reduzida}
+              </span>
+              {conta.descricao}
+              <span className={`rounded px-1 text-[9px] font-semibold ${CORES[conta.classe]}`}>
+                {conta.classe}
+              </span>
+              {conta.codigo && (
+                <span className="font-mono text-[10px] font-normal text-slate-500">
+                  {conta.codigo}
+                </span>
+              )}
+            </h2>
+            <span className="flex items-center gap-2 text-[10px] text-slate-600">
+              <span>{conta.linhas.length.toLocaleString('pt-BR')} lançamentos</span>
+              <span className="rounded bg-white px-1.5 py-0.5">
+                Saldo inicial: <strong className="font-mono">{real(conta.saldoInicial)}</strong>{' '}
+                <span className="text-slate-400">
+                  (
+                  {conta.origemSaldoInicial === 'informado'
+                    ? '31/12/2025'
+                    : conta.origemSaldoInicial === 'acumulado'
+                      ? 'acumulado até a data inicial'
+                      : 'sem saldo anterior'}
+                  )
+                </span>
+              </span>
+            </span>
+          </header>
+
+          <div className="max-h-[52vh] overflow-auto">
+            <table className="tabela-sistema w-full min-w-[900px] text-[11px]">
+              <thead className="sticky top-0 z-10">
+                <tr>
+                  <th className="text-left">Data</th>
+                  <th className="text-left">Contra</th>
+                  <th className="text-left">Histórico Completo</th>
+                  <th className="text-right">Recebimento</th>
+                  <th className="text-right">Pagamentos</th>
+                  <th className="text-right">Saldo Final</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* linha de abertura */}
+                <tr className="bg-amber-50 font-semibold">
+                  <td className="px-2 py-1 text-[10px] text-amber-800">31/12/2025</td>
+                  <td className="px-2 py-1" />
+                  <td className="px-2 py-1 text-[10px] uppercase tracking-wide text-amber-800">
+                    Saldo inicial
+                    {conta.origemSaldoInicial === 'zero' && ' (não informado — 0,00)'}
+                    {conta.origemSaldoInicial === 'acumulado' &&
+                      ' (acumulado do movimento anterior)'}
+                  </td>
+                  <td className="px-2 py-1 text-right font-mono" />
+                  <td className="px-2 py-1 text-right font-mono" />
+                  <td className="px-2 py-1 text-right font-mono font-bold text-amber-900">
+                    {realNum(conta.saldoInicial)}
+                  </td>
+                </tr>
+
+                {conta.linhas.map((l, i) => (
+                  <tr key={`${l.linhaBD}-${i}`} className="align-top">
+                    <td className="whitespace-nowrap px-2 py-0.5 text-[10px] text-slate-600">
+                      {dataBR(l.data)}
+                    </td>
+                    <td className="px-2 py-0.5">
+                      <span className="font-mono text-[10px] font-semibold text-slate-800">
+                        {l.contra ?? '—'}
+                      </span>
+                      {l.contraDescricao && (
+                        <span className="block max-w-[180px] truncate text-[9px] text-slate-500">
+                          {l.contraDescricao}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-0.5">
+                      <span
+                        className="block whitespace-normal break-words leading-snug"
+                        style={{
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                        title={l.historico}
+                      >
+                        {l.historico || l.complemento || '—'}
+                      </span>
+                      {l.documento && (
+                        <span className="text-[9px] text-slate-400">Doc {l.documento}</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-0.5 text-right font-mono text-indigo-700">
+                      {l.recebimento ? realNum(l.recebimento) : ''}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-0.5 text-right font-mono text-violet-700">
+                      {l.pagamento ? realNum(l.pagamento) : ''}
+                    </td>
+                    <td
+                      className={`whitespace-nowrap px-2 py-0.5 text-right font-mono font-semibold ${
+                        l.saldo < 0 ? 'text-rose-700' : 'text-slate-900'
+                      }`}
+                    >
+                      {realNum(l.saldo)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-slate-100 font-bold">
+                <tr>
+                  <td colSpan={3} className="px-2 py-1.5 text-[10px] uppercase text-slate-700">
+                    Total da conta {conta.reduzida}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono text-indigo-800">
+                    {realNum(conta.totalRecebimentos)}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono text-violet-800">
+                    {realNum(conta.totalPagamentos)}
+                  </td>
+                  <td
+                    className={`px-2 py-1.5 text-right font-mono ${
+                      conta.saldoFinal < 0 ? 'text-rose-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {realNum(conta.saldoFinal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Card>
+      ))}
+
+      {/* Total geral, quando há mais de uma conta */}
+      {resultado && resultado.contas.length > 1 && (
+        <Card className="border-slate-300 bg-slate-50">
+          <CardContent className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]">
+            <p className="font-bold uppercase tracking-wide text-slate-700">
+              Total geral — {resultado.contas.length} contas na sequência
+            </p>
+            <p className="flex flex-wrap gap-3 font-mono">
+              <span className="text-slate-700">
+                Inicial <strong>{realNum(resultado.totalSaldoInicial)}</strong>
+              </span>
+              <span className="text-indigo-700">
+                Receb. <strong>{realNum(resultado.totalRecebimentos)}</strong>
+              </span>
+              <span className="text-violet-700">
+                Pag. <strong>{realNum(resultado.totalPagamentos)}</strong>
+              </span>
+              <span
+                className={
+                  resultado.totalSaldoFinal < 0
+                    ? 'font-bold text-rose-700'
+                    : 'font-bold text-slate-900'
+                }
+              >
+                Final <strong>{realNum(resultado.totalSaldoFinal)}</strong>
+              </span>
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <p className="mt-2 text-center text-[10px] text-slate-400">
+        A conta entra no razão tanto na Partida (recebimento) quanto no Contra (pagamentos). Saldo
+        final = saldo inicial + recebimentos − pagamentos, linha a linha.
+      </p>
+    </div>
+  )
+}

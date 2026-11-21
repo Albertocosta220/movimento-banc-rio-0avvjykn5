@@ -66,6 +66,17 @@ export {
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
 export {
+  calcularRazao,
+  calcularRazaoMultiplas,
+  indexarContas,
+  lerSaldosIniciais,
+  gravarSaldosIniciais,
+  razaoCSV,
+  real,
+  realNum,
+} from './razao'
+export type { RazaoConta, LinhaRazao, SaldosIniciais, PeriodoRazao, ContaRef } from './razao'
+export {
   montarArvore,
   mapaReduzida,
   eSintetica,

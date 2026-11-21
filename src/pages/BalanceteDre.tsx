@@ -73,10 +73,10 @@ const COR_CLASSE: Record<string, string> = {
   Outro: 'bg-slate-50 text-slate-600',
 }
 
-export default function BalanceteDre() {
+export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) {
   const { estado, decisoes } = useApp()
   const [modo, setModo] = useState<Modo>('periodo')
-  const [aba, setAba] = useState<Aba>('balancete')
+  const [aba, setAba] = useState<Aba>(abaInicial ?? 'balancete')
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [ano, setAno] = useState('2026')
