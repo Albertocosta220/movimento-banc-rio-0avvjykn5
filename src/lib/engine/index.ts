@@ -79,6 +79,7 @@ export {
   lerApelidoSalvo,
   gravarApelido,
   nomeComApelido,
+  apelidoDoNomeArquivo,
 } from './empresa'
 export type { EmpresaConfig } from './empresa'
 export {

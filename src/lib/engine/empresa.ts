@@ -118,3 +118,33 @@ export function nomeComApelido(apelido: string | null, nome: string): string {
   if (!apelido) return nome
   return `${normApelido(apelido).replace(/\s+/g, '-')}_${nome}`
 }
+
+// APELIDO A PARTIR DO NOME DO ARQUIVO.
+//
+// O Alberto explicou: o nome do arquivo já diz de qual empresa é o lote — o arquivo
+// dele sempre traz "VBMETAIS", então o apelido do lote é VB. Assim ninguém precisa
+// escolher à mão: ao selecionar a planilha, o sistema deduz o apelido pelo nome.
+//
+// Comparação sem acento, sem espaço e sem separador, para casar tanto
+// "VBMETAIS" quanto "VB_METAIS" ou "vb-metais".
+export function apelidoDoNomeArquivo(nomeArquivo: string): string | null {
+  const chave = String(nomeArquivo ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+
+  // Formas por empresa, já sem separador.
+  const FORMAS: Array<{ apelido: string; padroes: string[] }> = [
+    { apelido: 'VB', padroes: ['VBMETAIS', 'VBCOMERCIO', 'VB'] },
+    { apelido: 'ALENA', padroes: ['ALENA', 'RECICLE'] },
+    { apelido: 'ALL', padroes: ['ALL'] },
+  ]
+
+  for (const { apelido, padroes } of FORMAS) {
+    for (const p of padroes) {
+      if (chave.includes(p)) return apelido
+    }
+  }
+  return null
+}

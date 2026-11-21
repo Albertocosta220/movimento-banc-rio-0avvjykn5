@@ -39,6 +39,7 @@ import {
   apelidosDisponiveis,
   lerApelidoSalvo,
   gravarApelido,
+  apelidoDoNomeArquivo,
   protegerAlteracoesDoSistema,
   salvarSnapshot,
   resumoSnapshot,
@@ -174,13 +175,24 @@ export default function Index() {
     setOcupado(true)
     setErro(null)
     setSync(null)
+
+    // APELIDO PELO NOME DO ARQUIVO: o arquivo do Alberto traz "VBMETAIS", então o
+    // lote é VB. Se o nome não identificar a empresa, vale o que estiver escolhido.
+    const doNome = apelidoDoNomeArquivo(file.name)
+    if (doNome && doNome !== apelido) {
+      setApelido(doNome)
+      gravarApelido(doNome)
+      toast.info(`Apelido detectado pelo nome do arquivo: ${doNome}`)
+    }
+    const apelidoUsado = doNome ?? apelido
+
     try {
       // Backup completo ANTES de mexer em qualquer coisa: se a leitura falhar no
       // meio, o que o Alberto já tinha decidido continua salvo.
       setEtapa('Fazendo backup das suas decisões…')
       await salvarBackup(file.name, true)
 
-      const lido = await lerPlanilha(file, setEtapa, { incluirTeste, apelido })
+      const lido = await lerPlanilha(file, setEtapa, { incluirTeste, apelido: apelidoUsado })
       const { cliFor, planoContas, nomeArquivo, ignoradosTeste, ignoradosOutraEmpresa } = lido
       setIgnoradosEmpresa(ignoradosOutraEmpresa)
 
@@ -188,7 +200,7 @@ export default function Index() {
       // O que mudou só na planilha é atualizado normalmente. O que a planilha mudou
       // num campo que você já tinha decidido fica com o SEU valor, e é relatado.
       setEtapa('Protegendo as alterações que você fez no sistema…')
-      const protecao = await protegerAlteracoesDoSistema(lido.bd, apelido)
+      const protecao = await protegerAlteracoesDoSistema(lido.bd, apelidoUsado)
       setProtegidos(protecao.protegidos)
       setCamposBlindados(protecao.camposBlindados)
       const bd = protecao.bd
@@ -210,7 +222,7 @@ export default function Index() {
         resultado: rotinas,
         executadoEm: new Date().toISOString(),
         ignoradosTeste,
-        apelido: apelido ?? undefined,
+        apelido: apelidoUsado ?? undefined,
         ignoradosOutraEmpresa,
       }
       definirEstado(novoEstado)
@@ -234,6 +246,11 @@ export default function Index() {
       // a planilha, quando ele responder "não" à pergunta da abertura.
       await salvarSnapshot(novoEstado)
       setSnapshot(await resumoSnapshot())
+      if (apelidoUsado) {
+        toast.success(
+          `Importado para o apelido ${apelidoUsado}${ignoradosOutraEmpresa > 0 ? ` — ${ignoradosOutraEmpresa} lançamentos de outras empresas ficaram fora` : ''}`,
+        )
+      }
       setEtapa('')
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Não foi possível ler a planilha.')
