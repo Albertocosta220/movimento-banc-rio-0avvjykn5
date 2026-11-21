@@ -382,8 +382,7 @@ export default function Index() {
               filter: 'none',
               background:
                 'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.98) 0%, rgba(165,180,252,0.95) 26%, rgba(79,70,229,0.92) 58%, rgba(30,27,75,0.98) 100%)',
-              boxShadow:
-                '0 26px 48px -16px rgba(2,6,23,0.9), 0 1px 0 rgba(255,255,255,0.5) inset',
+              boxShadow: '0 26px 48px -16px rgba(2,6,23,0.9), 0 1px 0 rgba(255,255,255,0.5) inset',
               animationDelay: '-2s',
             }}
           />
@@ -397,7 +396,8 @@ export default function Index() {
               filter: 'none',
               background:
                 'radial-gradient(circle at 32% 26%, rgba(255,255,255,0.98) 0%, rgba(196,181,253,0.95) 30%, rgba(124,58,237,0.9) 62%, rgba(46,16,101,0.98) 100%)',
-              boxShadow: '0 18px 32px -12px rgba(2,6,23,0.85), 0 1px 0 rgba(255,255,255,0.45) inset',
+              boxShadow:
+                '0 18px 32px -12px rgba(2,6,23,0.85), 0 1px 0 rgba(255,255,255,0.45) inset',
               animationDelay: '-9s',
             }}
           />
@@ -435,198 +435,204 @@ export default function Index() {
             </p>
           </div>
 
-        {/* PERGUNTA DE ABERTURA: importar planilha nova ou continuar do último banco? */}
-        {snapshot?.existe && (
-          <div className="vidro-escuro mb-3 rounded-2xl p-4 ring-1 ring-white/10">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-emerald-600 shadow-[0_8px_18px_-6px_rgba(16,185,129,0.9)]">
-                <Database className="h-3.5 w-3.5 text-emerald-950" />
+          {/* PERGUNTA DE ABERTURA: importar planilha nova ou continuar do último banco? */}
+          {snapshot?.existe && (
+            <div className="vidro-escuro mb-3 rounded-2xl p-4 ring-1 ring-white/10">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-emerald-600 shadow-[0_8px_18px_-6px_rgba(16,185,129,0.9)]">
+                  <Database className="h-3.5 w-3.5 text-emerald-950" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold tracking-tight text-white">
+                    Importar uma nova atualização da planilha?
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] font-light leading-relaxed text-slate-400">
+                    Banco guardado com{' '}
+                    <strong className="font-semibold text-slate-200">
+                      {snapshot.total.toLocaleString('pt-BR')} lançamentos
+                    </strong>
+                    {snapshot.apelido ? (
+                      <>
+                        {' '}
+                        de{' '}
+                        <span className="rounded bg-indigo-500/20 px-1 font-semibold text-indigo-200">
+                          {snapshot.apelido}
+                        </span>
+                      </>
+                    ) : null}{' '}
+                    · {quandoLegivel(snapshot.executadoEm)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                  disabled={ocupado || abrindo}
+                  className="botao-volume inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Sim, importar planilha nova
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void abrirUltimoBanco()}
+                  disabled={ocupado || abrindo}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[12px] font-semibold text-slate-100 backdrop-blur-sm transition hover:border-white/30 hover:bg-white/[0.12] disabled:opacity-50"
+                >
+                  {abrindo ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Database className="h-3.5 w-3.5" />
+                  )}
+                  Não, abrir o último banco
+                </button>
+              </div>
+              <p className="mt-2 text-[10.5px] font-light leading-snug text-slate-500">
+                Abrindo o último banco, todas as abas ficam disponíveis como se a planilha já
+                tivesse sido atualizada — inclusive as decisões que você tomou.
+              </p>
+            </div>
+          )}
+
+          <div className="vidro rounded-3xl p-4">
+            {/* Área de importação */}
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={ocupado}
+              className="group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-slate-300/90 bg-white/60 px-5 py-9 transition hover:border-indigo-400 hover:bg-white/85 disabled:opacity-60"
+            >
+              <span className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-gradient-to-br from-indigo-200/70 to-violet-300/40 blur-xl" />
+              <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 via-indigo-500 to-violet-600 shadow-[0_14px_28px_-10px_rgba(79,70,229,0.9),0_1px_0_rgba(255,255,255,0.5)_inset] transition group-hover:scale-105">
+                {ocupado ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-white" />
+                ) : (
+                  <Upload className="h-5 w-5 text-white" />
+                )}
               </span>
-              <div className="min-w-0">
-                <p className="text-[13px] font-semibold tracking-tight text-white">
-                  Importar uma nova atualização da planilha?
+              <span className="relative text-[13.5px] font-semibold tracking-tight text-slate-800">
+                {ocupado ? 'Processando…' : 'Escolher a planilha'}
+              </span>
+              <span className="relative text-[11px] font-light text-slate-500">
+                .xlsm ou .xlsx · lida no seu navegador, o arquivo não sai do seu computador
+              </span>
+            </button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".xlsm,.xlsx"
+              onChange={aoEscolher}
+              className="hidden"
+            />
+
+            {/* EMPRESA (apelido) */}
+            <div className="mt-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">
+                  Empresa
                 </p>
-                <p className="mt-0.5 text-[11.5px] font-light leading-relaxed text-slate-400">
-                  Banco guardado com{' '}
-                  <strong className="font-semibold text-slate-200">
-                    {snapshot.total.toLocaleString('pt-BR')} lançamentos
-                  </strong>
-                  {snapshot.apelido ? (
-                    <>
-                      {' '}
-                      de{' '}
-                      <span className="rounded bg-indigo-500/20 px-1 font-semibold text-indigo-200">
-                        {snapshot.apelido}
-                      </span>
-                    </>
-                  ) : null}{' '}
-                  · {quandoLegivel(snapshot.executadoEm)}
+                <p className="truncate text-[9.5px] font-light text-slate-400">
+                  um banco · empresas separadas por apelido
                 </p>
               </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                disabled={ocupado || abrindo}
-                className="botao-volume inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
-              >
-                <Upload className="h-3.5 w-3.5" /> Sim, importar planilha nova
-              </button>
-              <button
-                type="button"
-                onClick={() => void abrirUltimoBanco()}
-                disabled={ocupado || abrindo}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[12px] font-semibold text-slate-100 backdrop-blur-sm transition hover:border-white/30 hover:bg-white/[0.12] disabled:opacity-50"
-              >
-                {abrindo ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Database className="h-3.5 w-3.5" />
-                )}
-                Não, abrir o último banco
-              </button>
-            </div>
-            <p className="mt-2 text-[10.5px] font-light leading-snug text-slate-500">
-              Abrindo o último banco, todas as abas ficam disponíveis como se a planilha já tivesse
-              sido atualizada — inclusive as decisões que você tomou.
-            </p>
-          </div>
-        )}
-
-        <div className="vidro rounded-3xl p-4">
-          {/* Área de importação */}
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={ocupado}
-            className="group relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-slate-300/90 bg-white/60 px-5 py-9 transition hover:border-indigo-400 hover:bg-white/85 disabled:opacity-60"
-          >
-            <span className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-gradient-to-br from-indigo-200/70 to-violet-300/40 blur-xl" />
-            <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 via-indigo-500 to-violet-600 shadow-[0_14px_28px_-10px_rgba(79,70,229,0.9),0_1px_0_rgba(255,255,255,0.5)_inset] transition group-hover:scale-105">
-              {ocupado ? (
-                <Loader2 className="h-5 w-5 animate-spin text-white" />
-              ) : (
-                <Upload className="h-5 w-5 text-white" />
-              )}
-            </span>
-            <span className="relative text-[13.5px] font-semibold tracking-tight text-slate-800">
-              {ocupado ? 'Processando…' : 'Escolher a planilha'}
-            </span>
-            <span className="relative text-[11px] font-light text-slate-500">
-              .xlsm ou .xlsx · lida no seu navegador, o arquivo não sai do seu computador
-            </span>
-          </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsm,.xlsx"
-            onChange={aoEscolher}
-            className="hidden"
-          />
-
-          {/* EMPRESA (apelido) */}
-          <div className="mt-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">
-                Empresa
-              </p>
-              <p className="truncate text-[9.5px] font-light text-slate-400">
-                um banco · empresas separadas por apelido
-              </p>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setApelido(null)
-                  gravarApelido(null)
-                }}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                  apelido === null
-                    ? 'bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.9)]'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300'
-                }`}
-              >
-                Todas
-              </button>
-              {apelidosDisponiveis().map((e) => (
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 <button
-                  key={e.apelido}
                   type="button"
                   onClick={() => {
-                    setApelido(e.apelido)
-                    gravarApelido(e.apelido)
+                    setApelido(null)
+                    gravarApelido(null)
                   }}
-                  title={e.nome}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    apelido === e.apelido
-                      ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.95)]'
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                    apelido === null
+                      ? 'bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.9)]'
                       : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300'
                   }`}
                 >
-                  {e.apelido}
+                  Todas
                 </button>
-              ))}
+                {apelidosDisponiveis().map((e) => (
+                  <button
+                    key={e.apelido}
+                    type="button"
+                    onClick={() => {
+                      setApelido(e.apelido)
+                      gravarApelido(e.apelido)
+                    }}
+                    title={e.nome}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      apelido === e.apelido
+                        ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.95)]'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300'
+                    }`}
+                  >
+                    {e.apelido}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[9.5px] font-light leading-snug text-slate-500">
+                O apelido também é lido do nome do arquivo — VBMETAIS entra como VB, RECICLE como
+                ALENA.
+              </p>
             </div>
-            <p className="mt-2 text-[9.5px] font-light leading-snug text-slate-500">
-              O apelido também é lido do nome do arquivo — VBMETAIS entra como VB, RECICLE como ALENA.
-            </p>
-          </div>
 
-          {/* Lançamentos de teste */}
-          <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-2xl border border-slate-200/70 bg-white/50 p-2.5">
-            <input
-              type="checkbox"
-              checked={incluirTeste}
-              onChange={(e) => setIncluirTeste(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-indigo-600"
-            />
-            <span className="text-[10.5px] font-light leading-snug text-slate-600">
-              <strong className="font-semibold text-slate-800">Incluir lançamentos de teste</strong>{' '}
-              — Seq 99.000 em diante. Desmarcado, só a base real é processada.
-            </span>
-          </label>
-
-          {etapa && (
-            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-slate-600">
-              <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
-              {etapa}
-            </p>
-          )}
-          {erro && (
-            <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 text-center text-[11.5px] font-medium text-rose-700">
-              {erro}
-            </p>
-          )}
-
-          {/* Rodapé de estado do banco */}
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[10.5px] text-slate-500">
-            <span className="flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  noBanco === 0 ? 'bg-slate-300' : 'bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.15)]'
-                }`}
+            {/* Lançamentos de teste */}
+            <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-2xl border border-slate-200/70 bg-white/50 p-2.5">
+              <input
+                type="checkbox"
+                checked={incluirTeste}
+                onChange={(e) => setIncluirTeste(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-indigo-600"
               />
-              {noBanco === null
-                ? 'Consultando o banco…'
-                : noBanco === 0
-                  ? 'Banco vazio'
-                  : `${noBanco.toLocaleString('pt-BR')} lançamentos no banco`}
-            </span>
-            {ultima && (
-              <Link
-                to="/historico"
-                className="font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 transition hover:text-slate-900"
-              >
-                última {new Date(ultima.quando).toLocaleDateString('pt-BR')}
-              </Link>
-            )}
-          </div>
-        </div>
+              <span className="text-[10.5px] font-light leading-snug text-slate-600">
+                <strong className="font-semibold text-slate-800">
+                  Incluir lançamentos de teste
+                </strong>{' '}
+                — Seq 99.000 em diante. Desmarcado, só a base real é processada.
+              </span>
+            </label>
 
-        {avisoSync && <div className="mt-3 [&_.bg-white]:bg-white/85">{avisoSync}</div>}
+            {etapa && (
+              <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-slate-600">
+                <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
+                {etapa}
+              </p>
+            )}
+            {erro && (
+              <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 text-center text-[11.5px] font-medium text-rose-700">
+                {erro}
+              </p>
+            )}
+
+            {/* Rodapé de estado do banco */}
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[10.5px] text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    noBanco === 0
+                      ? 'bg-slate-300'
+                      : 'bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.15)]'
+                  }`}
+                />
+                {noBanco === null
+                  ? 'Consultando o banco…'
+                  : noBanco === 0
+                    ? 'Banco vazio'
+                    : `${noBanco.toLocaleString('pt-BR')} lançamentos no banco`}
+              </span>
+              {ultima && (
+                <Link
+                  to="/historico"
+                  className="font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 transition hover:text-slate-900"
+                >
+                  última {new Date(ultima.quando).toLocaleDateString('pt-BR')}
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {avisoSync && <div className="mt-3 [&_.bg-white]:bg-white/85">{avisoSync}</div>}
+        </div>
       </div>
     )
   }
