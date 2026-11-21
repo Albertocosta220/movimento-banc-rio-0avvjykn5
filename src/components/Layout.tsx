@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   Layers,
   ListChecks,
+  ListTree,
   Upload,
   Wallet,
 } from 'lucide-react'
@@ -86,6 +87,7 @@ const GRUPOS: Grupo[] = [
         icone: Layers,
         cor: 'laranja',
       },
+      { para: '/plano-contas', rotulo: 'Plano de Contas', icone: ListTree, cor: 'azul' },
       { para: '/saldo-inicial', rotulo: 'Saldo Inicial', icone: Wallet, cor: 'laranja' },
       { para: '/balancete', rotulo: 'Balancete', icone: FileSpreadsheet, cor: 'verde' },
       { para: '/balanco', rotulo: 'Balanço Patrimonial', icone: Landmark, cor: 'indigo' },
