@@ -1,15 +1,23 @@
-// TELA DE SALDO INICIAL POR EMPRESA
+// TELA DE SALDO INICIAL POR EMPRESA — PELA CONTA ANALÍTICA
 //
 // Pedido: "uma tela de importação do saldo inicial por empresa — VB o seu saldo,
 // ALL o seu saldo, ALENA o seu saldo. A partir deste saldo alimenta todo o sistema.
 // E quando fechar 31/12/2026 ele gera um saldo para o outro ano como inicial 2027."
+// Depois: "TERÁ QUE FAZER PELA ANALÍTICA E INCLUIR NO SALDO."
 //
-// O que a tela faz:
-//   1. Escolhe EMPRESA (VB / ALL / ALENA) e EXERCÍCIO.
-//   2. Importa um arquivo com Conta (reduzida) e Saldo — ou digita à mão.
-//   3. Mostra o que está gravado, com total devedor, credor e o líquido.
-//   4. FECHAMENTO: apura o saldo final do ano (inicial + movimento de todos os lotes)
-//      e grava como saldo inicial do ano seguinte.
+// COMO O ARQUIVO DO ALBERTO VEM (conferido no "RELATORIO DE SALDOS", 695 linhas)
+//   A | Conta Contábil      ex.: 1.1.01.02.00002
+//   B | Descrição           ex.: BANCO ITAU S.A
+//   C | Saldo Inicial       ex.: 64669.67   (negativo = credor)
+//
+//   • Vêm as SINTÉTICAS (terminam em .00000) e as ANALÍTICAS (.00001, .00002…).
+//     Somar as duas duplicaria tudo — o arquivo fecha em 0,00 justamente porque
+//     soma sintética + analítica.
+//   • ENTÃO: só as ANALÍTICAS entram. A sintética é a soma das filhas, e o sistema
+//     já faz essa soma pela hierarquia do plano.
+//   • A chave gravada é o CÓDIGO contábil; ao gravar, ele é convertido para a
+//     REDUZIDA (que é como o plano indexa os lançamentos). Sem correspondência, o
+//     código é mantido — o valor nunca é perdido em silêncio.
 import { useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
@@ -24,6 +32,7 @@ import {
   useLivro,
   apelidosDisponiveis,
   lerApelidoSalvo,
+  gravarApelido,
   saldoDe,
   gravarSaldoDe,
   anosComSaldo,
@@ -35,9 +44,11 @@ import {
   normalizarConta,
   normalizarValor,
   acharColunas,
+  ehSintetica,
+  paraReduzidas,
+  descricaoDaConta,
   baixarBlob,
   filtrarPeriodo,
-  filtrarOrigem,
 } from '@/lib/engine'
 
 function moeda(v: number, casas = 2): string {
@@ -60,20 +71,24 @@ export default function SaldoInicial() {
   const [novaConta, setNovaConta] = useState('')
   const [novoValor, setNovoValor] = useState('')
   const [fechando, setFechando] = useState(false)
+  // Quantas sintéticas foram descartadas na última leitura (relatório honesto).
+  const [descartadas, setDescartadas] = useState(0)
 
   const empresas = apelidosDisponiveis()
+  const plano = estado?.planoContas ?? []
   const totais = useMemo(() => totalSaldo(saldos), [saldos])
   const anos = anosComSaldo(empresa)
   const fechado = jaFechado(empresa, ano)
 
-  // Movimento do ano DESTA empresa, em todos os lotes.
+  // Movimento do ano desta empresa — todos os lotes que têm empresa marcada.
   const doAno = useMemo(() => {
-    const filtrado = filtrarPeriodo(livro.lancamentos, `${ano}-01-01`, `${ano}-12-31`)
-    return filtrado.filter((l) => !l.empresa || l.empresa === empresa)
+    const doPeriodo = filtrarPeriodo(livro.lancamentos, `${ano}-01-01`, `${ano}-12-31`)
+    return doPeriodo.filter((l) => !l.empresa || l.empresa === empresa)
   }, [livro.lancamentos, ano, empresa])
 
   function trocarEmpresa(e: string): void {
     setEmpresa(e)
+    gravarApelido(e)
     setSaldos(saldoDe(e, ano))
   }
 
@@ -83,18 +98,28 @@ export default function SaldoInicial() {
   }
 
   function gravar(): void {
-    gravarSaldoDe(empresa, ano, saldos)
-    toast.success(`Saldo inicial de ${empresa} em ${ano} gravado (${totais.contas} contas)`)
+    // Converte códigos contábeis para reduzida antes de gravar: é a chave que o
+    // balancete, o balanço e o razão usam para casar com os lançamentos.
+    const convertido = paraReduzidas(saldos, plano)
+    gravarSaldoDe(empresa, ano, convertido)
+    setSaldos(convertido)
+    const t = totalSaldo(convertido)
+    toast.success(
+      `Saldo inicial de ${empresa} em ${ano} gravado — ${t.contas} contas, líquido ${moeda(t.liquido)}`,
+    )
   }
 
   function adicionar(): void {
     const c = normalizarConta(novaConta)
     if (c === null) {
-      toast.error('Informe a conta reduzida (número inteiro, ex.: 463).')
+      toast.error('Informe a conta: código (1.1.01.02.00002) ou reduzida (463).')
       return
     }
-    const v = normalizarValor(novoValor)
-    setSaldos((s) => ({ ...s, [String(c)]: v }))
+    if (ehSintetica(c)) {
+      toast.error('Esta é uma conta sintética — ela soma as filhas. Informe uma analítica.')
+      return
+    }
+    setSaldos((s) => ({ ...s, [c]: normalizarValor(novoValor) }))
     setNovaConta('')
     setNovoValor('')
   }
@@ -122,7 +147,6 @@ export default function SaldoInicial() {
         return
       }
 
-      // Cabeçalho: primeira linha com pelo menos 2 células de texto.
       let linhaCab = 0
       for (let i = 0; i < Math.min(aoa.length, 10); i++) {
         const l = aoa[i] ?? []
@@ -135,30 +159,39 @@ export default function SaldoInicial() {
       const { conta, valor } = acharColunas(cab)
 
       const lidos: Record<string, number> = {}
+      let sinteticas = 0
       let ignoradas = 0
 
       for (let i = linhaCab + 1; i < aoa.length; i++) {
         const l = aoa[i] ?? []
         const brutoConta = conta >= 0 ? l[conta] : l[0]
-        const brutoValor = valor >= 0 ? l[valor] : l[1]
+        const brutoValor = valor >= 0 ? l[valor] : l[2]
         const c = normalizarConta(brutoConta)
         if (c === null) {
           ignoradas++
           continue
         }
-        lidos[String(c)] = normalizarValor(brutoValor)
+        // SÓ ANALÍTICA: a sintética já é a soma das filhas.
+        if (ehSintetica(c)) {
+          sinteticas++
+          continue
+        }
+        lidos[c] = normalizarValor(brutoValor)
       }
 
       if (Object.keys(lidos).length === 0) {
         toast.error(
-          'Não encontrei as colunas de Conta e Saldo. Use as colunas "Conta" (reduzida) e "Saldo".',
+          'Não encontrei contas analíticas. O arquivo precisa de "Conta Contábil" e "Saldo Inicial".',
         )
         return
       }
 
       setSaldos(lidos)
+      setDescartadas(sinteticas)
+      const t = totalSaldo(lidos)
       toast.success(
-        `${Object.keys(lidos).length} contas lidas${ignoradas ? ` (${ignoradas} linhas sem conta)` : ''}. Clique em Gravar para confirmar.`,
+        `${Object.keys(lidos).length} contas analíticas lidas · ${sinteticas} sintéticas ignoradas` +
+          `${ignoradas ? ` · ${ignoradas} linhas sem conta` : ''} · líquido ${moeda(t.liquido)}`,
       )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não consegui ler o arquivo')
@@ -167,12 +200,13 @@ export default function SaldoInicial() {
 
   function exportarModelo(): void {
     const aoa = [
-      ['Conta', 'Saldo'],
-      ['463', 1234.56],
-      ['1043', -890.0],
+      ['Conta Contábil', 'Descrição', 'Saldo Inicial'],
+      ['1.1.01.01.00001', 'CAIXA ADM', 839229.59],
+      ['1.1.01.02.00002', 'BANCO ITAU S.A', 64669.67],
+      ['2.1.01.01.00001', 'FORNECEDORES', -125000.0],
     ]
     const ws = XLSX.utils.aoa_to_sheet(aoa)
-    ws['!cols'] = [{ wch: 14 }, { wch: 18 }]
+    ws['!cols'] = [{ wch: 20 }, { wch: 34 }, { wch: 18 }]
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'SaldoInicial')
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
@@ -182,7 +216,7 @@ export default function SaldoInicial() {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       }),
     )
-    toast.success('Modelo baixado: preencha Conta e Saldo')
+    toast.success('Modelo baixado — use apenas contas analíticas')
   }
 
   function fechar(): void {
@@ -197,7 +231,6 @@ export default function SaldoInicial() {
         toast.error('Não há saldo nem movimento para fechar neste ano.')
         return
       }
-      // Grava como saldo inicial do ano seguinte.
       gravarSaldoDe(empresa, ano + 1, r.saldoFinal)
       gravarFechamento({
         empresa,
@@ -207,7 +240,7 @@ export default function SaldoInicial() {
         total: Object.values(r.saldoFinal).reduce((a, v) => a + v, 0),
       })
       toast.success(
-        `Exercício ${ano} de ${empresa} fechado: ${r.contas} contas transportadas para ${ano + 1}`,
+        `Exercício ${ano} de ${empresa} fechado — ${r.contas} contas transportadas para ${ano + 1}`,
       )
       setAno(ano + 1)
       setSaldos(saldoDe(empresa, ano + 1))
@@ -216,17 +249,24 @@ export default function SaldoInicial() {
     }
   }
 
+  // Lista ordenada: código contábil primeiro, depois reduzida.
   const lista = Object.entries(saldos)
-    .map(([c, v]) => ({ conta: Number(c), saldo: v }))
-    .sort((a, b) => a.conta - b.conta)
+    .map(([c, v]) => ({ chave: c, saldo: v }))
+    .sort((a, b) => {
+      const na = a.chave.includes('.')
+      const nb = b.chave.includes('.')
+      if (na !== nb) return na ? -1 : 1
+      return a.chave.localeCompare(b.chave, 'pt-BR', { numeric: true })
+    })
 
   const fechamentos = lerFechamentos().filter((f) => f.empresa === empresa)
+  const semPlano = plano.length === 0
 
   return (
     <div className="w-full px-3 py-3">
       <Cabecalho
-        titulo="Saldo Inicial"
-        descricao="Saldo de abertura por empresa e exercício — alimenta balancete, balanço, DRE e razão"
+        titulo="Saldo Inicial por Conta Analítica"
+        descricao="Abertura por empresa e exercício — alimenta balancete, balanço, DRE e razão"
         icone={Wallet}
         cor="ambar"
         acoes={
@@ -240,7 +280,7 @@ export default function SaldoInicial() {
               <Download className="mr-1 h-3 w-3" /> Modelo
             </Button>
             <Button size="sm" className="h-7 text-[10px]" onClick={gravar}>
-              <Save className="mr-1 h-3 w-3" /> Gravar
+              <Save className="mr-1 h-3 w-3" /> Gravar no saldo
             </Button>
           </span>
         }
@@ -260,7 +300,7 @@ export default function SaldoInicial() {
                   title={e.nome}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                     empresa === e.apelido
-                      ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white'
+                      ? 'orbe-acento text-white'
                       : 'bg-white text-slate-600 ring-1 ring-slate-200'
                   }`}
                 >
@@ -279,7 +319,7 @@ export default function SaldoInicial() {
                 className="h-7 w-[72px] text-[11px]"
               />
               {anos.length > 0 && (
-                <span className="text-[9px] text-slate-400">já gravado: {anos.join(', ')}</span>
+                <span className="text-[9px] text-slate-400">gravado: {anos.join(', ')}</span>
               )}
             </div>
           </div>
@@ -308,12 +348,11 @@ export default function SaldoInicial() {
         </CardContent>
       </Card>
 
-      {/* Indicadores */}
       <div className="mb-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador
-          rotulo="Contas"
+          rotulo="Contas analíticas"
           valor={String(totais.contas)}
-          detalhe={`${empresa} em ${ano}`}
+          detalhe={`${empresa} · ${ano}`}
           cor="cinza"
         />
         <Indicador
@@ -332,37 +371,44 @@ export default function SaldoInicial() {
           rotulo="Líquido"
           valor={moeda(totais.liquido)}
           detalhe="devedor − credor"
-          cor={totais.liquido >= 0 ? 'verde' : 'rosa'}
+          cor={Math.abs(totais.liquido) < 0.005 ? 'verde' : 'rosa'}
         />
       </div>
 
-      {/* Aviso do conceito */}
       <Card className="mb-2 border-amber-200 bg-amber-50/60">
         <CardContent className="flex items-start gap-2 py-2 text-[10.5px] text-amber-900">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            O saldo é lido como <strong>positivo = devedor</strong> e{' '}
-            <strong>negativo = credor</strong>, exatamente como aparece no razão. Este saldo é o de{' '}
-            <strong>abertura do exercício {ano}</strong>: informou 31/12/{ano - 1}, vale de 01/01/
-            {ano}
-            em diante. Sem saldo informado, o sistema nunca inventa — começa em 0,00 e diz isso.
+            Lido <strong>somente pelas contas analíticas</strong> (as que recebem lançamento). As
+            sintéticas, que terminam em <code>.00000</code>, são ignoradas — elas são a soma das
+            filhas, e o sistema já faz essa soma pela hierarquia do plano.
+            {descartadas > 0 && ` Nesta última leitura: ${descartadas} sintéticas ignoradas.`}
           </span>
         </CardContent>
       </Card>
 
+      {semPlano && (
+        <Card className="mb-2 border-rose-200 bg-rose-50/70">
+          <CardContent className="py-2 text-[10.5px] text-rose-800">
+            A planilha do movimento não está carregada, então eu não consigo converter o código
+            contábil para a reduzida. O saldo será gravado pelo código e convertido quando você
+            importar a planilha e gravar de novo.
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-2 lg:grid-cols-3">
-        {/* Lista de contas */}
-        <section className="rounded-lg border border-slate-200 bg-white shadow-sm lg:col-span-2">
-          <header className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
+        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm lg:col-span-2">
+          <header className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-              Contas com saldo inicial — {empresa} {ano}
+              Saldo por conta analítica — {empresa} {ano}
             </h2>
             <div className="flex items-center gap-1">
               <Input
                 value={novaConta}
                 onChange={(e) => setNovaConta(e.target.value)}
-                placeholder="conta"
-                className="h-6 w-[64px] text-[10px]"
+                placeholder="1.1.01.02.00002"
+                className="h-6 w-[130px] text-[10px]"
               />
               <Input
                 value={novoValor}
@@ -371,7 +417,7 @@ export default function SaldoInicial() {
                   if (e.key === 'Enter') adicionar()
                 }}
                 placeholder="saldo"
-                className="h-6 w-[96px] text-[10px]"
+                className="h-6 w-[92px] text-[10px]"
               />
               <Button size="sm" className="h-6 px-1.5 text-[10px]" onClick={adicionar}>
                 <Plus className="h-3 w-3" />
@@ -379,11 +425,12 @@ export default function SaldoInicial() {
             </div>
           </header>
 
-          <div className="max-h-[46vh] overflow-auto">
-            <table className="tabela-sistema w-full text-[10.5px]">
+          <div className="max-h-[52vh] overflow-auto">
+            <table className="tabela-sistema w-full min-w-[620px] text-[10px]">
               <thead className="sticky top-0 z-10">
                 <tr>
-                  <th className="text-left">Conta</th>
+                  <th className="text-left">Conta contábil</th>
+                  <th className="text-right">Reduzida</th>
                   <th className="text-left">Descrição</th>
                   <th className="text-right">Saldo inicial</th>
                   <th className="text-center">Nat.</th>
@@ -393,24 +440,27 @@ export default function SaldoInicial() {
               <tbody>
                 {lista.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-[11px] text-slate-500">
-                      Nenhum saldo gravado para {empresa} em {ano}. Importe um arquivo ou digite
-                      acima.
+                    <td colSpan={6} className="py-6 text-center text-[11px] text-slate-500">
+                      Nenhum saldo para {empresa} em {ano}. Importe o arquivo ou digite acima.
                     </td>
                   </tr>
                 )}
                 {lista.map((l) => {
-                  const desc = estado?.planoContas.find(
-                    (c) => c.reduzida !== null && Math.trunc(c.reduzida) === l.conta,
-                  )
+                  const codigo = l.chave.includes('.') ? l.chave : null
+                  const reduzida = codigo
+                    ? (plano.find((c) => String(c.conta ?? '').trim() === codigo)?.reduzida ?? null)
+                    : Number(l.chave)
+                  const desc = descricaoDaConta(l.chave, plano)
                   return (
-                    <tr key={l.conta}>
-                      <td className="font-mono font-semibold text-slate-800">{l.conta}</td>
-                      <td
-                        className="max-w-[280px] truncate text-slate-600"
-                        title={desc?.descricao ?? ''}
-                      >
-                        {desc?.descricao ?? '—'}
+                    <tr key={l.chave}>
+                      <td className="whitespace-nowrap font-mono text-[9px] text-slate-600">
+                        {codigo ?? '—'}
+                      </td>
+                      <td className="text-right font-mono font-semibold text-slate-800">
+                        {reduzida ?? '—'}
+                      </td>
+                      <td className="max-w-[260px] truncate" title={desc ?? ''}>
+                        {desc ?? '—'}
                       </td>
                       <td
                         className={`whitespace-nowrap text-right font-mono font-semibold ${
@@ -425,7 +475,7 @@ export default function SaldoInicial() {
                       <td>
                         <button
                           type="button"
-                          onClick={() => remover(String(l.conta))}
+                          onClick={() => remover(l.chave)}
                           className="text-slate-300 hover:text-rose-600"
                         >
                           <Trash2 className="h-3 w-3" />
@@ -435,11 +485,23 @@ export default function SaldoInicial() {
                   )
                 })}
               </tbody>
+              <tfoot className="sticky bottom-0 bg-slate-100 font-bold">
+                <tr>
+                  <td colSpan={3} className="px-2 py-1 text-[10px] uppercase text-slate-700">
+                    {totais.contas} contas
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
+                    {moeda(totais.liquido)}
+                  </td>
+                  <td colSpan={2} className="px-2 text-[9px] text-slate-500">
+                    líquido
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
 
-        {/* Fechamento */}
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
           <header className="border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
             <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
@@ -448,8 +510,8 @@ export default function SaldoInicial() {
           </header>
           <div className="space-y-2 p-2.5">
             <p className="text-[10.5px] leading-snug text-slate-600">
-              Apura o saldo final de cada conta em <strong>31/12/{ano}</strong> (saldo inicial +
-              movimento de todos os lotes) e grava como saldo inicial de <strong>{ano + 1}</strong>.
+              Apura o saldo final de cada conta em <strong>31/12/{ano}</strong> (inicial + movimento
+              de todos os lotes) e grava como inicial de <strong>{ano + 1}</strong>.
             </p>
 
             <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-[10px]">
@@ -467,9 +529,8 @@ export default function SaldoInicial() {
 
             {fechado && (
               <p className="rounded bg-emerald-50 px-2 py-1 text-[9.5px] text-emerald-800">
-                Exercício {ano} já fechado em {new Date(fechado.quando).toLocaleDateString('pt-BR')}{' '}
-                — {fechado.contas} contas transportadas. Fechar de novo substitui o saldo de{' '}
-                {ano + 1}.
+                {ano} já fechado em {new Date(fechado.quando).toLocaleDateString('pt-BR')} —{' '}
+                {fechado.contas} contas transportadas. Fechar de novo substitui {ano + 1}.
               </p>
             )}
 
@@ -479,14 +540,13 @@ export default function SaldoInicial() {
               onClick={fechar}
               disabled={fechando}
             >
-              <CalendarCheck className="mr-1 h-3 w-3" />
-              Fechar {ano} e abrir {ano + 1}
+              <CalendarCheck className="mr-1 h-3 w-3" /> Fechar {ano} e abrir {ano + 1}
             </Button>
 
             <p className="text-[9.5px] leading-snug text-amber-800">
               O fechamento <strong>não encerra as contas de resultado (3.x)</strong> contra o
-              patrimônio líquido — transporta o saldo como está. O encerramento do resultado é
-              decisão contábil e precisa da conta de lucros/prejuízos indicada por você.
+              patrimônio líquido — transporta o saldo como está. O encerramento é decisão contábil e
+              precisa da conta de lucros/prejuízos indicada por você.
             </p>
 
             {fechamentos.length > 0 && (
@@ -509,8 +569,8 @@ export default function SaldoInicial() {
       </div>
 
       <p className="mt-2 text-center text-[9px] text-slate-400">
-        O saldo inicial é gravado por empresa e por ano — VB, ALL e ALENA ficam separados. Importou
-        qualquer lote, o fechamento recalcula com o movimento novo.
+        Gravado por empresa e por ano — VB, ALL e ALENA separados. Importou qualquer lote, o
+        fechamento recalcula com o movimento novo.
       </p>
     </div>
   )

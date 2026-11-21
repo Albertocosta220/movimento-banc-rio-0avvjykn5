@@ -40,9 +40,8 @@ import {
   dataBR,
   type SaldosIniciais,
 } from '@/lib/engine'
-import { carregarDocumentos, ANO_EXERCICIO } from '@/lib/engine'
+import { useLivro } from '@/lib/engine'
 import type { LancamentoFiscal } from '@/lib/engine'
-import { lerRegrasCfop } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 
 type Periodo = { de: string; ate: string }
@@ -57,38 +56,27 @@ export default function Razao() {
   const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
-  // Notas fiscais do exercício: entram no razão junto com o extrato.
-  const [fiscais, setFiscais] = useState<LancamentoFiscal[]>([])
+  // LANÇAMENTOS DE OUTROS LOTES no razão.
+  //
+  // Antes isto vinha só da escrita fiscal e só quando o CFOP tinha regra ligada —
+  // por isso a depreciação e o arquivo já pronto do Phoenix nunca apareciam. Agora
+  // vem do LIVRO ÚNICO: tudo que não é o extrato bancário entra aqui, com a origem
+  // no histórico (ex.: "[Depreciação] ...").
   const [usarFiscais, setUsarFiscais] = useState(true)
+  const { livro } = useLivro(estado, decisoes)
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const docs = await carregarDocumentos(ANO_EXERCICIO)
-        // Só entram no razão as notas cujo CFOP já foi ligado a débito e crédito
-        // na aba Escrita Fiscal. Sem a regra, não há conta para lançar.
-        const regras = lerRegrasCfop()
-        const prontas: LancamentoFiscal[] = []
-        for (const d of docs) {
-          const r = regras[d.cfop ?? '']
-          if (!r?.debito || !r?.credito) continue
-          prontas.push({
-            data: d.data,
-            debito: r.debito,
-            credito: r.credito,
-            valor: d.valor,
-            historico: r.historico || d.participante || '',
-            complemento: [d.numero ? `NF ${d.numero}` : '', d.cfop ? `CFOP ${d.cfop}` : '']
-              .filter(Boolean)
-              .join(' - '),
-          })
-        }
-        setFiscais(prontas)
-      } catch {
-        setFiscais([])
-      }
-    })()
-  }, [])
+  const fiscais = useMemo<LancamentoFiscal[]>(() => {
+    return livro.lancamentos
+      .filter((l) => l.origem !== 'Financeiro')
+      .map((l) => ({
+        data: l.data,
+        debito: l.debito === null ? '' : String(l.debito),
+        credito: l.credito === null ? '' : String(l.credito),
+        valor: l.valor,
+        historico: l.historico,
+        complemento: `[${l.origem}]${l.complemento ? ` ${l.complemento}` : ''}`,
+      }))
+  }, [livro.lancamentos])
 
   const contas = useMemo(() => (estado ? indexarContasRazao(estado) : new Map()), [estado])
 

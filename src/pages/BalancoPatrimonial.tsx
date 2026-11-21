@@ -21,7 +21,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Download, Landmark, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { useApp, calcularBalancete, lerSaldoInicial, filtraBalancete, moedaBR } from '@/lib/engine'
+import {
+  useApp,
+  calcularBalancete,
+  lerSaldoInicial,
+  filtraBalancete,
+  moedaBR,
+  useLivro,
+} from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 
 function moeda(v: number, casas: number): string {
@@ -41,10 +48,13 @@ export default function BalancoPatrimonial() {
 
   const saldos = useMemo(() => lerSaldoInicial(), [])
 
+  // LIVRO ÚNICO: o balanço soma todos os lotes, não só o extrato bancário.
+  const { livro } = useLivro(estado, decisoes)
+
   const balancete = useMemo(() => {
     if (!estado) return null
-    return calcularBalancete(estado, decisoes, { de, ate }, true)
-  }, [estado, decisoes, de, ate])
+    return calcularBalancete(estado, decisoes, { de, ate }, true, livro.lancamentos)
+  }, [estado, decisoes, de, ate, livro.lancamentos])
 
   if (!estado || !balancete) {
     return (

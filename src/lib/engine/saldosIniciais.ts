@@ -193,15 +193,70 @@ export function removerFechamento(empresa: string, ano: number): void {
 
 // ---------- normalização de valores lidos do arquivo ----------
 
-// A conta neste arquivo é a REDUZIDA (número inteiro). Código do plano com pontos
-// não serve: aqui a chave é a reduzida.
-export function normalizarConta(v: unknown): number | null {
+// A conta pode vir de DUAS formas, e as duas são aceitas:
+//   • CÓDIGO CONTÁBIL — é o formato do arquivo "RELATORIO DE SALDOS" do Alberto:
+//       1.1.01.02.00002  →  BANCO ITAU S.A
+//   • REDUZIDA — número inteiro simples: 463
+// Devolve sempre uma CHAVE de texto; quem converte para reduzida é `paraReduzidas`.
+export function normalizarConta(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null
   const s = String(v).trim()
-  if (s.includes('.')) return null
+  if (s.includes('.')) {
+    // Valida o formato do código: N.N.NN.NN.NNNNN (tolera níveis a menos).
+    if (!/^\d(\.\d+){2,4}$/.test(s)) return null
+    return s
+  }
   const n = Number(s.replace(/[^\d-]/g, ''))
   if (!Number.isFinite(n) || n <= 0) return null
-  return Math.trunc(n)
+  return String(Math.trunc(n))
+}
+
+// Conta sintética não recebe lançamento e não deve virar saldo inicial: ela é a
+// soma das filhas. O arquivo do Alberto traz as duas, então a sintética é ignorada.
+export function ehSintetica(codigo: string): boolean {
+  return codigo.endsWith('.00000')
+}
+
+// Converte as chaves-código para REDUZIDA, que é como o plano indexa os lançamentos.
+// Chave que já é reduzida passa direto. Código sem correspondência no plano fica
+// pelo próprio código — o valor nunca é perdido em silêncio.
+export function paraReduzidas(
+  saldos: Record<string, number>,
+  plano: Array<{ reduzida: number | null; conta: string | null }>,
+): Record<string, number> {
+  const mapa = new Map<string, number>()
+  for (const c of plano) {
+    if (c.reduzida === null || !Number.isFinite(c.reduzida)) continue
+    const codigo = String(c.conta ?? '').trim()
+    if (!codigo) continue
+    if (!mapa.has(codigo)) mapa.set(codigo, Math.trunc(c.reduzida))
+  }
+
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(saldos)) {
+    if (!k.includes('.')) {
+      out[k] = v
+      continue
+    }
+    const r = mapa.get(k)
+    if (r !== undefined) out[String(r)] = (out[String(r)] ?? 0) + v
+    else out[k] = v
+  }
+  return out
+}
+
+// Descrição de uma conta, achada pelo código ou pela reduzida.
+export function descricaoDaConta(
+  chave: string,
+  plano: Array<{ reduzida: number | null; conta: string | null; descricao: string | null }>,
+): string | null {
+  if (chave.includes('.')) {
+    const c = plano.find((x) => String(x.conta ?? '').trim() === chave)
+    return c?.descricao ?? null
+  }
+  const r = Number(chave)
+  const c = plano.find((x) => x.reduzida !== null && Math.trunc(x.reduzida) === r)
+  return c?.descricao ?? null
 }
 
 // Aceita 1.234,56 · -1.234,56 · (1.234,56) · 1234.56 · R$ 1.234,56
