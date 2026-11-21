@@ -102,10 +102,38 @@ export function imprimirRelatorio(titulo: string, orientacao?: Orientacao): void
   document.title = tituloComData(titulo)
   document.documentElement.classList.add('imprimindo-relatorio')
 
+  // ESCONDE SELOS FLUTUANTES (o "Criado com o Skip").
+  //
+  // O skip.js injeta um selo fixo no canto. No papel ele caía por cima da tabela e
+  // tapava valores. O CSS já cobre os seletores conhecidos, mas o script pode mudar
+  // a marcação entre versões — então aqui a proteção é por POSIÇÃO: qualquer elemento
+  // fixo/sticky que esteja fora do nosso conteúdo recebe display:none durante a
+  // impressão, e é restaurado no style original ao terminar.
+  const escondidos: Array<{ el: HTMLElement; display: string }> = []
+  const conteudo = document.querySelector('main') ?? document.body
+
+  const varrer = (raiz: Element) => {
+    for (const el of Array.from(raiz.querySelectorAll<HTMLElement>('*'))) {
+      if (!(el instanceof HTMLElement)) continue
+      if (conteudo.contains(el)) continue
+      const cs = window.getComputedStyle(el)
+      const flutuante = cs.position === 'fixed' || cs.position === 'sticky'
+      if (!flutuante) continue
+      // Só o que aparece na tela: selo oculto não precisa ser mexido.
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue
+      escondidos.push({ el, display: el.style.display })
+      el.style.setProperty('display', 'none', 'important')
+    }
+  }
+
+  varrer(document.body)
+
   let restaurado = false
   const restaurar = () => {
     if (restaurado) return
     restaurado = true
+    for (const { el, display } of escondidos) el.style.display = display
+    escondidos.length = 0
     document.title = tituloOriginal
     document.documentElement.classList.remove('imprimindo-relatorio')
     window.removeEventListener('afterprint', restaurar)

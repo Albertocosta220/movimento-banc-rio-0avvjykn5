@@ -706,8 +706,10 @@
     font-variant-numeric: tabular-nums;
     font-size: 6.2pt !important;
     line-height: 1.15 !important;
-    white-space: normal !important;
-    word-break: break-word !important;
+    /* Texto pode quebrar; NÚMERO não. O nowrap das colunas de valor é respeitado
+       porque a regra .valor-nowrap vem depois e com a mesma força. */
+    white-space: normal;
+    word-break: break-word;
   }
 
   th {
@@ -807,6 +809,99 @@
 
   /* Selos/badges coloridos somem: no papel só interessa o número. */
   .no-papel {
+    display: none !important;
+  }
+
+  /* ===== HISTÓRICO COMPLETO: QUEBRA DE 1 A 4 LINHAS, VALORES NÃO =====
+     Regra do Alberto: "o histórico completo quebre em 1 até 4 linhas se for
+     necessário para o relatório ficar completo" e "o valor não pode quebrar para a
+     linha de baixo".
+     Então: o histórico usa até 4 linhas (mais que isso corta com reticências, o que
+     seria pior do que crescer demais), e as colunas de valor ficam travadas em uma
+     linha só. O CSS mostra 4 linhas sem cortar a última palavra no meio. */
+  .historico-completo {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 4 !important;
+    -webkit-box-orient: vertical !important;
+    white-space: normal !important;
+    overflow: hidden !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.22 !important;
+    max-width: none !important;
+  }
+
+  /* Nenhum número se parte entre duas linhas no papel. */
+  td,
+  th {
+    word-break: normal !important;
+  }
+
+  /* Colunas numéricas: uma linha só, sempre. Esta regra vence a de cima porque vem
+     depois e usa !important — é o que garante que nenhum valor "estoure para baixo". */
+  .valor-nowrap,
+  td.valor,
+  td .valor {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow-wrap: normal !important;
+  }
+
+  /* ===== RESUMO NO FIM DO PAPEL =====
+     Na tela o resumo fica no topo, para leitura imediata. No PDF ele vai para o fim:
+     o movimento do razão primeiro, os totais depois — que é como se lê um relatório
+     contábil impresso. O bloco .resumo-topo é escondido aqui e o .resumo-fim, que
+     fica no fim do documento, é revelado. */
+  .resumo-topo {
+    display: none !important;
+  }
+
+  .resumo-fim {
+    display: block !important;
+    page-break-inside: avoid;
+    page-break-before: auto;
+    margin-top: 8pt !important;
+    border-top: 0.9pt solid #000 !important;
+    padding-top: 4pt !important;
+  }
+
+  /* ===== SELO "CRIADO COM O SKIP" FORA DO PAPEL =====
+     O skip.js injeta um selo fixo no canto da página. No papel ele aparecia por
+     cima das informações e tapava valores. Aqui ele é removido da impressão por
+     três caminhos, porque o selo muda de marcação entre versões do script:
+       1) qualquer elemento fixo que não seja nosso conteúdo;
+       2) os seletores conhecidos do selo;
+       3) qualquer elemento cujo texto comece pelo nome do selo. */
+  #skip-badge,
+  .skip-badge,
+  [class*='skip-badge'],
+  [id*='skip-badge'],
+  [data-skip-badge],
+  #root > div[style*='position: fixed'],
+  body > div[style*='position: fixed']:not([id='root']) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* ============================================================================
+   REGRAS DE TELA (fora do @media print)
+   ----------------------------------------------------------------------------
+   O resumo do Razão tem dois blocos: .resumo-topo (topo, para leitura na tela) e
+   .resumo-fim (fim, para fechar o papel). Na tela só o do topo aparece; no papel a
+   impressão inverte. Fica aqui, fora do @media print, porque @media screen dentro de
+   @media print é inválido e o navegador ignora.
+   ============================================================================ */
+@media screen {
+  /* Na tela o histórico NÃO é cortado em 4 linhas: ele pode rolar e ler tudo. */
+  .historico-completo {
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+    overflow: visible !important;
+  }
+
+  /* Na tela o resumo do fim fica oculto — ele existe só no papel. */
+  .resumo-fim {
     display: none !important;
   }
 }

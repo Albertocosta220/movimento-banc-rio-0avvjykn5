@@ -492,9 +492,13 @@ export default function Razao() {
         </CardContent>
       </Card>
 
-      {/* Indicadores */}
+      {/* Indicadores — na TELA ficam no topo, para leitura imediata.
+          No PAPEL vão para o fim do relatório: o resumo fecha o documento, e é
+          assim que um razão impresso se lê (movimento primeiro, totais depois).
+          Por isso a classe resumo-topo: o CSS de impressão a esconde aqui e
+          reapresenta o mesmo conteúdo no bloco .resumo-fim, ao final. */}
       {resultado && (
-        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="resumo-topo mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Indicador
             rotulo="Saldo inicial"
             valor={real(resultado.totalSaldoInicial)}
@@ -601,44 +605,47 @@ export default function Razao() {
 
                 {conta.linhas.map((l, i) => (
                   <tr key={`${l.linhaBD}-${i}`} className="align-top">
-                    <td className="whitespace-nowrap px-2 py-0.5 text-[10px] text-slate-600">
+                    {/* DATA COMPLETA: dd/mm/aaaa numa linha só, nunca partida. */}
+                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-[10px] text-slate-600">
                       {dataBR(l.data)}
                     </td>
                     <td className="px-2 py-0.5">
-                      <span className="font-mono text-[10px] font-semibold text-slate-800">
+                      <span className="valor-nowrap font-mono text-[10px] font-semibold text-slate-800">
                         {l.contra ?? '—'}
                       </span>
                       {l.contraDescricao && (
-                        <span className="block max-w-[180px] truncate text-[9px] text-slate-500">
+                        <span className="block whitespace-normal break-words text-[9px] leading-snug text-slate-500">
                           {l.contraDescricao}
                         </span>
                       )}
                     </td>
+                    {/* HISTÓRICO COMPLETO: quebra de 1 até 4 linhas.
+                        Regra do Alberto: o texto pode ocupar 2, 3 ou 4 linhas para o
+                        relatório ficar completo; o que NÃO pode é o número estourar
+                        para a linha de baixo. Por isso aqui o histórico quebra livre
+                        até 4 linhas e as colunas de valor têm .valor-nowrap. */}
                     <td className="px-2 py-0.5">
                       <span
-                        className="block whitespace-normal break-words leading-snug"
-                        style={{
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
+                        className="historico-completo block whitespace-normal break-words leading-snug"
                         title={l.historico}
                       >
                         {l.historico || l.complemento || '—'}
                       </span>
                       {l.documento && (
-                        <span className="text-[9px] text-slate-400">Doc {l.documento}</span>
+                        <span className="valor-nowrap block text-[9px] text-slate-400">
+                          Doc {l.documento}
+                        </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-0.5 text-right font-mono text-indigo-700">
+                    {/* VALORES: inteiros numa linha só, sem quebrar para baixo. */}
+                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-indigo-700">
                       {l.recebimento ? realNum(l.recebimento) : ''}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-0.5 text-right font-mono text-violet-700">
+                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-violet-700">
                       {l.pagamento ? realNum(l.pagamento) : ''}
                     </td>
                     <td
-                      className={`whitespace-nowrap px-2 py-0.5 text-right font-mono font-semibold ${
+                      className={`valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono font-semibold ${
                         l.saldo < 0 ? 'text-rose-700' : 'text-slate-900'
                       }`}
                     >
@@ -701,6 +708,75 @@ export default function Razao() {
             </p>
           </CardContent>
         </Card>
+      )}
+
+      {/* RESUMO NO FIM DO PAPEL.
+          Na tela o resumo fica no topo. No PDF ele aparece aqui: movimento primeiro,
+          totais no fim — que é como se lê um razão impresso. O CSS de impressão
+          esconde o bloco do topo (.resumo-topo) e mostra este (.resumo-fim). */}
+      {resultado && (
+        <section className="resumo-fim mt-3">
+          <h2>Resumo do Razão</h2>
+          <table className="tabela-sistema w-full text-[10px]">
+            <thead>
+              <tr>
+                <th className="text-left">Conta</th>
+                <th className="text-left">Descrição</th>
+                <th className="text-left">Classe</th>
+                <th className="text-right">Saldo inicial</th>
+                <th className="text-right">Recebimentos</th>
+                <th className="text-right">Pagamentos</th>
+                <th className="text-right">Saldo final</th>
+              </tr>
+            </thead>
+            <tbody>
+              {resultado.contas.map((c) => (
+                <tr key={c.reduzida}>
+                  <td className="whitespace-nowrap font-mono font-semibold">{c.reduzida}</td>
+                  <td>{c.descricao}</td>
+                  <td className="whitespace-nowrap">{c.classe}</td>
+                  <td className="whitespace-nowrap text-right font-mono">
+                    {realNum(c.saldoInicial)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono">
+                    {realNum(c.totalRecebimentos)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono">
+                    {realNum(c.totalPagamentos)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono font-semibold">
+                    {realNum(c.saldoFinal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {resultado.contas.length > 1 && (
+              <tfoot>
+                <tr>
+                  <td colSpan={3} className="whitespace-nowrap font-bold uppercase">
+                    Total geral
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono font-bold">
+                    {realNum(resultado.totalSaldoInicial)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono font-bold">
+                    {realNum(resultado.totalRecebimentos)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono font-bold">
+                    {realNum(resultado.totalPagamentos)}
+                  </td>
+                  <td className="whitespace-nowrap text-right font-mono font-bold">
+                    {realNum(resultado.totalSaldoFinal)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          <p className="mt-1 text-[9px]">
+            Período: {de ? dataBR(de) : 'início'} a {ate ? dataBR(ate) : 'fim'} · Saldo final =
+            saldo inicial + recebimentos − pagamentos.
+          </p>
+        </section>
       )}
 
       <p className="mt-2 text-center text-[10px] text-slate-400">
