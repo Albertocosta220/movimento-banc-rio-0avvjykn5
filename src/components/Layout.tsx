@@ -107,6 +107,18 @@ export default function Layout() {
   const pendentes = resumo?.pendentes ?? 0
   const aberto = Boolean(estado)
 
+  // Na RAIZ, sem planilha carregada, a tela de abertura ocupa tudo: ela tem o
+  // próprio layout (sidebar e cabeçalho). Sem isto apareceriam dois menus lado a
+  // lado. Nas demais rotas o menu continua, porque a Escrita Fiscal funciona sem
+  // a planilha do movimento bancário.
+  if (!aberto && local.pathname === '/') {
+    return (
+      <div className="min-h-screen">
+        <Outlet />
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-100 lg:flex-row">
       <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-60 lg:border-b-0 lg:border-r">
