@@ -20,6 +20,8 @@ export interface EstadoApp {
   apelido?: string
   // Quantos lançamentos ficaram fora por serem de outra empresa.
   ignoradosOutraEmpresa?: number
+  // Lote de origem: Financeiro, Fiscal, Folha de Pagamento, Impostos…
+  lote?: string
 }
 
 export interface Decisao {

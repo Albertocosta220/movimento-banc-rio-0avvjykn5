@@ -47,7 +47,19 @@ import {
   type RegraTributo,
 } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
-import { baixarBlob, salvarDocumentos, ANO_EXERCICIO, ehSaida, nomeComApelido } from '@/lib/engine'
+import {
+  baixarBlob,
+  salvarDocumentos,
+  ANO_EXERCICIO,
+  ehSaida,
+  lerCatalogoLotes,
+  lerLoteAtivo,
+  gravarLoteAtivo,
+  gravarLote,
+  seloDeLote,
+  nomeComLote,
+  type LoteConfig,
+} from '@/lib/engine'
 
 function dataBR(iso: string | null): string {
   if (!iso) return '—'
@@ -87,6 +99,13 @@ export default function EscritaFiscal() {
   const [exercicio, setExercicio] = useState(ANO_EXERCICIO)
   const [gravados, setGravados] = useState<number | null>(null)
   const [salvando, setSalvando] = useState(false)
+  // LOTE desta importação. O desta tela é sempre "Fiscal"; o movimento bancário
+  // montado antes é "Financeiro". Os demais vêm do catálogo.
+  const [lote, setLote] = useState(() => lerLoteAtivo())
+  const [catalogo, setCatalogo] = useState(() => lerCatalogoLotes())
+  const [novoLote, setNovoLote] = useState('')
+  const [novoLoteDesc, setNovoLoteDesc] = useState('')
+  const [mostrarNovoLote, setMostrarNovoLote] = useState(false)
 
   const montado = useMemo(() => {
     if (!arquivo) return null
@@ -213,9 +232,9 @@ export default function EscritaFiscal() {
       toast.error('Nenhum lançamento pronto: ligue os CFOPs às contas primeiro.')
       return
     }
-    // O apelido da empresa vai na frente do nome do arquivo, como o Alberto pediu.
+    // Apelido na frente e lote no meio: VB_Fiscal_lancamentos-phoenix.xlsx
     baixarBlob(
-      nomeComApelido(estado?.apelido ?? null, 'lancamentos-phoenix.xlsx'),
+      nomeComLote(estado?.apelido ?? null, lote, 'lancamentos-phoenix.xlsx'),
       gerarXlsxPhoenix(validos),
     )
     toast.success(`${validos.length} lançamentos no leiaute do Phoenix`)
@@ -230,7 +249,7 @@ export default function EscritaFiscal() {
     }
     const txt = gerarTxtPhoenix(validos)
     baixarBlob(
-      nomeComApelido(estado?.apelido ?? null, 'lancamentos-phoenix.txt'),
+      nomeComLote(estado?.apelido ?? null, lote, 'lancamentos-phoenix.txt'),
       new Blob([txt], { type: 'text/plain;charset=utf-8' }),
     )
     toast.success(`${validos.length} lançamentos em TXT delimitado`)
@@ -285,6 +304,36 @@ export default function EscritaFiscal() {
             (ICMS, PIS, COFINS, ISS, IPI)
           </span>
 
+          {/* LOTE: cada importação entra no banco marcada pela origem. */}
+          <div className="flex items-end gap-1">
+            <div>
+              <Label className="text-[10px] uppercase text-slate-500">Lote</Label>
+              <select
+                value={lote}
+                onChange={(e) => {
+                  setLote(e.target.value)
+                  gravarLoteAtivo(e.target.value)
+                }}
+                className="h-7 rounded border border-slate-300 px-1 text-[11px]"
+              >
+                {catalogo.map((l) => (
+                  <option key={l.nome} value={l.nome}>
+                    {l.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-1.5 text-[10px]"
+              title="Criar um lote novo"
+              onClick={() => setMostrarNovoLote((s) => !s)}
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
+          </div>
+
           {/* Exercício = ano-calendário. Toda apuração é fechada dentro do ano. */}
           <div className="flex items-center gap-1">
             <Label className="text-[10px] uppercase text-slate-500">Exercício</Label>
@@ -299,6 +348,59 @@ export default function EscritaFiscal() {
           {gravados !== null && (
             <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-800">
               {gravados.toLocaleString('pt-BR')} documentos no banco
+            </span>
+          )}
+          <span className={`rounded border px-1.5 py-0.5 text-[10px] ${seloDeLote(lote)}`}>
+            lote: {lote}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-1.5 text-[10px]"
+            onClick={() => setMostrarNovoLote((s) => !s)}
+            title="Criar um lote novo"
+          >
+            <Plus className="h-3 w-3" />
+          </Button>
+          {mostrarNovoLote && (
+            <span className="flex flex-wrap items-end gap-1.5 rounded border border-slate-300 bg-slate-50 p-1.5">
+              <Input
+                value={novoLote}
+                onChange={(e) => setNovoLote(e.target.value)}
+                placeholder="Nome do lote (ex.: Seguros)"
+                className="h-7 w-[150px] text-[11px]"
+              />
+              <Input
+                value={novoLoteDesc}
+                onChange={(e) => setNovoLoteDesc(e.target.value)}
+                placeholder="Para que serve"
+                className="h-7 w-[200px] text-[11px]"
+              />
+              <Button
+                size="sm"
+                className="h-7 text-[10px]"
+                onClick={() => {
+                  const nome = novoLote.trim()
+                  if (!nome) {
+                    toast.error('Dê um nome ao lote.')
+                    return
+                  }
+                  const criado: LoteConfig = {
+                    nome,
+                    descricao: novoLoteDesc.trim() || 'lote criado por você',
+                    selo: 'bg-slate-100 text-slate-700 border-slate-300',
+                  }
+                  setCatalogo(gravarLote(criado))
+                  setLote(nome)
+                  gravarLoteAtivo(nome)
+                  setNovoLote('')
+                  setNovoLoteDesc('')
+                  setMostrarNovoLote(false)
+                  toast.success(`Lote "${nome}" criado`)
+                }}
+              >
+                Criar
+              </Button>
             </span>
           )}
           <input

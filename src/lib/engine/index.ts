@@ -65,6 +65,18 @@ export {
   periodoDoBanco,
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
+export {
+  LOTES_PADRAO,
+  lerCatalogoLotes,
+  gravarLote,
+  removerLoteDoCatalogo,
+  lerLoteAtivo,
+  gravarLoteAtivo,
+  seloDeLote,
+  loteCurto,
+  nomeComLote,
+} from './lotes'
+export type { LoteConfig } from './lotes'
 export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'
 export type { Snapshot } from './snapshot'
 export { protegerAlteracoesDoSistema, resumoProtecao } from './conflito'
