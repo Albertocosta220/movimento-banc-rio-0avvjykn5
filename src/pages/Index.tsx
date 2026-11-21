@@ -36,6 +36,9 @@ import {
   restaurarBackup,
   recuperarDoBackupLocal,
   lerBackupDeTexto,
+  apelidosDisponiveis,
+  lerApelidoSalvo,
+  gravarApelido,
 } from '@/lib/engine'
 import {
   ShieldCheck,
@@ -63,6 +66,9 @@ export default function Index() {
   const [noBancoDecisoes, setNoBancoDecisoes] = useState<number | null>(null)
   const [gravadasAntes, setGravadasAntes] = useState(0)
   const [incluirTeste, setIncluirTeste] = useState(false)
+  // Empresa (apelido) escolhida ao abrir: um banco, uma empresa por vez.
+  const [apelido, setApelido] = useState<string | null>(() => lerApelidoSalvo())
+  const [ignoradosEmpresa, setIgnoradosEmpresa] = useState(0)
   const [backup, setBackup] = useState<{
     quando: string
     decisoes: number
@@ -99,11 +105,9 @@ export default function Index() {
       setEtapa('Fazendo backup das suas decisões…')
       await salvarBackup(file.name, true)
 
-      const { bd, cliFor, planoContas, nomeArquivo, ignoradosTeste } = await lerPlanilha(
-        file,
-        setEtapa,
-        { incluirTeste },
-      )
+      const { bd, cliFor, planoContas, nomeArquivo, ignoradosTeste, ignoradosOutraEmpresa } =
+        await lerPlanilha(file, setEtapa, { incluirTeste, apelido })
+      setIgnoradosEmpresa(ignoradosOutraEmpresa)
 
       setEtapa('Comparando com o banco…')
       await new Promise((r) => setTimeout(r, 30))
@@ -122,6 +126,8 @@ export default function Index() {
         resultado: rotinas,
         executadoEm: new Date().toISOString(),
         ignoradosTeste,
+        apelido: apelido ?? undefined,
+        ignoradosOutraEmpresa,
       }
       definirEstado(novoEstado)
 
@@ -236,6 +242,49 @@ export default function Index() {
               onChange={aoEscolher}
               className="hidden"
             />
+
+            {/* EMPRESA (apelido): um banco, uma empresa por vez */}
+            <div className="rounded-md border border-indigo-200 bg-indigo-50/60 p-2.5 text-left">
+              <p className="text-[11px] font-semibold text-indigo-900">Empresa (apelido)</p>
+              <p className="text-[10px] text-indigo-800">
+                O banco é único, mas cada empresa é tratada separada. Ao escolher o apelido, só os
+                lançamentos daquela empresa são carregados — e RECICLE entra como ALENA.
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApelido(null)
+                    gravarApelido(null)
+                  }}
+                  className={`rounded border px-2 py-0.5 text-[11px] ${
+                    apelido === null
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-slate-300 bg-white text-slate-700'
+                  }`}
+                >
+                  Todas
+                </button>
+                {apelidosDisponiveis().map((e) => (
+                  <button
+                    key={e.apelido}
+                    type="button"
+                    onClick={() => {
+                      setApelido(e.apelido)
+                      gravarApelido(e.apelido)
+                    }}
+                    title={e.nome}
+                    className={`rounded border px-2 py-0.5 text-[11px] ${
+                      apelido === e.apelido
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-300 bg-white text-slate-700'
+                    }`}
+                  >
+                    {e.apelido}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Filtro dos lançamentos de teste */}
             <label className="flex cursor-pointer items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-left">

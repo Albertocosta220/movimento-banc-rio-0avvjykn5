@@ -66,6 +66,18 @@ export {
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
 export {
+  EMPRESAS,
+  apelidoDe,
+  pertenceAoApelido,
+  apelidosDisponiveis,
+  apelidosNoEstado,
+  normApelido,
+  lerApelidoSalvo,
+  gravarApelido,
+  nomeComApelido,
+} from './empresa'
+export type { EmpresaConfig } from './empresa'
+export {
   apurar,
   salvarDocumentos,
   carregarDocumentos,

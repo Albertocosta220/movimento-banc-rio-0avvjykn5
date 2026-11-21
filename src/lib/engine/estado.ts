@@ -15,6 +15,11 @@ export interface EstadoApp {
   executadoEm: string
   // Lançamentos de teste (Seq >= 99.000) deixados fora da importação.
   ignoradosTeste?: number
+  // Empresa (apelido) que está carregada: VB, ALENA ou ALL. Um banco, uma empresa
+  // por vez — assim balancete, DRE, razão e dashboard ficam separados por empresa.
+  apelido?: string
+  // Quantos lançamentos ficaram fora por serem de outra empresa.
+  ignoradosOutraEmpresa?: number
 }
 
 export interface Decisao {

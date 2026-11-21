@@ -13,6 +13,7 @@
 // A aba "GPT cache" tem 739 mil linhas e é o que torna o arquivo lento; o
 // `sheetRows` corta em 21.991 e impede o estouro de memória no navegador.
 import type { LinhaBD, CliFor, ContaPlano } from './types'
+import { pertenceAoApelido, normApelido } from './empresa'
 
 interface Celula {
   v?: unknown
@@ -145,6 +146,10 @@ export interface Importado {
   ignoradosTeste: number
   // Faixa de Seq considerada teste (para relatar ao usuário).
   seqTesteMinimo: number
+  // Empresa carregada (apelido) e quantos lançamentos foram ignorados por serem
+  // de outra empresa.
+  apelido?: string
+  ignoradosOutraEmpresa: number
 }
 
 // Lançamentos de teste: na planilha do Alberto eles vêm com Seq a partir de 99.000
@@ -154,6 +159,8 @@ export const SEQ_TESTE_MINIMO = 99000
 
 export interface OpcoesLeitura {
   incluirTeste?: boolean
+  // Empresa (apelido) a carregar: VB, ALENA, ALL. Sem apelido, carrega todas.
+  apelido?: string | null
 }
 
 export async function lerPlanilha(
@@ -162,6 +169,7 @@ export async function lerPlanilha(
   opcoes: OpcoesLeitura = {},
 ): Promise<Importado> {
   const incluirTeste = opcoes.incluirTeste ?? false
+  const apelido = opcoes.apelido ?? null
   aoProgredir?.('Lendo o arquivo…')
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
@@ -185,6 +193,7 @@ export async function lerPlanilha(
   const bd: LinhaBD[] = []
   const linhasBD = abaBD as unknown as Array<Array<Celula | undefined> | undefined>
   let ignoradosTeste = 0
+  let ignoradosOutraEmpresa = 0
 
   for (let row = 32; row <= 21990; row++) {
     const l = linhasBD[row - 1]
@@ -227,6 +236,18 @@ export async function lerPlanilha(
     for (const [col, campo] of Object.entries(TEXTO_BD)) {
       ;(linha as Record<string, unknown>)[campo] = texto(g(col))
     }
+
+    // EMPRESA POR APELIDO: quando um apelido foi escolhido, só entram os
+    // lançamentos daquela empresa — e o campo Empresa passa a levar o apelido,
+    // para unir balancete, DRE, razão e dashboard de forma consistente.
+    if (apelido) {
+      if (!pertenceAoApelido(linha.emp, apelido)) {
+        ignoradosOutraEmpresa++
+        continue
+      }
+      linha.emp = normApelido(apelido)
+    }
+
     bd.push(linha)
   }
 
@@ -280,5 +301,7 @@ export async function lerPlanilha(
     nomeArquivo: file.name,
     ignoradosTeste,
     seqTesteMinimo: SEQ_TESTE_MINIMO,
+    apelido: apelido ?? undefined,
+    ignoradosOutraEmpresa,
   }
 }
