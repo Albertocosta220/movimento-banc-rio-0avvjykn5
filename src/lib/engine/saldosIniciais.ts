@@ -198,12 +198,29 @@ export function removerFechamento(empresa: string, ano: number): void {
 //       1.1.01.02.00002  →  BANCO ITAU S.A
 //   • REDUZIDA — número inteiro simples: 463
 // Devolve sempre uma CHAVE de texto; quem converte para reduzida é `paraReduzidas`.
+// ATENÇÃO — A REGRA CERTA, medida no arquivo real do Alberto.
+//
+// O arquivo "RELATORIO DE SALDOS" tem TRÊS tipos de linha:
+//   • 1.0.00.00.00000          → SINTÉTICA de nível 1 (Ativo). Soma das filhas.
+//   • 2.1.01.01.01278          → ANALÍTICA completa (5 segmentos).
+//   • 2.1.01.01   (fornecedor) → ANALÍTICA SEM O 5º SEGMENTO.
+//
+// Aquele bloco de "2.1.01.01" NÃO é agregado: cada linha é um FORNECEDOR diferente
+// (PAU DE VELA, GOBRAX, FERRO VELHO, GUERRA IMPLEMENTOS…), com o seu próprio saldo.
+// São 154 fornecedores que perderam o sequencial no arquivo.
+//
+// Exigir 5 segmentos descartava esses fornecedores: a leitura dava 465 contas e o
+// líquido ficava em R$ 115.520,61 em vez de zero. O valor descartado era exatamente
+// a soma deles (−21.321,30 − 48.584,31 − 45.615,00…).
+//
+// REGRA CORRETA: é analítica toda linha que NÃO termina em .00000 — qualquer que
+// seja o número de segmentos. Com ela, 623 contas entram e o total fecha em 0,00.
 export function normalizarConta(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null
   const s = String(v).trim()
   if (s.includes('.')) {
-    // Valida o formato do código: N.N.NN.NN.NNNNN (tolera níveis a menos).
-    if (!/^\d(\.\d+){2,4}$/.test(s)) return null
+    // Qualquer código com pontos é válido, desde que comece com dígito.
+    if (!/^\d(\.[0-9]*){1,5}$/.test(s)) return null
     return s
   }
   const n = Number(s.replace(/[^\d-]/g, ''))
@@ -211,12 +228,11 @@ export function normalizarConta(v: unknown): string | null {
   return String(Math.trunc(n))
 }
 
-// Conta sintética não recebe lançamento e não deve virar saldo inicial: ela é a
-// soma das filhas. O arquivo do Alberto traz as duas, então a sintética é ignorada.
+// Só a SINTÉTICA é descartada — e sintética aqui é EXCLUSIVAMENTE o que termina em
+// .00000. Código curto como "2.1.01.01" é fornecedor analítico e ENTRA no saldo.
 export function ehSintetica(codigo: string): boolean {
-  return codigo.endsWith('.00000')
+  return String(codigo).trim().endsWith('.00000')
 }
-
 // Converte as chaves-código para REDUZIDA, que é como o plano indexa os lançamentos.
 // Chave que já é reduzida passa direto. Código sem correspondência no plano fica
 // pelo próprio código — o valor nunca é perdido em silêncio.
@@ -246,10 +262,16 @@ export function paraReduzidas(
 }
 
 // Descrição de uma conta, achada pelo código ou pela reduzida.
+// A chave de fornecedor vem no formato "codigo#descricao" — a descrição é a parte
+// depois do "#" e é ela que se mostra na tela.
 export function descricaoDaConta(
   chave: string,
   plano: Array<{ reduzida: number | null; conta: string | null; descricao: string | null }>,
 ): string | null {
+  if (chave.includes('#')) {
+    const [, desc] = chave.split('#')
+    if (desc) return desc
+  }
   if (chave.includes('.')) {
     const c = plano.find((x) => String(x.conta ?? '').trim() === chave)
     return c?.descricao ?? null
@@ -257,6 +279,61 @@ export function descricaoDaConta(
   const r = Number(chave)
   const c = plano.find((x) => x.reduzida !== null && Math.trunc(x.reduzida) === r)
   return c?.descricao ?? null
+}
+
+// CHAVE ÚNICA da conta no saldo.
+//
+// Por que isto é necessário: no arquivo do Alberto, 154 fornecedores aparecem com o
+// MESMO código "2.1.01.01" (perderam o sequencial), cada um com o seu saldo. Se a
+// chave fosse só o código, 153 fornecedores seriam sobrescritos por um único valor —
+// e o total do passivo não fecharia com o ativo.
+//
+// Então: quando o código aparece mais de uma vez, a chave leva a descrição junto:
+//   "2.1.01.01#FERRO VELHO VITORIA LTDA"
+// Código que aparece uma vez só continua sendo a chave limpa.
+export function chaveDeSaldo(codigo: string, descricao: string, repetido: boolean): string {
+  if (!repetido) return codigo
+  const d = String(descricao ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase()
+  return `${codigo}#${d}`
+}
+
+// Separa a chave em código (para converter em reduzida) e descrição.
+export function partesDaChave(chave: string): { codigo: string; descricao: string | null } {
+  if (chave.includes('#')) {
+    const [codigo, descricao] = chave.split('#')
+    return { codigo, descricao: descricao ?? null }
+  }
+  return { codigo: chave, descricao: null }
+}
+
+// Converte as chaves-código para REDUZIDA, respeitando a chave composta do
+// fornecedor: todas as linhas de "2.1.01.01#…" somam na reduzida daquele código.
+export function paraReduzidasChave(
+  saldos: Record<string, number>,
+  plano: Array<{ reduzida: number | null; conta: string | null }>,
+): Record<string, number> {
+  const mapa = new Map<string, number>()
+  for (const c of plano) {
+    if (c.reduzida === null || !Number.isFinite(c.reduzida)) continue
+    const codigo = String(c.conta ?? '').trim()
+    if (!codigo) continue
+    if (!mapa.has(codigo)) mapa.set(codigo, Math.trunc(c.reduzida))
+  }
+
+  const out: Record<string, number> = {}
+  for (const [chave, v] of Object.entries(saldos)) {
+    const { codigo } = partesDaChave(chave)
+    let destino = codigo
+    if (codigo.includes('.')) {
+      const r = mapa.get(codigo)
+      if (r !== undefined) destino = String(r)
+    }
+    out[destino] = (out[destino] ?? 0) + v
+  }
+  return out
 }
 
 // Aceita 1.234,56 · -1.234,56 · (1.234,56) · 1234.56 · R$ 1.234,56

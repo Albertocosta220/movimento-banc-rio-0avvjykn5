@@ -95,7 +95,10 @@ export {
   acharColunas,
   ehSintetica,
   paraReduzidas,
+  paraReduzidasChave,
   descricaoDaConta,
+  chaveDeSaldo,
+  partesDaChave,
 } from './saldosIniciais'
 export type { SaldosPorEmpresa, FechamentoRegistrado, LinhaSaldo } from './saldosIniciais'
 export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'

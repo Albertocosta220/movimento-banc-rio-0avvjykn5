@@ -45,8 +45,10 @@ import {
   normalizarValor,
   acharColunas,
   ehSintetica,
-  paraReduzidas,
+  paraReduzidasChave,
   descricaoDaConta,
+  chaveDeSaldo,
+  partesDaChave,
   baixarBlob,
   filtrarPeriodo,
 } from '@/lib/engine'
@@ -100,7 +102,7 @@ export default function SaldoInicial() {
   function gravar(): void {
     // Converte códigos contábeis para reduzida antes de gravar: é a chave que o
     // balancete, o balanço e o razão usam para casar com os lançamentos.
-    const convertido = paraReduzidas(saldos, plano)
+    const convertido = paraReduzidasChave(saldos, plano)
     gravarSaldoDe(empresa, ano, convertido)
     setSaldos(convertido)
     const t = totalSaldo(convertido)
@@ -158,25 +160,37 @@ export default function SaldoInicial() {
       const cab = (aoa[linhaCab] ?? []).map((c) => String(c ?? '').trim())
       const { conta, valor } = acharColunas(cab)
 
+      // 1ª passada: descobre quais códigos se REPETEM (154 fornecedores usam
+      // "2.1.01.01"). Para esses, a chave precisa levar a descrição — senão um
+      // fornecedor sobrescreve o outro e o passivo não fecha com o ativo.
+      const contagem = new Map<string, number>()
+      for (let i = linhaCab + 1; i < aoa.length; i++) {
+        const l = aoa[i] ?? []
+        const c = normalizarConta(conta >= 0 ? l[conta] : l[0])
+        if (c === null || ehSintetica(c)) continue
+        contagem.set(c, (contagem.get(c) ?? 0) + 1)
+      }
+
       const lidos: Record<string, number> = {}
       let sinteticas = 0
       let ignoradas = 0
 
       for (let i = linhaCab + 1; i < aoa.length; i++) {
         const l = aoa[i] ?? []
-        const brutoConta = conta >= 0 ? l[conta] : l[0]
-        const brutoValor = valor >= 0 ? l[valor] : l[2]
-        const c = normalizarConta(brutoConta)
+        const c = normalizarConta(conta >= 0 ? l[conta] : l[0])
         if (c === null) {
           ignoradas++
           continue
         }
-        // SÓ ANALÍTICA: a sintética já é a soma das filhas.
+        // SÓ a sintética (.00000) é descartada: ela é a soma das filhas.
         if (ehSintetica(c)) {
           sinteticas++
           continue
         }
-        lidos[c] = normalizarValor(brutoValor)
+        const descricao = String(l[1] ?? '')
+        const repetido = (contagem.get(c) ?? 0) > 1
+        const chave = chaveDeSaldo(c, descricao, repetido)
+        lidos[chave] = normalizarValor(valor >= 0 ? l[valor] : l[2])
       }
 
       if (Object.keys(lidos).length === 0) {
@@ -189,10 +203,19 @@ export default function SaldoInicial() {
       setSaldos(lidos)
       setDescartadas(sinteticas)
       const t = totalSaldo(lidos)
+      const fornecedores = Object.keys(lidos).filter((k) => k.includes('#')).length
       toast.success(
-        `${Object.keys(lidos).length} contas analíticas lidas · ${sinteticas} sintéticas ignoradas` +
-          `${ignoradas ? ` · ${ignoradas} linhas sem conta` : ''} · líquido ${moeda(t.liquido)}`,
+        `${Object.keys(lidos).length} contas analíticas lidas` +
+          `${fornecedores ? ` (${fornecedores} fornecedores com o mesmo código)` : ''}` +
+          ` · ${sinteticas} sintéticas ignoradas · líquido ${moeda(t.liquido)}`,
       )
+
+      // O total tem de fechar em zero (Ativo = Passivo). Se não fechar, avisa.
+      if (Math.abs(t.liquido) > 0.02) {
+        toast.warning(
+          `Atenção: o líquido deu ${moeda(t.liquido)} em vez de 0,00 — confira se o arquivo é do mesmo exercício.`,
+        )
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não consegui ler o arquivo')
     }
@@ -446,22 +469,23 @@ export default function SaldoInicial() {
                   </tr>
                 )}
                 {lista.map((l) => {
-                  const codigo = l.chave.includes('.') ? l.chave : null
-                  const reduzida = codigo
-                    ? (plano.find((c) => String(c.conta ?? '').trim() === codigo)?.reduzida ?? null)
-                    : Number(l.chave)
+                  const { codigo } = partesDaChave(l.chave)
+                  const cod = codigo.includes('.') ? codigo : null
+                  const reduzida = cod
+                    ? (plano.find((c) => String(c.conta ?? '').trim() === cod)?.reduzida ?? null)
+                    : Number(codigo)
                   const desc = descricaoDaConta(l.chave, plano)
                   return (
                     <tr key={l.chave}>
                       <td className="whitespace-nowrap font-mono text-[9px] text-slate-600">
-                        {codigo ?? '—'}
+                        {cod ?? '—'}
                       </td>
                       <td className="text-right font-mono font-semibold text-slate-800">
                         {reduzida ?? '—'}
                       </td>
                       <td className="max-w-[260px] truncate" title={desc ?? ''}>
                         {desc ?? '—'}
-                      </td>
+                      </td>{' '}
                       <td
                         className={`whitespace-nowrap text-right font-mono font-semibold ${
                           l.saldo >= 0 ? 'text-slate-900' : 'text-violet-700'
