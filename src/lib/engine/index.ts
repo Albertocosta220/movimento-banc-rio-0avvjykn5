@@ -75,6 +75,7 @@ export {
   seloDeLote,
   loteCurto,
   nomeComLote,
+  loteDoNomeArquivo,
 } from './lotes'
 export type { LoteConfig } from './lotes'
 export {
