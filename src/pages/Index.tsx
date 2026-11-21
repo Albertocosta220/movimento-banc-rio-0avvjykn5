@@ -199,9 +199,12 @@ export default function Index() {
   if (!estado) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-16">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Movimento Bancário</h1>
-          <p className="mt-2 text-slate-600">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
+            MB
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Movimento Bancário</h1>
+          <p className="mt-1 text-sm text-slate-600">
             Importe a planilha. O sistema roda as três rotinas e mostra apenas o que falta tratar.
           </p>
         </div>

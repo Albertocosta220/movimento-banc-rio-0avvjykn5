@@ -483,7 +483,7 @@ export default function LancamentoUnico() {
           <span className="text-[9px] text-slate-500">clique numa linha para abrir</span>
         </div>
         <div className="max-h-[46vh] overflow-y-auto">
-          <table className="w-full table-fixed border-collapse text-left">
+          <table className="tabela-sistema w-full table-fixed border-collapse text-left">
             <colgroup>
               <col className="w-[56px]" />
               <col className="w-[68px]" />
@@ -494,7 +494,7 @@ export default function LancamentoUnico() {
               <col className="w-[86px]" />
               <col className="w-[34px]" />
             </colgroup>
-            <thead className="sticky top-0 bg-slate-100 text-[9px] uppercase text-slate-600">
+            <thead className="sticky top-0 text-[9px] uppercase">
               <tr>
                 <th className="px-1.5 py-0.5 font-semibold">Seq</th>
                 <th className="px-1.5 py-0.5 font-semibold">Data</th>

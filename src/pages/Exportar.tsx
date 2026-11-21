@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { CalendarRange, Database, Download, FileSpreadsheet, FileText, Table2 } from 'lucide-react'
+import { Cabecalho } from '@/components/Padrao'
 import {
   useApp,
   exportarBancoXlsx,
@@ -106,12 +107,12 @@ export default function Exportar() {
 
   return (
     <div className="w-full px-3 py-6">
-      <div className="mb-4">
-        <h1 className="text-xl font-bold text-slate-900">Exportar</h1>
-        <p className="text-xs text-slate-600">
-          Banco completo em planilha e lançamentos contábeis por período.
-        </p>
-      </div>
+      <Cabecalho
+        titulo="Exportar"
+        descricao="Banco completo em planilha e lançamentos contábeis por período."
+        icone={Download}
+        cor="azul"
+      />
 
       <div className="grid gap-3 lg:grid-cols-2">
         {/* ---------------- banco inteiro ---------------- */}
