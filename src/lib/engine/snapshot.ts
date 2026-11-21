@@ -61,15 +61,37 @@ export async function resumoSnapshot(): Promise<{
   apelido?: string
   executadoEm?: string
   nomeArquivo?: string
+  valorTotal?: number
+  serieMensal?: number[]
+  mesesComMovimento?: number
 } | null> {
   const s = await lerSnapshot()
   if (!s) return { existe: false, total: 0 }
+
+  // Valor e movimento mês a mês: é o que alimenta os cartões e o gráfico da
+  // segunda tela de abertura, sem precisar reimportar a planilha.
+  let valorTotal = 0
+  const serie = Array.from({ length: 12 }, () => 0)
+  let mesesComMovimento = 0
+  for (const l of s.bd) {
+    const v = typeof l.ac === 'number' ? l.ac : 0
+    valorTotal += v
+    if (l.dt) {
+      const m = Number(l.dt.slice(5, 7)) - 1
+      if (m >= 0 && m < 12) serie[m] += v
+    }
+  }
+  mesesComMovimento = serie.filter((x) => x > 0).length
+
   return {
     existe: true,
     total: s.total,
     apelido: s.apelido,
     executadoEm: s.executadoEm,
     nomeArquivo: s.nomeArquivo,
+    valorTotal,
+    serieMensal: serie,
+    mesesComMovimento,
   }
 }
 

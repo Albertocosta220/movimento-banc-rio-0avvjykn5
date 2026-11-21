@@ -478,4 +478,67 @@
   .botao-volume:active:not(:disabled) {
     transform: translateY(0);
   }
+
+  /* ===== MODELO 2 — escuro com acento laranja ===== */
+
+  .orbe-fundo {
+    background:
+      radial-gradient(1100px 620px at 78% -10%, rgba(249, 115, 22, 0.14), transparent 62%),
+      radial-gradient(900px 520px at 8% 105%, rgba(168, 85, 247, 0.12), transparent 60%), #08080a;
+  }
+
+  .orbe-card {
+    background: linear-gradient(158deg, rgba(28, 28, 32, 0.95) 0%, rgba(17, 17, 20, 0.98) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.05) inset,
+      0 22px 48px -26px rgba(0, 0, 0, 0.95);
+    transition:
+      border-color 0.25s ease,
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s ease;
+  }
+
+  .orbe-card:hover {
+    border-color: rgba(255, 255, 255, 0.13);
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.06) inset,
+      0 30px 60px -30px rgba(0, 0, 0, 1);
+  }
+
+  .orbe-acento {
+    background: linear-gradient(135deg, #ff9a3d 0%, #f97316 48%, #ea580c 100%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.32) inset,
+      0 14px 30px -12px rgba(249, 115, 22, 0.8);
+  }
+
+  .orbe-barra {
+    background: linear-gradient(180deg, #fdba74 0%, #f97316 42%, #c2410c 100%);
+    box-shadow: 0 6px 18px -8px rgba(249, 115, 22, 0.85);
+    transition:
+      filter 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .orbe-barra:hover {
+    filter: brightness(1.18);
+    transform: scaleY(1.02);
+  }
+
+  .orbe-barra-fraca {
+    background: linear-gradient(180deg, rgba(249, 115, 22, 0.32) 0%, rgba(194, 65, 12, 0.22) 100%);
+    box-shadow: none;
+  }
+
+  .orbe-nav-ativo {
+    background: linear-gradient(100deg, rgba(249, 115, 22, 0.18) 0%, rgba(249, 115, 22, 0.05) 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  }
+
+  .orbe-trilha {
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+    background-size: 100% 100%;
+  }
 }

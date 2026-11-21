@@ -54,9 +54,11 @@ import {
   FileText,
   LayoutDashboard,
   ListChecks,
+  Settings2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Pendentes from './Pendentes'
+import AberturaOrbe from '@/components/AberturaOrbe'
 import { montarAplicacoes, gerarVBA, gerarDados, baixar, gerarCSV } from '@/lib/engine/exportar'
 
 export default function Index() {
@@ -94,6 +96,15 @@ export default function Index() {
     nomeArquivo?: string
   } | null>(null)
   const [abrindo, setAbrindo] = useState(false)
+  // Modelo da tela de abertura: 1 = bolhas 4D · 2 = Orbe (escuro com laranja).
+  const [modelo, setModelo] = useState<'bolhas' | 'orbe'>(() => {
+    try {
+      const salvo = localStorage.getItem('movimento-modelo-abertura')
+      return salvo === 'bolhas' ? 'bolhas' : 'orbe'
+    } catch {
+      return 'orbe'
+    }
+  })
   const inputRef = useRef<HTMLInputElement>(null)
   const backupRef = useRef<HTMLInputElement>(null)
 
@@ -317,6 +328,39 @@ export default function Index() {
   )
 
   if (!estado) {
+    // ---------- MODELO 2: Orbe (escuro com acento laranja) ----------
+    if (modelo === 'orbe') {
+      return (
+        <AberturaOrbe
+          snapshot={snapshot}
+          ocupado={ocupado}
+          abrindo={abrindo}
+          etapa={etapa}
+          erro={erro}
+          noBanco={noBanco}
+          apelido={apelido}
+          apelidos={apelidosDisponiveis()}
+          incluirTeste={incluirTeste}
+          onApelido={(a) => {
+            setApelido(a)
+            gravarApelido(a)
+          }}
+          onIncluirTeste={setIncluirTeste}
+          onImportar={() => inputRef.current?.click()}
+          onAbrirBanco={() => void abrirUltimoBanco()}
+          onEscolherArquivo={aoEscolher}
+          onModelo={() => {
+            setModelo('bolhas')
+            try {
+              localStorage.setItem('movimento-modelo-abertura', 'bolhas')
+            } catch {
+              /* ignora */
+            }
+          }}
+        />
+      )
+    }
+
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#020617_0%,#0b1120_38%,#1e1b4b_72%,#020617_100%)] px-4 py-10">
         {/* ---- CAMADA DE BOLHAS 4D ---- */}
@@ -433,6 +477,20 @@ export default function Index() {
             <p className="mx-auto mt-2 max-w-sm text-[13px] font-light leading-relaxed text-slate-400">
               Conciliação, apuração e escrituração das suas empresas — num só lugar.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setModelo('orbe')
+                try {
+                  localStorage.setItem('movimento-modelo-abertura', 'orbe')
+                } catch {
+                  /* ignora */
+                }
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium text-slate-300 backdrop-blur-sm transition hover:border-white/30 hover:text-white"
+            >
+              <Settings2 className="h-3 w-3" /> ver modelo 2
+            </button>
           </div>
 
           {/* PERGUNTA DE ABERTURA: importar planilha nova ou continuar do último banco? */}
