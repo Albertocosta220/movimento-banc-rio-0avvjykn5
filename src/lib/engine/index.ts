@@ -87,7 +87,14 @@ export {
   real,
   realNum,
 } from './razao'
-export type { RazaoConta, LinhaRazao, SaldosIniciais, PeriodoRazao, ContaRef } from './razao'
+export type {
+  RazaoConta,
+  LinhaRazao,
+  SaldosIniciais,
+  PeriodoRazao,
+  ContaRef,
+  LancamentoFiscal,
+} from './razao'
 export {
   montarArvore,
   mapaReduzida,

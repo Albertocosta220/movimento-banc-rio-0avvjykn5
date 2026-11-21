@@ -19,6 +19,7 @@ import {
   FileUp,
   HelpCircle,
   History,
+  Landmark,
   LayoutGrid,
   ListChecks,
   Upload,
@@ -75,6 +76,7 @@ const GRUPOS: Grupo[] = [
     titulo: 'Contábil',
     itens: [
       { para: '/balancete', rotulo: 'Balancete', icone: FileSpreadsheet, cor: 'verde' },
+      { para: '/balanco', rotulo: 'Balanço Patrimonial', icone: Landmark, cor: 'indigo' },
       { para: '/dre', rotulo: 'DRE', icone: Calculator, cor: 'esmeralda' },
       { para: '/razao', rotulo: 'Razão Contábil', icone: BookOpen, cor: 'azul' },
     ],

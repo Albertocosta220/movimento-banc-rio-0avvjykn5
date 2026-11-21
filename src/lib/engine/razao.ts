@@ -116,12 +116,23 @@ export function indexarContas(estado: EstadoApp): Map<number, ContaRef> {
 }
 
 // Calcula o razão de UMA conta.
+// Lançamento vindo da escrita fiscal, já com débito e crédito definidos.
+export interface LancamentoFiscal {
+  data: string | null
+  debito: string
+  credito: string
+  valor: number
+  historico: string
+  complemento: string
+}
+
 export function calcularRazao(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
   reduzida: number,
   periodo: PeriodoRazao,
   saldoInicialInformado?: number,
+  fiscais: LancamentoFiscal[] = [],
 ): RazaoConta {
   const contas = indexarContas(estado)
   const info = contas.get(reduzida)
@@ -183,6 +194,42 @@ export function calcularRazao(
       natureza,
       linhaBD: l.linha,
       seq: l.seq,
+    })
+  }
+
+  // 3) lançamentos da ESCRITA FISCAL: a conta entra quando é o débito ou o crédito
+  // do lançamento da nota. Assim o razão mostra as notas fiscais junto com os
+  // pagamentos do extrato — é o "razão completo" que o Alberto pediu.
+  const alvoTexto = String(reduzida)
+  for (const f of fiscais) {
+    const ehDebito = f.debito.trim() === alvoTexto
+    const ehCredito = f.credito.trim() === alvoTexto
+    if (!ehDebito && !ehCredito) continue
+
+    const dentroF = (!de || (f.data && f.data >= de)) && (!ate || (f.data && f.data <= ate))
+    const naturezaF: 'D' | 'C' = ehDebito && !ehCredito ? 'D' : ehCredito && !ehDebito ? 'C' : 'D'
+
+    if (!dentroF) {
+      if (de && f.data && f.data < de) {
+        temAnterior = true
+        acumuladoAnterior += naturezaF === 'D' ? f.valor : -f.valor
+      }
+      continue
+    }
+
+    const contraTxt = ehDebito ? f.credito : f.debito
+    const contraNum = Number(contraTxt)
+    brutas.push({
+      data: f.data,
+      contra: Number.isFinite(contraNum) && contraNum > 0 ? Math.trunc(contraNum) : null,
+      historico: `[Nota fiscal] ${f.historico}${f.complemento ? ` — ${f.complemento}` : ''}`,
+      documento: null,
+      complemento: f.complemento,
+      empresa: null,
+      valor: f.valor,
+      natureza: naturezaF,
+      linhaBD: 900000 + brutas.length, // entra depois dos do extrato no mesmo dia
+      seq: 'NF',
     })
   }
 
@@ -259,6 +306,7 @@ export function calcularRazaoMultiplas(
   reduzidas: number[],
   periodo: PeriodoRazao,
   saldos: SaldosIniciais,
+  fiscais: LancamentoFiscal[] = [],
 ): {
   contas: RazaoConta[]
   totalRecebimentos: number
@@ -267,7 +315,7 @@ export function calcularRazaoMultiplas(
   totalSaldoFinal: number
 } {
   const contas = reduzidas.map((r) =>
-    calcularRazao(estado, decisoes, r, periodo, saldos[String(r)]),
+    calcularRazao(estado, decisoes, r, periodo, saldos[String(r)], fiscais),
   )
   return {
     contas,

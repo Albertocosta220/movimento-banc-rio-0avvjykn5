@@ -13,7 +13,7 @@
 //   • Saldo Inicial = saldo de 31/12/2025; sem ele, 0,00 — nunca inventado.
 //   • várias contas: cada uma totalizada em separado, na sequência pedida, e um
 //     total geral no fim.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -40,6 +40,9 @@ import {
   dataBR,
   type SaldosIniciais,
 } from '@/lib/engine'
+import { carregarDocumentos, ANO_EXERCICIO } from '@/lib/engine'
+import type { LancamentoFiscal } from '@/lib/engine'
+import { lerRegrasCfop } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 
 type Periodo = { de: string; ate: string }
@@ -54,13 +57,52 @@ export default function Razao() {
   const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
+  // Notas fiscais do exercício: entram no razão junto com o extrato.
+  const [fiscais, setFiscais] = useState<LancamentoFiscal[]>([])
+  const [usarFiscais, setUsarFiscais] = useState(true)
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const docs = await carregarDocumentos(ANO_EXERCICIO)
+        // Só entram no razão as notas cujo CFOP já foi ligado a débito e crédito
+        // na aba Escrita Fiscal. Sem a regra, não há conta para lançar.
+        const regras = lerRegrasCfop()
+        const prontas: LancamentoFiscal[] = []
+        for (const d of docs) {
+          const r = regras[d.cfop ?? '']
+          if (!r?.debito || !r?.credito) continue
+          prontas.push({
+            data: d.data,
+            debito: r.debito,
+            credito: r.credito,
+            valor: d.valor,
+            historico: r.historico || d.participante || '',
+            complemento: [d.numero ? `NF ${d.numero}` : '', d.cfop ? `CFOP ${d.cfop}` : '']
+              .filter(Boolean)
+              .join(' - '),
+          })
+        }
+        setFiscais(prontas)
+      } catch {
+        setFiscais([])
+      }
+    })()
+  }, [])
 
   const contas = useMemo(() => (estado ? indexarContasRazao(estado) : new Map()), [estado])
 
   const resultado = useMemo(() => {
     if (!estado || selecionadas.length === 0) return null
-    return calcularRazaoMultiplas(estado, decisoes, selecionadas, { de, ate } as Periodo, saldos)
-  }, [estado, decisoes, selecionadas, de, ate, saldos])
+    return calcularRazaoMultiplas(
+      estado,
+      decisoes,
+      selecionadas,
+      { de, ate } as Periodo,
+      saldos,
+      usarFiscais ? fiscais : [],
+    )
+  }, [estado, decisoes, selecionadas, de, ate, saldos, fiscais, usarFiscais])
 
   if (!estado) {
     return (
@@ -206,6 +248,22 @@ export default function Razao() {
             >
               Limpar
             </Button>
+
+            {/* Notas fiscais: entram no razão quando o CFOP já está ligado às contas */}
+            <label className="flex cursor-pointer items-center gap-1.5 pb-1.5 text-[11px] text-slate-600">
+              <input
+                type="checkbox"
+                checked={usarFiscais}
+                onChange={(e) => setUsarFiscais(e.target.checked)}
+                className="h-3.5 w-3.5"
+              />
+              incluir notas fiscais
+              {fiscais.length > 0 && (
+                <span className="rounded bg-emerald-50 px-1 text-[9px] text-emerald-800">
+                  {fiscais.length.toLocaleString('pt-BR')}
+                </span>
+              )}
+            </label>
           </div>
 
           {/* Sugestões da busca */}
