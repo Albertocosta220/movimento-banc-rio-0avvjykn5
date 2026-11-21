@@ -368,4 +368,114 @@
   .animate-spotlight {
     animation: spotlight 2s ease forwards;
   }
+
+  /* ===== BOLHAS 4D — abertura do sistema ===== */
+
+  @keyframes flutuar {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    33% {
+      transform: translate3d(18px, -26px, 0) scale(1.06);
+    }
+    66% {
+      transform: translate3d(-14px, 16px, 0) scale(0.96);
+    }
+  }
+
+  @keyframes brilho {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 0.95;
+    }
+  }
+
+  @keyframes subirSuave {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .bolha {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(38px);
+    animation: flutuar 18s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .bolha-brilho {
+    animation: brilho 9s ease-in-out infinite;
+  }
+
+  .subir {
+    animation: subirSuave 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Vidro: superfície translúcida com reflexo no topo e sombra profunda em duas
+     camadas (uma difusa, uma próxima), que é o que dá a sensação de volume 4D. */
+  .vidro {
+    background: linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.78) 45%,
+      rgba(248, 250, 252, 0.86) 100%
+    );
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.9) inset,
+      0 -1px 0 rgba(255, 255, 255, 0.35) inset,
+      0 24px 70px -24px rgba(15, 23, 42, 0.45),
+      0 8px 24px -12px rgba(30, 64, 175, 0.35);
+  }
+
+  .vidro-escuro {
+    background: linear-gradient(160deg, #1e293b 0%, #0f172a 55%, #111827 100%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 24px 70px -24px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Texto com gradiente: usado só no título, para dar profundidade. */
+  .texto-gradiente {
+    background: linear-gradient(120deg, #0f172a 0%, #1e3a8a 45%, #4338ca 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Botão com relevo: gradiente + sombra colorida que "acende" no hover. */
+  .botao-volume {
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 50%, #6366f1 100%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.28) inset,
+      0 -2px 6px rgba(0, 0, 0, 0.18) inset,
+      0 14px 30px -10px rgba(79, 70, 229, 0.75);
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s ease;
+  }
+
+  .botao-volume:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.35) inset,
+      0 -2px 6px rgba(0, 0, 0, 0.18) inset,
+      0 20px 40px -12px rgba(79, 70, 229, 0.85);
+  }
+
+  .botao-volume:active:not(:disabled) {
+    transform: translateY(0);
+  }
 }

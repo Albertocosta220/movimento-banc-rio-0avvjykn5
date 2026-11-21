@@ -501,12 +501,20 @@ export function montarLancamentos(
     // aplicar — a conta já está no arquivo. Antes isso era descartado e só a data
     // e o valor sobreviviam.
     if (d.debito && d.credito) {
+      // No arquivo do Alberto a coluna "Histórico Padrão" vem VAZIA e o texto está
+      // todo no Complemento. Nesse caso o histórico é a parte do complemento antes
+      // do " - " que separa a descrição da referência da nota.
+      const texto = (d.complemento ?? '').trim()
+      const derivado = texto.includes(' - ')
+        ? texto.slice(0, texto.indexOf(' - ')).trim()
+        : texto.split(/\s+NFS?e?\s+Nro|\s+NFSe\s+Nro|\s+CTe\s+Nro/i)[0]?.trim() || ''
+      const historicoFinal = (d.historico ?? '').trim() || derivado
       lancamentos.push({
         data: dataDoc,
         debito: d.debito,
         credito: d.credito,
         valor: d.valor,
-        historico: d.historico ?? '',
+        historico: historicoFinal,
         complemento: d.complemento ?? '',
         documento: d.numero,
         cfop: d.cfop,
