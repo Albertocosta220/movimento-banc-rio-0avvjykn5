@@ -32,7 +32,9 @@ import {
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
+import BotaoExcel from '@/components/BotaoExcel'
 import ContaLink from '@/components/ContaLink'
+import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 
 function moeda(v: number, casas: number): string {
   return v.toLocaleString('pt-BR', {
@@ -121,6 +123,114 @@ export default function BalancoPatrimonial() {
     toast.success(`${corpo.length} contas exportadas`)
   }
 
+  // EXCEL do balanço: uma aba para o Ativo e outra para o Passivo, mais o resumo.
+  // O Ativo e o Passivo vão em abas separadas porque cada um tem o seu total — juntos
+  // numa aba só o total geral confundiria a leitura.
+  function exportarExcel(): void {
+    const colunas = [
+      { titulo: 'Código', largura: 20 },
+      { titulo: 'Descrição', largura: 52 },
+      { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' as const },
+      { titulo: 'Débito', largura: 18, tipo: 'moeda' as const },
+      { titulo: 'Crédito', largura: 18, tipo: 'moeda' as const },
+      { titulo: 'Saldo (C−D)', largura: 18, tipo: 'moeda' as const },
+    ]
+    const linhaDe = (l: (typeof ativo)[number]) => [
+      l.codigo,
+      l.descricao,
+      l.reduzida ?? null,
+      num(l.debito),
+      num(l.credito),
+      num(l.saldo),
+    ]
+    const soma = (lista: typeof ativo) => ({
+      debito: lista.reduce((a, l) => a + l.debito, 0),
+      credito: lista.reduce((a, l) => a + l.credito, 0),
+      saldo: lista.reduce((a, l) => a + l.saldo, 0),
+    })
+    const sAtivo = soma(ativo)
+    const sPassivo = soma(passivo)
+    const sResultado = soma(resultado)
+
+    const abas: AbaExcel[] = [
+      {
+        nome: 'Ativo',
+        titulo: 'Balanço Patrimonial — ATIVO',
+        subtitulo: `${de} a ${ate}${busca ? ` · filtro "${busca}"` : ''}`,
+        colunas,
+        linhas: ativo.map(linhaDe),
+        total: [
+          '',
+          'TOTAL DO ATIVO',
+          '',
+          num(sAtivo.debito),
+          num(sAtivo.credito),
+          num(sAtivo.saldo),
+        ],
+      },
+      {
+        nome: 'Passivo',
+        titulo: 'Balanço Patrimonial — PASSIVO',
+        subtitulo: `${de} a ${ate}${busca ? ` · filtro "${busca}"` : ''}`,
+        colunas,
+        linhas: passivo.map(linhaDe),
+        total: [
+          '',
+          'TOTAL DO PASSIVO',
+          '',
+          num(sPassivo.debito),
+          num(sPassivo.credito),
+          num(sPassivo.saldo),
+        ],
+      },
+      {
+        nome: 'Resultado',
+        titulo: 'Balanço Patrimonial — RESULTADO (contas 3.x)',
+        subtitulo: 'Não encerradas contra o Patrimônio Líquido',
+        colunas,
+        linhas: resultado.map(linhaDe),
+        total: [
+          '',
+          'TOTAL DO RESULTADO',
+          '',
+          num(sResultado.debito),
+          num(sResultado.credito),
+          num(sResultado.saldo),
+        ],
+      },
+      {
+        nome: 'Resumo',
+        titulo: 'Balanço Patrimonial — conferência',
+        subtitulo: `${de} a ${ate}`,
+        colunas: [
+          { titulo: 'Grupo', largura: 20 },
+          { titulo: 'Débito', largura: 20, tipo: 'moeda' },
+          { titulo: 'Crédito', largura: 20, tipo: 'moeda' },
+          { titulo: 'Saldo (C−D)', largura: 20, tipo: 'moeda' },
+        ],
+        linhas: [
+          ['ATIVO (1.x)', num(sAtivo.debito), num(sAtivo.credito), num(sAtivo.saldo)],
+          ['PASSIVO (2.x)', num(sPassivo.debito), num(sPassivo.credito), num(sPassivo.saldo)],
+          [
+            'RESULTADO (3.x)',
+            num(sResultado.debito),
+            num(sResultado.credito),
+            num(sResultado.saldo),
+          ],
+        ],
+        total: [
+          'ATIVO + PASSIVO',
+          num(sAtivo.debito + sPassivo.debito),
+          num(sAtivo.credito + sPassivo.credito),
+          num(sAtivo.saldo + sPassivo.saldo),
+        ],
+      },
+    ]
+
+    baixarExcel(abas, nomeComData(`Balanco Patrimonial ${de} a ${ate}`))
+    toast.success('Balanço exportado em Excel — Ativo, Passivo, Resultado e Resumo')
+  }
+
   function Tabela({ dados, titulo, cor }: { dados: typeof ativo; titulo: string; cor: string }) {
     const max = Math.max(...dados.map((l) => Math.abs(l.saldo)), 1)
     return (
@@ -198,6 +308,7 @@ export default function BalancoPatrimonial() {
         acoes={
           <span className="no-print flex items-center gap-1">
             <BotaoPdf titulo="Balanco Patrimonial" />
+            <BotaoExcel aoGerar={exportarExcel} />
             <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={exportar}>
               <Download className="mr-1 h-3 w-3" /> CSV
             </Button>

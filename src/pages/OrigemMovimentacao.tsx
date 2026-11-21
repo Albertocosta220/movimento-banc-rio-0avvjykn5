@@ -17,7 +17,9 @@ import { useMemo } from 'react'
 import { Layers, RefreshCw } from 'lucide-react'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import BotaoPdf from '@/components/BotaoPdf'
+import BotaoExcel from '@/components/BotaoExcel'
 import { Button } from '@/components/ui/button'
+import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 import {
   useApp,
   useLivro,
@@ -51,6 +53,64 @@ export default function OrigemMovimentacao() {
   const t = useTotaisPorOrigem(livro.lancamentos)
   const conferencia = useMemo(() => conferirLivro(livro.lancamentos), [livro.lancamentos])
 
+  // EXCEL: uma aba com a tabela por origem e uma com os documentos por lote.
+  function exportarExcel(): void {
+    const abas: AbaExcel[] = [
+      {
+        nome: 'Origens',
+        titulo: 'Origem de Movimentação',
+        subtitulo: `${t.origens.length} origem(ns) · recebimentos = débito · pagamentos = crédito`,
+        colunas: [
+          { titulo: 'Origem', largura: 34 },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+          { titulo: 'Recebimentos', largura: 18, tipo: 'moeda' },
+          { titulo: 'Pagamentos', largura: 18, tipo: 'moeda' },
+          { titulo: 'Líquido', largura: 16, tipo: 'moeda' },
+          { titulo: 'Período', largura: 24 },
+          { titulo: 'Fecha', largura: 8, alinhamento: 'center' },
+        ],
+        linhas: t.origens.map((o) => [
+          o.origem,
+          o.lancamentos,
+          num(o.debito),
+          num(o.credito),
+          num(o.liquido),
+          o.de && o.ate ? `${dataBR(o.de)} a ${dataBR(o.ate)}` : '',
+          o.fecha ? 'sim' : 'não',
+        ]),
+        total: [
+          'TOTAL',
+          t.total.lancamentos,
+          num(t.total.debito),
+          num(t.total.credito),
+          num(t.total.liquido),
+          '',
+          '',
+        ],
+      },
+    ]
+
+    if (porLote.length > 0) {
+      abas.push({
+        nome: 'Docs por lote',
+        titulo: 'Documentos gravados por lote',
+        subtitulo: 'Compara o que entrou com o que gerou lançamento',
+        colunas: [
+          { titulo: 'Lote', largura: 34 },
+          { titulo: 'Documentos', largura: 14, tipo: 'inteiro' },
+          { titulo: 'Geraram lançamento', largura: 20, tipo: 'inteiro' },
+          { titulo: 'Sem conta', largura: 14, tipo: 'inteiro' },
+        ],
+        linhas: porLote.map((l) => {
+          const gerou = t.origens.find((o) => o.origem === l.lote)?.lancamentos ?? 0
+          return [l.lote, l.documentos, gerou, l.documentos - gerou]
+        }),
+      })
+    }
+
+    baixarExcel(abas, nomeComData('Origem de Movimentacao'))
+  }
+
   return (
     <div className="w-full px-3 py-3">
       <Cabecalho
@@ -61,6 +121,7 @@ export default function OrigemMovimentacao() {
         acoes={
           <span className="no-print flex items-center gap-1">
             <BotaoPdf titulo="Origem de Movimentacao" />
+            <BotaoExcel aoGerar={exportarExcel} desabilitado={t.origens.length === 0} />
             <Button
               size="sm"
               variant="outline"

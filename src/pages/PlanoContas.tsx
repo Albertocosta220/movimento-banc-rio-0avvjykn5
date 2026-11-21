@@ -17,6 +17,9 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import ContaLink from '@/components/ContaLink'
+import BotaoPdf from '@/components/BotaoPdf'
+import BotaoExcel from '@/components/BotaoExcel'
+import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 import { useApp, useLivro, useTotaisPorOrigem, somarDoLivro, baixarBlob } from '@/lib/engine'
 
 const ANO = 2026
@@ -87,6 +90,86 @@ export default function PlanoContas() {
   const comMovimento = contas.filter((c) => c.movimentos > 0).length
   const analiticas = contas.filter((c) => !c.sintetica).length
 
+  // EXCEL do plano de contas: lista completa com o movimento do exercício.
+  function exportarExcel(): void {
+    const abas: AbaExcel[] = [
+      {
+        nome: 'Plano de Contas',
+        titulo: 'Plano de Contas',
+        subtitulo: `Exercício ${ANO}${termo ? ` · filtro "${termo}"` : ''}${
+          soComMovimento ? ' · só contas com movimento' : ''
+        }`,
+        colunas: [
+          { titulo: 'Conta contábil', largura: 22 },
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Descrição', largura: 60 },
+          { titulo: 'Tipo', largura: 11 },
+          { titulo: 'Débito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Crédito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Saldo (C−D)', largura: 18, tipo: 'moeda' },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+        ],
+        linhas: filtradas.map((c) => [
+          c.codigo,
+          c.reduzida,
+          c.descricao,
+          c.sintetica ? 'Sintética' : 'Analítica',
+          num(c.debito),
+          num(c.credito),
+          num(c.saldo),
+          c.movimentos,
+        ]),
+        total: [
+          '',
+          null,
+          'TOTAL',
+          '',
+          num(filtradas.reduce((a, c) => a + c.debito, 0)),
+          num(filtradas.reduce((a, c) => a + c.credito, 0)),
+          num(filtradas.reduce((a, c) => a + c.saldo, 0)),
+          null,
+        ],
+      },
+    ]
+
+    // Aba só das contas com movimento: é a que ele usa para conferir.
+    const comMov = contas.filter((c) => c.movimentos > 0)
+    if (comMov.length > 0) {
+      abas.push({
+        nome: 'Com movimento',
+        titulo: `Contas com movimento em ${ANO}`,
+        subtitulo: `${comMov.length} contas · clique na reduzida da tela para abrir o razão`,
+        colunas: [
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Descrição', largura: 60 },
+          { titulo: 'Débito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Crédito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Saldo (C−D)', largura: 18, tipo: 'moeda' },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+        ],
+        linhas: comMov.map((c) => [
+          c.reduzida,
+          c.descricao,
+          num(c.debito),
+          num(c.credito),
+          num(c.saldo),
+          c.movimentos,
+        ]),
+        total: [
+          null,
+          'TOTAL',
+          num(comMov.reduce((a, c) => a + c.debito, 0)),
+          num(comMov.reduce((a, c) => a + c.credito, 0)),
+          num(comMov.reduce((a, c) => a + c.saldo, 0)),
+          null,
+        ],
+      })
+    }
+
+    baixarExcel(abas, nomeComData(`Plano de Contas ${ANO}`))
+    toast.success(`${abas.length} aba(s) exportada(s) em Excel`)
+  }
+
   function exportar(): void {
     const cab = [
       'Conta',
@@ -135,7 +218,9 @@ export default function PlanoContas() {
         icone={ListTree}
         cor="azul"
         acoes={
-          <span className="no-print">
+          <span className="no-print flex items-center gap-1">
+            <BotaoPdf titulo="Plano de Contas" />
+            <BotaoExcel aoGerar={exportarExcel} />
             <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={exportar}>
               CSV
             </Button>

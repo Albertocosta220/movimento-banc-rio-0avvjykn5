@@ -58,7 +58,9 @@ import {
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
+import BotaoExcel from '@/components/BotaoExcel'
 import ContaLink from '@/components/ContaLink'
+import { baixarExcel, nomeComData, num, type AbaExcel, type ColunaExcel } from '@/lib/excel'
 
 type Modo = 'periodo' | 'mensal' | 'anual'
 type Aba = 'balancete' | 'dre'
@@ -218,6 +220,140 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   const linhasMensal = mensal ? filtraBalancete(mensal.linhas, busca) : []
   const linhasDre = dre ? filtraBalancete(dre.linhas, busca) : []
 
+  // EXCEL: exporta a aba que está na tela, já com o filtro de busca aplicado.
+  // Balancete, Balancete Mensal e DRE saem no mesmo padrão (título, cabeçalho,
+  // número como número, total em negrito).
+  function exportarExcel(): void {
+    const abas: AbaExcel[] = []
+    const periodoTexto =
+      modo === 'mensal' ? `Exercício ${ano}` : `${periodo.de || 'início'} a ${periodo.ate || 'fim'}`
+
+    if (aba === 'dre' && dre) {
+      abas.push({
+        nome: 'DRE',
+        titulo: 'DRE — Demonstração do Resultado',
+        subtitulo: `${periodoTexto}${busca ? ` · filtro "${busca}"` : ''}`,
+        colunas: [
+          { titulo: 'Código', largura: 18 },
+          { titulo: 'Descrição', largura: 46 },
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Valor', largura: 18, tipo: 'moeda' },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+        ],
+        linhas: linhasDre.map((l) => [
+          l.codigo,
+          l.descricao,
+          l.reduzida ?? null,
+          num(l.valor),
+          l.movimentos ?? null,
+        ]),
+        total: ['', 'TOTAL', '', num(dre.total.credito - dre.total.debito), dre.lancamentos],
+      })
+    } else if (modo === 'mensal' && mensal) {
+      const colunas: ColunaExcel[] = [
+        { titulo: 'Código', largura: 18 },
+        { titulo: 'Descrição', largura: 40 },
+        { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+        ...MESES_ABREV.map((m) => ({ titulo: m, largura: 13, tipo: 'moeda' as const })),
+        { titulo: 'Total', largura: 16, tipo: 'moeda' as const },
+      ]
+      abas.push({
+        nome: 'Balancete Mensal',
+        titulo: 'Balancete Mensal',
+        subtitulo: `Exercício ${ano}${busca ? ` · filtro "${busca}"` : ''}`,
+        colunas,
+        linhas: linhasMensal.map((l) => [
+          l.codigo,
+          l.descricao,
+          l.reduzida ?? null,
+          ...l.meses.map((m) => num(m.saldo)),
+          num(l.totalSaldo),
+        ]),
+        total: [
+          '',
+          'TOTAL',
+          '',
+          ...mensal.totaisMes.map((m) => num(m.credito - m.debito)),
+          num(mensal.totaisMes.reduce((a, m) => a + (m.credito - m.debito), 0)),
+        ],
+      })
+    } else if (balancete) {
+      abas.push({
+        nome: 'Balancete',
+        titulo: 'Balancete de Verificação',
+        subtitulo: `${periodoTexto}${busca ? ` · filtro "${busca}"` : ''}`,
+        colunas: [
+          { titulo: 'Código', largura: 18 },
+          { titulo: 'Descrição', largura: 48 },
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Tipo', largura: 10 },
+          { titulo: 'Classe', largura: 12 },
+          { titulo: 'Débito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Crédito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Saldo (C−D)', largura: 18, tipo: 'moeda' },
+          { titulo: 'Movimentos', largura: 12, tipo: 'inteiro' },
+        ],
+        linhas: linhasBalancete.map((l) => [
+          l.codigo,
+          l.descricao,
+          l.reduzida ?? null,
+          l.sintetica ? 'Sintética' : 'Analítica',
+          l.classe,
+          num(l.debito),
+          num(l.credito),
+          num(l.saldo),
+          l.movimentos,
+        ]),
+        total: [
+          '',
+          'TOTAL',
+          '',
+          '',
+          '',
+          num(balancete.total.debito),
+          num(balancete.total.credito),
+          num(balancete.total.credito - balancete.total.debito),
+          balancete.lancamentos,
+        ],
+      })
+    }
+
+    if (abas.length === 0) {
+      toast.error('Não há dados para exportar nesta aba.')
+      return
+    }
+
+    // Leva também a DRE junto do Balancete, para ele ter os dois num arquivo só.
+    if (aba !== 'dre' && dre) {
+      abas.push({
+        nome: 'DRE',
+        titulo: 'DRE — Demonstração do Resultado',
+        subtitulo: periodoTexto,
+        colunas: [
+          { titulo: 'Código', largura: 18 },
+          { titulo: 'Descrição', largura: 46 },
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Valor', largura: 18, tipo: 'moeda' },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+        ],
+        linhas: dre.linhas.map((l) => [
+          l.codigo,
+          l.descricao,
+          l.reduzida ?? null,
+          num(l.valor),
+          l.movimentos ?? null,
+        ]),
+        total: ['', 'TOTAL', '', num(dre.total.credito - dre.total.debito), dre.lancamentos],
+      })
+    }
+
+    baixarExcel(
+      abas,
+      nomeComData(modo === 'mensal' ? `Balancete Mensal ${ano}` : 'Balancete e DRE'),
+    )
+    toast.success(`${abas.length} aba(s) exportada(s) em Excel`)
+  }
+
   return (
     <div className="w-full px-2 py-2">
       <Cabecalho
@@ -225,7 +361,12 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
         descricao="Somas pela hierarquia do plano de contas · sintética recebe a soma das analíticas · busca pela reduzida"
         icone={Calculator}
         cor="verde"
-        acoes={<BotaoPdf titulo={modo === 'mensal' ? 'Balancete Mensal' : 'Balancete'} />}
+        acoes={
+          <span className="no-print flex items-center gap-1">
+            <BotaoPdf titulo={modo === 'mensal' ? 'Balancete Mensal' : 'Balancete'} />
+            <BotaoExcel aoGerar={exportarExcel} />
+          </span>
+        }
       />
 
       {/* Controles: modo, período, busca */}

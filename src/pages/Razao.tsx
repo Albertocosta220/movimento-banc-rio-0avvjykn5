@@ -45,6 +45,8 @@ import type { LancamentoFiscal } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
+import BotaoExcel from '@/components/BotaoExcel'
+import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 
 type Periodo = { de: string; ate: string }
 
@@ -203,6 +205,95 @@ export default function Razao() {
     toast.success(`${resultado.contas.length} contas exportadas`)
   }
 
+  // EXCEL do razão: uma aba por conta, no padrão do sistema.
+  //
+  // Por que uma aba por conta: o razão de várias contas somadas numa aba única
+  // embaralharia os saldos correntes (cada conta tem o seu). Assim ele abre a aba da
+  // conta que quer e vê o saldo correndo certinho.
+  function exportarExcel(): void {
+    if (!resultado) return
+    const abas: AbaExcel[] = resultado.contas.map((c) => ({
+      nome: String(c.reduzida),
+      titulo: `Razão Contábil — ${c.reduzida} ${c.descricao}`,
+      subtitulo: `${de ? `de ${dataBR(de)}` : 'início'} a ${ate ? dataBR(ate) : 'fim'} · saldo inicial ${c.saldoInicial.toFixed(2)}`,
+      colunas: [
+        { titulo: 'Data', largura: 12 },
+        { titulo: 'Contrapartida', largura: 13, tipo: 'inteiro' },
+        { titulo: 'Histórico', largura: 70 },
+        { titulo: 'Recebimento', largura: 16, tipo: 'moeda' },
+        { titulo: 'Pagamento', largura: 16, tipo: 'moeda' },
+        { titulo: 'Saldo', largura: 16, tipo: 'moeda' },
+        { titulo: 'Nat.', largura: 7, alinhamento: 'center' },
+      ],
+      linhas: [
+        [
+          '',
+          null,
+          'SALDO INICIAL',
+          null,
+          null,
+          num(c.saldoInicial),
+          c.saldoInicial >= 0 ? 'D' : 'C',
+        ],
+        ...c.linhas.map((l) => [
+          dataBR(l.data),
+          l.contra,
+          l.historico,
+          l.recebimento ? num(l.recebimento) : null,
+          l.pagamento ? num(l.pagamento) : null,
+          num(l.saldo),
+          l.saldo >= 0 ? 'D' : 'C',
+        ]),
+      ],
+      total: [
+        '',
+        null,
+        'TOTAL DA CONTA',
+        num(c.totalRecebimentos),
+        num(c.totalPagamentos),
+        num(c.saldoFinal),
+        c.saldoFinal >= 0 ? 'D' : 'C',
+      ],
+    }))
+
+    // Aba de resumo das contas, para conferência rápida.
+    abas.push({
+      nome: 'Resumo',
+      titulo: 'Razão Contábil — resumo por conta',
+      subtitulo: `${resultado.contas.length} conta(s)`,
+      colunas: [
+        { titulo: 'Conta', largura: 12, tipo: 'inteiro' },
+        { titulo: 'Descrição', largura: 48 },
+        { titulo: 'Classe', largura: 12 },
+        { titulo: 'Saldo inicial', largura: 18, tipo: 'moeda' },
+        { titulo: 'Recebimentos', largura: 18, tipo: 'moeda' },
+        { titulo: 'Pagamentos', largura: 18, tipo: 'moeda' },
+        { titulo: 'Saldo final', largura: 18, tipo: 'moeda' },
+      ],
+      linhas: resultado.contas.map((c) => [
+        c.reduzida,
+        c.descricao,
+        c.classe,
+        num(c.saldoInicial),
+        num(c.totalRecebimentos),
+        num(c.totalPagamentos),
+        num(c.saldoFinal),
+      ]),
+      total: [
+        null,
+        'TOTAL GERAL',
+        '',
+        num(resultado.totalSaldoInicial),
+        num(resultado.totalRecebimentos),
+        num(resultado.totalPagamentos),
+        num(resultado.totalSaldoFinal),
+      ],
+    })
+
+    baixarExcel(abas, nomeComData(`Razao Contabil ${selecionadas.join('-')}`))
+    toast.success(`Razão exportado em Excel — ${resultado.contas.length} conta(s)`)
+  }
+
   const CORES: Record<string, string> = {
     Ativo: 'bg-indigo-50 text-indigo-700',
     Passivo: 'bg-amber-50 text-amber-700',
@@ -220,6 +311,11 @@ export default function Razao() {
         acoes={
           <span className="no-print flex items-center gap-1">
             <BotaoPdf titulo="Razao Contabil" />
+            <BotaoExcel
+              aoGerar={exportarExcel}
+              desabilitado={!resultado}
+              titulo="Gerar o razão em Excel — uma aba por conta"
+            />
             {resultado && (
               <Button size="sm" variant="outline" onClick={baixar}>
                 <Download className="mr-1 h-3.5 w-3.5" /> CSV
