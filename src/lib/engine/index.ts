@@ -66,6 +66,30 @@ export {
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
 export {
+  montarArvore,
+  mapaReduzida,
+  eSintetica,
+  somarMovimento,
+  calcularBalancete,
+  conferenciaBalancete,
+  calcularDre,
+  calcularBalanceteMensal,
+  filtraBalancete,
+  lerSaldoInicial,
+  gravarSaldoInicial,
+  balanceteCSV,
+  dreCSV,
+  MESES_ABREV,
+} from './contabil'
+export type {
+  ContaArvore,
+  LinhaBalancete,
+  LinhaBalanceteMensal,
+  LinhaDre,
+  SaldoInicial,
+  ColunaMes,
+} from './contabil'
+export {
   indiceDe,
   descricaoConta,
   contaFormatada,

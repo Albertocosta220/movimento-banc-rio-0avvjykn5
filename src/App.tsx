@@ -12,6 +12,7 @@ import TabelaPendentes from './pages/TabelaPendentes'
 import LancamentoUnico from './pages/LancamentoUnico'
 import Exportar from './pages/Exportar'
 import Dashboard from './pages/Dashboard'
+import BalanceteDre from './pages/BalanceteDre'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 
@@ -33,6 +34,7 @@ const App = () => (
             <Route path="/lancamento" element={<LancamentoUnico />} />
             <Route path="/exportar" element={<Exportar />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/balancete" element={<BalanceteDre />} />
             <Route path="/historico" element={<Historico />} />
             <Route path="/revisao" element={<Revisao />} />
           </Route>
