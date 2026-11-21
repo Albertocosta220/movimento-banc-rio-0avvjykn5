@@ -66,6 +66,18 @@ export {
 } from './exportarBanco'
 export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
 export {
+  apurar,
+  salvarDocumentos,
+  carregarDocumentos,
+  contarPorExercicio,
+  limparExercicio,
+  ehSaida,
+  CFOP_VENDA,
+  ANO_EXERCICIO,
+  moedaBR,
+} from './fiscal'
+export type { DocumentoSalvo, Apuracao, MesApurado, Impostos } from './fiscal'
+export {
   calcularRazao,
   calcularRazaoMultiplas,
   indexarContas as indexarContasRazao,

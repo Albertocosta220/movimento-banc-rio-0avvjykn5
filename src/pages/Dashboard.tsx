@@ -10,7 +10,7 @@
 //   7. Empresas (VB / RECICLE / ALL) mês a mês.
 //
 // Nada é estimado: tudo sai dos lançamentos reais já importados.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -22,10 +22,18 @@ import {
   Building2,
   Landmark,
   ListTree,
+  Receipt,
   Search,
   Users,
 } from 'lucide-react'
-import { useApp } from '@/lib/engine'
+import {
+  useApp,
+  carregarDocumentos,
+  apurar,
+  ANO_EXERCICIO,
+  moedaBR,
+  type Apuracao,
+} from '@/lib/engine'
 import {
   calcularDashboard,
   MESES,
@@ -54,13 +62,26 @@ function Barra({ valor, max, cor }: { valor: number; max: number; cor: string })
   )
 }
 
-type Aba = 'geral' | 'tp' | 'registro' | 'plano' | 'clifor'
+type Aba = 'geral' | 'tp' | 'registro' | 'plano' | 'clifor' | 'fiscal'
 
 export default function Dashboard() {
   const { estado, decisoes } = useApp()
   const [aba, setAba] = useState<Aba>('geral')
   const [busca, setBusca] = useState('')
   const [mesFiltro, setMesFiltro] = useState<number | null>(null)
+  const [fiscal, setFiscal] = useState<Apuracao | null>(null)
+
+  // Apuração fiscal: vem do banco fiscal (exercício fechado por ano).
+  useEffect(() => {
+    void (async () => {
+      try {
+        const docs = await carregarDocumentos(ANO_EXERCICIO)
+        setFiscal(apurar(docs, ANO_EXERCICIO))
+      } catch {
+        setFiscal(apurar([], ANO_EXERCICIO))
+      }
+    })()
+  }, [])
 
   const dados = useMemo(
     () => (estado ? calcularDashboard(estado, decisoes) : null),
@@ -132,6 +153,7 @@ export default function Dashboard() {
     { id: 'registro', rotulo: 'Registro cc', icone: Landmark },
     { id: 'plano', rotulo: 'Plano de Contas', icone: ListTree },
     { id: 'clifor', rotulo: 'Cli-For', icone: Users },
+    { id: 'fiscal', rotulo: 'Faturamento e Impostos', icone: Receipt },
   ]
 
   return (
@@ -610,6 +632,222 @@ export default function Dashboard() {
             </table>
           </div>
         </section>
+      )}
+
+      {/* ---------------- FATURAMENTO E IMPOSTOS ---------------- */}
+      {aba === 'fiscal' && (
+        <div className="space-y-3">
+          {!fiscal || fiscal.documentos === 0 ? (
+            <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-center">
+              <Receipt className="mx-auto h-7 w-7 text-amber-400" />
+              <p className="mt-2 text-sm font-medium text-amber-900">
+                Nenhum documento fiscal no exercício {ANO_EXERCICIO}.
+              </p>
+              <p className="mt-1 text-[11px] text-amber-800">
+                Importe a escrita fiscal na aba <strong>Escrita Fiscal</strong> e use “Gravar no
+                banco”. Faturamento e impostos passam a aparecer aqui.
+              </p>
+              <Button asChild size="sm" className="mt-3 h-7">
+                <Link to="/escrita-fiscal">Ir para Escrita Fiscal</Link>
+              </Button>
+            </section>
+          ) : (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <Indicador
+                  rotulo="Faturamento"
+                  valor={moedaBR(fiscal.totais.faturamento)}
+                  detalhe="notas de venda (CFOP de saída)"
+                  cor="esmeralda"
+                />
+                <Indicador
+                  rotulo="Impostos"
+                  valor={moedaBR(fiscal.totais.totalImpostos)}
+                  detalhe={
+                    fiscal.temImpostoDestacado
+                      ? 'ICMS + PIS + COFINS + ISS + IPI'
+                      : 'arquivo sem imposto destacado'
+                  }
+                  cor="rosa"
+                />
+                <Indicador
+                  rotulo="Compras"
+                  valor={moedaBR(fiscal.totais.compras)}
+                  detalhe="notas de entrada"
+                  cor="indigo"
+                />
+                <Indicador
+                  rotulo="Documentos"
+                  valor={fiscal.documentos.toLocaleString('pt-BR')}
+                  detalhe={`exercício ${fiscal.exercicio}`}
+                  cor="azul"
+                />
+              </div>
+
+              <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+                <header className="border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Faturamento e impostos mês a mês — {fiscal.exercicio}
+                  </h2>
+                </header>
+                <div className="overflow-x-auto p-2">
+                  <table className="tabela-sistema w-full min-w-[860px] text-[10px]">
+                    <thead>
+                      <tr>
+                        <th className="text-left">Mês</th>
+                        <th className="text-right">Faturamento</th>
+                        <th className="text-right">Outras saídas</th>
+                        <th className="text-right">Compras</th>
+                        <th className="text-right">Impostos</th>
+                        <th className="text-right">Docs</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fiscal.meses.map((m, i) => (
+                        <tr key={i} className={m.documentos === 0 ? 'opacity-40' : ''}>
+                          <td className="py-0.5 font-medium text-slate-800">
+                            {
+                              [
+                                'Janeiro',
+                                'Fevereiro',
+                                'Março',
+                                'Abril',
+                                'Maio',
+                                'Junho',
+                                'Julho',
+                                'Agosto',
+                                'Setembro',
+                                'Outubro',
+                                'Novembro',
+                                'Dezembro',
+                              ][i]
+                            }
+                          </td>
+                          <td className="whitespace-nowrap py-0.5 text-right font-mono text-emerald-700">
+                            {m.faturamento === 0 ? '—' : moedaBR(m.faturamento)}
+                          </td>
+                          <td className="whitespace-nowrap py-0.5 text-right font-mono text-slate-600">
+                            {m.outrasSaidas === 0 ? '—' : moedaBR(m.outrasSaidas)}
+                          </td>
+                          <td className="whitespace-nowrap py-0.5 text-right font-mono text-indigo-700">
+                            {m.compras === 0 ? '—' : moedaBR(m.compras)}
+                          </td>
+                          <td className="whitespace-nowrap py-0.5 text-right font-mono text-rose-700">
+                            {m.totalImpostos === 0 ? '—' : moedaBR(m.totalImpostos)}
+                          </td>
+                          <td className="py-0.5 text-right font-mono text-slate-500">
+                            {m.documentos || ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-slate-100 font-bold">
+                      <tr>
+                        <td className="px-1 py-1 text-[10px] uppercase text-slate-700">Total</td>
+                        <td className="whitespace-nowrap px-1 py-1 text-right font-mono text-emerald-800">
+                          {moedaBR(fiscal.totais.faturamento)}
+                        </td>
+                        <td className="whitespace-nowrap px-1 py-1 text-right font-mono">
+                          {moedaBR(fiscal.totais.outrasSaidas)}
+                        </td>
+                        <td className="whitespace-nowrap px-1 py-1 text-right font-mono text-indigo-800">
+                          {moedaBR(fiscal.totais.compras)}
+                        </td>
+                        <td className="whitespace-nowrap px-1 py-1 text-right font-mono text-rose-800">
+                          {moedaBR(fiscal.totais.totalImpostos)}
+                        </td>
+                        <td className="px-1 py-1 text-right font-mono">
+                          {fiscal.documentos.toLocaleString('pt-BR')}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </section>
+
+              <section className="grid gap-2 lg:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+                  <header className="border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Impostos por tributo
+                    </h2>
+                  </header>
+                  <ul className="p-2 text-[11px]">
+                    {(
+                      [
+                        ['ICMS', fiscal.porImposto.icms],
+                        ['PIS', fiscal.porImposto.pis],
+                        ['COFINS', fiscal.porImposto.cofins],
+                        ['ISS', fiscal.porImposto.iss],
+                        ['IPI', fiscal.porImposto.ipi],
+                        ['IRPJ', fiscal.porImposto.irpj],
+                        ['CSLL', fiscal.porImposto.csll],
+                      ] as Array<[string, number]>
+                    ).map(([nome, v]) => (
+                      <li
+                        key={nome}
+                        className="flex justify-between border-b border-slate-100 py-0.5 last:border-0"
+                      >
+                        <span className="text-slate-600">{nome}</span>
+                        <span className="font-mono font-semibold text-slate-900">{moedaBR(v)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {!fiscal.temImpostoDestacado && (
+                    <p className="border-t border-amber-200 bg-amber-50 px-2 py-1 text-[9px] text-amber-800">
+                      O arquivo importado não trouxe colunas de imposto. O sistema não estima
+                      alíquota — se o arquivo tiver ICMS/PIS/COFINS, eles passam a somar aqui.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+                  <header className="border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      CFOPs do exercício
+                    </h2>
+                  </header>
+                  <div className="max-h-[240px] overflow-auto">
+                    <table className="tabela-sistema w-full text-[10px]">
+                      <thead className="sticky top-0">
+                        <tr>
+                          <th className="text-left">CFOP</th>
+                          <th className="text-left">Tipo</th>
+                          <th className="text-right">Docs</th>
+                          <th className="text-right">Valor</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fiscal.porCfop.slice(0, 40).map((c) => (
+                          <tr key={c.cfop}>
+                            <td className="font-mono font-semibold">{c.cfop}</td>
+                            <td>
+                              <span
+                                className={`rounded px-1 text-[9px] font-semibold ${
+                                  c.venda
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : c.saida
+                                      ? 'bg-slate-100 text-slate-600'
+                                      : 'bg-indigo-50 text-indigo-700'
+                                }`}
+                              >
+                                {c.venda ? 'venda' : c.saida ? 'outra saída' : 'entrada'}
+                              </span>
+                            </td>
+                            <td className="text-right font-mono">{c.n}</td>
+                            <td className="whitespace-nowrap text-right font-mono">
+                              {moedaBR(c.valor)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+        </div>
       )}
 
       {aba === 'clifor' && (

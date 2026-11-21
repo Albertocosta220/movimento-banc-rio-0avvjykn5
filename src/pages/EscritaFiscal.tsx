@@ -45,7 +45,7 @@ import {
   type RegraCfop,
 } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
-import { baixarBlob } from '@/lib/engine'
+import { baixarBlob, salvarDocumentos, ANO_EXERCICIO, ehSaida } from '@/lib/engine'
 
 function dataBR(iso: string | null): string {
   if (!iso) return '—'
@@ -73,6 +73,10 @@ export default function EscritaFiscal() {
   const [historico, setHistorico] = useState('')
   const [busca, setBusca] = useState('')
   const [mostrarSemRegra, setMostrarSemRegra] = useState(true)
+  // Exercício = ano-calendário. Tudo é fechado dentro de um ano (2026 aqui).
+  const [exercicio, setExercicio] = useState(ANO_EXERCICIO)
+  const [gravados, setGravados] = useState<number | null>(null)
+  const [salvando, setSalvando] = useState(false)
 
   const montado = useMemo(() => {
     if (!arquivo) return null
@@ -146,6 +150,50 @@ export default function EscritaFiscal() {
     toast.success(`Regra do CFOP ${cfop} removida`)
   }
 
+  // Grava os documentos fiscais no banco próprio, fechados pelo exercício (ano).
+  // É isso que alimenta Faturamento e Impostos no Dashboard e no DRE.
+  async function gravarNoBanco(): Promise<void> {
+    if (!arquivo) return
+    setSalvando(true)
+    try {
+      const docs = arquivo.documentos.map((d) => ({
+        chave: [exercicio, d.numero ?? '', d.cfop ?? '', d.data ?? '', d.valor.toFixed(2)].join(
+          '|',
+        ),
+        exercicio,
+        data: d.data,
+        numero: d.numero,
+        cfop: d.cfop,
+        participante: d.participante,
+        valor: d.valor,
+        saida: ehSaida(d.cfop),
+        impostos: {
+          icms: d.icms,
+          pis: d.pis,
+          cofins: d.cofins,
+          iss: d.iss,
+          ipi: d.ipi,
+          irpj: d.irpj,
+          csll: d.csll,
+        },
+        baseCalculo: d.baseCalculo,
+        especie: d.especie,
+        serie: d.serie,
+        arquivoOrigem: arquivo.nomeArquivo,
+        quando: new Date().toISOString(),
+      }))
+      const total = await salvarDocumentos(docs)
+      setGravados(total)
+      toast.success(
+        `${docs.length} documentos gravados no exercício ${exercicio} (total no banco: ${total})`,
+      )
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não consegui gravar no banco')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
   function baixarXlsx(): void {
     if (!montado) return
     const validos = montado.lancamentos.filter((l) => !l.problema)
@@ -214,9 +262,26 @@ export default function EscritaFiscal() {
             {lendo ? 'Lendo…' : 'Escolher o arquivo da escrita fiscal'}
           </Button>
           <span className="text-[10px] text-slate-500">
-            XLSX · XLS · CSV · TXT — o sistema reconhece as colunas de data, número, CFOP,
-            participante e valor
+            XLSX · XLS · CSV · TXT — reconhece data, número, CFOP, participante, valor e os impostos
+            (ICMS, PIS, COFINS, ISS, IPI)
           </span>
+
+          {/* Exercício = ano-calendário. Toda apuração é fechada dentro do ano. */}
+          <div className="flex items-center gap-1">
+            <Label className="text-[10px] uppercase text-slate-500">Exercício</Label>
+            <Input
+              value={exercicio}
+              onChange={(e) => setExercicio(Number(e.target.value) || ANO_EXERCICIO)}
+              className="h-7 w-[70px] text-[11px]"
+            />
+            <span className="text-[9px] text-slate-400">ano-calendário</span>
+          </div>
+
+          {gravados !== null && (
+            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-800">
+              {gravados.toLocaleString('pt-BR')} documentos no banco
+            </span>
+          )}
           <input
             ref={inputRef}
             type="file"
@@ -541,15 +606,23 @@ export default function EscritaFiscal() {
               </p>
             )}
             <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50 px-2 py-1.5">
-              <Button size="sm" className="h-7 text-[10px]" onClick={baixarXlsx}>
-                <FileSpreadsheet className="mr-1 h-3 w-3" /> Gerar XLSX do Phoenix ({prontos})
+              <Button
+                size="sm"
+                className="h-7 text-[10px]"
+                onClick={() => void gravarNoBanco()}
+                disabled={salvando}
+              >
+                <Save className="mr-1 h-3 w-3" />
+                {salvando ? 'Gravando…' : `Gravar no banco (exercício ${exercicio})`}
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={baixarXlsx}>
+                <FileSpreadsheet className="mr-1 h-3 w-3" /> XLSX do Phoenix ({prontos})
               </Button>
               <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={baixarTxt}>
-                <Download className="mr-1 h-3 w-3" /> Gerar TXT delimitado
+                <Download className="mr-1 h-3 w-3" /> TXT delimitado
               </Button>
               <p className="text-[9px] text-slate-500">
-                Colunas do leiaute: Data · Conta Debito · Conta Credito · Valor · Historico ·
-                Complemento
+                Leiaute: Data · Conta Debito · Conta Credito · Valor · Historico · Complemento
               </p>
             </footer>
           </section>

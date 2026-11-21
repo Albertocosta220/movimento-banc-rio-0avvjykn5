@@ -31,6 +31,15 @@ export interface DocumentoFiscal {
   valor: number // valor contábil do documento
   serie: string | null
   especie: string | null
+  // Impostos destacados no documento (0 quando o arquivo não traz a coluna).
+  icms: number
+  pis: number
+  cofins: number
+  iss: number
+  ipi: number
+  irpj: number
+  csll: number
+  baseCalculo: number
   // campos extras que o arquivo possa trazer
   extras: Record<string, string>
 }
@@ -95,7 +104,16 @@ const SINONIMOS: Record<string, string[]> = {
     'total da nota',
   ],
   serie: ['serie', 'serie nf', 'serie nota'],
-  especie: ['especie', 'tipo', 'tipo documento', 'modelo', 'espécie'],
+  eespecie: ['especie', 'tipo', 'tipo documento', 'modelo', 'espécie'],
+  // Impostos destacados — quando o arquivo traz, viram apuração real.
+  icms: ['icms', 'vl icms', 'valor icms', 'icms destacado', 'icms proprio'],
+  pis: ['pis', 'vl pis', 'valor pis'],
+  cofins: ['cofins', 'vl cofins', 'valor cofins'],
+  iss: ['iss', 'vl iss', 'valor iss', 'issqn'],
+  ipi: ['ipi', 'vl ipi', 'valor ipi'],
+  irpj: ['irpj', 'ir', 'imposto de renda'],
+  csll: ['csll', 'contribuicao social'],
+  baseCalculo: ['base calculo', 'base de calculo', 'bc icms', 'base icms'],
 }
 
 // Normaliza o cabeçalho para comparar.
@@ -264,6 +282,15 @@ export async function lerEscritaFiscal(file: File): Promise<ArquivoFiscal> {
       valor,
       serie: String(pega('serie') ?? '').trim() || null,
       especie: String(pega('especie') ?? '').trim() || null,
+      // Impostos destacados no arquivo (0 quando a coluna não existe).
+      icms: valorNum(pega('icms')),
+      pis: valorNum(pega('pis')),
+      cofins: valorNum(pega('cofins')),
+      iss: valorNum(pega('iss')),
+      ipi: valorNum(pega('ipi')),
+      irpj: valorNum(pega('irpj')),
+      csll: valorNum(pega('csll')),
+      baseCalculo: valorNum(pega('baseCalculo')) || valor,
       extras,
     })
   }
