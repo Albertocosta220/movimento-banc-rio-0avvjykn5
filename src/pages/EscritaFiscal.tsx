@@ -58,6 +58,7 @@ import {
   gravarLote,
   seloDeLote,
   nomeComLote,
+  loteDoNomeArquivo,
   marcarFiscalAlterado,
   carregarDocumentos,
   conferirLote,
@@ -141,6 +142,31 @@ export default function EscritaFiscal() {
     setLendo(true)
     try {
       const lido = await lerEscritaFiscal(file)
+
+      // LOTE PELO NOME DO ARQUIVO.
+      //
+      // "VBMETAIS_2026_Deprecia_o.Lctos.xlsx" → Depreciação
+      // "VBMETAIS_2026_Lctos.xlsx"            → Fiscal
+      //
+      // Isto é proteção, não conveniência: gravar a depreciação no lote Fiscal faria
+      // a conferência achar que 13.853 documentos do Fiscal sumiram, e removidos são
+      // apagados de verdade. O lote certo evita o acidente.
+      const detectado = loteDoNomeArquivo(file.name)
+      if (detectado && detectado !== lote) {
+        setCatalogo((atual) => {
+          // Se o lote ainda não existe no catálogo, cria na hora.
+          if (atual.some((l) => l.nome === detectado)) return atual
+          return gravarLote({
+            nome: detectado,
+            descricao: 'lote reconhecido pelo nome do arquivo',
+            selo: 'bg-slate-100 text-slate-700 border-slate-300',
+          })
+        })
+        setLote(detectado)
+        gravarLoteAtivo(detectado)
+        toast.info(`Lote detectado pelo nome do arquivo: ${detectado}`)
+      }
+
       setArquivo(lido)
       toast.success(
         `${lido.documentos.length} documentos lidos${lido.descartadas ? ` (${lido.descartadas} linhas sem valor descartadas)` : ''}`,
@@ -305,9 +331,30 @@ export default function EscritaFiscal() {
 
       // Remove do banco os documentos que não estão mais no arquivo (origem única:
       // só mexe no lote que está sendo importado).
+      // TRAVA DE SEGURANÇA CONTRA REMOÇÃO EM MASSA.
+      //
+      // O lote separa as origens. Se um arquivo for gravado no lote errado — por
+      // exemplo a depreciação (420 linhas) no lote Fiscal (13.853) — a conferência
+      // concluiria que 13.853 documentos foram removidos e os apagaria de verdade.
+      //
+      // Regra: remover é permitido, mas quando passa de um quarto do lote e de 20
+      // documentos, NADA é apagado sem a autorização explícita dele.
       const remover = conf.removidos
         .filter((r) => !conf.conflitos.some((c) => c.chave === r.chave))
         .map((r) => r.chave)
+
+      const limiteSeguro = Math.max(20, Math.floor(conf.totalBanco * 0.25))
+      const remocaoSuspeita = remover.length > limiteSeguro
+
+      if (remocaoSuspeita && !confirmadoSobrepor) {
+        setConferencia(conf)
+        toast.error(
+          `Bloqueado: o arquivo não traz ${remover.length} documentos deste lote. ` +
+            `Isso costuma significar lote errado — confira o LOTE antes de continuar.`,
+        )
+        return
+      }
+
       if (remover.length > 0) await removerDocumentos(remover)
 
       const total = await salvarDocumentos(docsComHash)

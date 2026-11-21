@@ -162,6 +162,44 @@ export function loteCurto(nome: string): string {
   return nome
 }
 
+// LOTE A PARTIR DO NOME DO ARQUIVO.
+//
+// Mesma ideia do apelido: o nome já diz de que origem é o lote. O arquivo
+// "VBMETAIS_2026_Deprecia_o.Lctos.xlsx" é Depreciação; o "VBMETAIS_2026_Lctos.xlsx"
+// é Fiscal (contas fiscais).
+//
+// POR QUE ISSO É CRÍTICO: o lote separa as origens. Se a depreciação for gravada no
+// lote Fiscal por engano, a conferência vai comparar 420 documentos contra os 13.853
+// do Fiscal e concluir que 13.853 foram REMOVIDOS — e removidos são apagados de
+// verdade. Este detector existe para evitar esse acidente.
+export function loteDoNomeArquivo(nomeArquivo: string): string | null {
+  const chave = String(nomeArquivo ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+
+  // Ordem importa: o mais específico primeiro.
+  const FORMAS: Array<{ lote: string; padroes: string[] }> = [
+    { lote: 'Depreciação', padroes: ['DEPRECIACAO', 'DEPRECIA'] },
+    { lote: 'Folha de Pagamento', padroes: ['FOLHA', 'PAGAMENTO', 'SALARIO'] },
+    { lote: 'Ativo Imobilizado', padroes: ['IMOBILIZADO', 'ATIVOFIXO'] },
+    { lote: 'Parcelamentos', padroes: ['PARCELAMENTO'] },
+    { lote: 'Financiamentos', padroes: ['FINANCIAMENTO'] },
+    { lote: 'Empréstimos', padroes: ['EMPRESTIMO'] },
+    { lote: 'Impostos', padroes: ['IMPOSTO', 'TRIBUTO'] },
+    { lote: 'Transf. por Antecipação Fornecedores VB', padroes: ['ANTECIPACAO', 'ADIANTAMENTO'] },
+    { lote: 'Fiscal', padroes: ['FISCAL', 'NOTA', 'NFE', 'LCTOS'] },
+  ]
+
+  for (const { lote, padroes } of FORMAS) {
+    for (const p of padroes) {
+      if (chave.includes(p)) return lote
+    }
+  }
+  return null
+}
+
 // Nome de arquivo: apelido na frente, lote no meio.
 // Ex.: VB_Fiscal_lancamentos-phoenix.xlsx
 export function nomeComLote(apelido: string | null, lote: string | null, nome: string): string {
