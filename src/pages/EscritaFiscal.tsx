@@ -212,6 +212,7 @@ export default function EscritaFiscal() {
         serie: d.serie,
         arquivoOrigem: arquivo.nomeArquivo,
         quando: new Date().toISOString(),
+        lote,
       }))
       const total = await salvarDocumentos(docs)
       setGravados(total)

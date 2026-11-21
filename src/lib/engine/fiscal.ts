@@ -32,6 +32,8 @@ export interface Impostos {
 export interface DocumentoSalvo {
   chave: string // exercício|número|cfop|data|valor → evita duplicar ao reimportar
   exercicio: number
+  // Lote de origem: Fiscal, Impostos, Folha de Pagamento…
+  lote?: string
   data: string | null
   numero: string | null
   cfop: string | null
