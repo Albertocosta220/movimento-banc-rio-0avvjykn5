@@ -375,16 +375,21 @@ export function rotuloConta(info: ContaInfo | null, reduzida: number): string {
   return d.length > 26 ? `${d.slice(0, 24)}…` : d
 }
 
-export function moedaCompacta(v: number): string {
-  const abs = Math.abs(v)
-  if (abs >= 1_000_000_000) return `R$ ${(v / 1_000_000_000).toFixed(1)} bi`
-  if (abs >= 1_000_000) return `R$ ${(v / 1_000_000).toFixed(1)} mi`
-  if (abs >= 1_000) return `R$ ${(v / 1_000).toFixed(0)} mil`
-  return `R$ ${v.toFixed(0)}`
+// O Alberto quer SEMPRE o valor inteiro no padrão brasileiro: 1.726.127,31 —
+// nunca "1,7 mi" nem "mil". Por isso a função antiga de valor compacto agora
+// devolve o valor completo. `decimais = 0` arredonda (opção do balancete).
+export function moedaCompacta(v: number, decimais = 2): string {
+  return `R$ ${v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })}`
 }
 
-export function moedaCompleta(v: number): string {
-  return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export function moedaCompleta(v: number, decimais = 2): string {
+  return v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })
 }
 
 export function linhasDoMes(dados: DadosDashboard, mes: number): LinhaBD[] {

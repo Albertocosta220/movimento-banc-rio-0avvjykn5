@@ -280,14 +280,22 @@ export function calcularRazaoMultiplas(
 
 // ---------- formatação ----------
 
-// Real brasileiro: R$ 1.234,56
-export function real(v: number): string {
-  return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+// Real brasileiro: R$ 1.234,56 — sempre completo, nunca abreviado.
+export function real(v: number, decimais = 2): string {
+  return `R$ ${v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })}`
 }
 
 // Sem o símbolo, para tabelas largas.
-export function realNum(v: number): string {
-  return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// `decimais = 0` mostra o valor arredondado, sem centavos (opção do balancete).
+// NUNCA abrevia em "mil"/"mi": o valor sai sempre inteiro, com separador de milhar.
+export function realNum(v: number, decimais = 2): string {
+  return v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })
 }
 
 export function dataBR(iso: string | null): string {

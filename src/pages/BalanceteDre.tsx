@@ -10,6 +10,9 @@
 //  - busca pela REDUZIDA (ou pelo código, ou pelo nome);
 //  - conferência clássica: débito total = crédito total;
 //  - DRE com as contas 3.x (Resultado), na ordem do plano;
+//  - opção "sem centavos" para arredondar todos os valores da tela;
+//  - VALORES SEMPRE COMPLETOS no padrão brasileiro (R$ 1.726.127,31), nunca "mi"/"mil";
+//  - fonte compacta e tabelas largas, para o número inteiro caber sem rolagem lateral;
 //  - exportação em CSV do que está na tela.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -54,16 +57,20 @@ import { Cabecalho, Indicador } from '@/components/Padrao'
 type Modo = 'periodo' | 'mensal' | 'anual'
 type Aba = 'balancete' | 'dre'
 
-function moeda(v: number): string {
-  return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+function moeda(v: number, decimais = 2): string {
+  return v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })
 }
 
-function compacto(v: number): string {
-  const a = Math.abs(v)
-  if (a >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(1)} bi`
-  if (a >= 1_000_000) return `${(v / 1_000_000).toFixed(1)} mi`
-  if (a >= 1_000) return `${(v / 1_000).toFixed(0)} mil`
-  return v.toFixed(0)
+// Valores sempre completos, no padrão brasileiro. `decimais = 0` arredonda.
+// Não abrevia em mil/mi: o Alberto precisa ler o número inteiro.
+function compacto(v: number, decimais = 2): string {
+  return v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })
 }
 
 const COR_CLASSE: Record<string, string> = {
@@ -86,6 +93,9 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   const [mostrarSaldo, setMostrarSaldo] = useState(false)
   const [novaReduzida, setNovaReduzida] = useState('')
   const [novoSaldo, setNovoSaldo] = useState('')
+  // Opção pedida pelo Alberto: mostrar os valores arredondados, sem centavos.
+  const [semDecimais, setSemDecimais] = useState(false)
+  const casas = semDecimais ? 0 : 2
 
   // Período efetivo conforme o modo escolhido.
   const periodo = useMemo(() => {
@@ -185,7 +195,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   const linhasDre = dre ? filtraBalancete(dre.linhas, busca) : []
 
   return (
-    <div className="w-full px-3 py-3">
+    <div className="w-full px-2 py-2">
       <Cabecalho
         titulo="Balancete de Verificação e DRE"
         descricao="Somas pela hierarquia do plano de contas · sintética recebe a soma das analíticas · busca pela reduzida"
@@ -194,12 +204,12 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
       />
 
       {/* Controles: modo, período, busca */}
-      <Card className="mb-3">
-        <CardContent className="flex flex-wrap items-end gap-2 pt-3">
+      <Card className="mb-2">
+        <CardContent className="flex flex-wrap items-end gap-2 pt-2 pb-2">
           <div>
             <Label className="text-[10px] uppercase text-slate-500">Modo</Label>
             <Select value={modo} onValueChange={(v) => setModo(v as Modo)}>
-              <SelectTrigger className="h-8 w-[150px] text-xs">
+              <SelectTrigger className="h-7 w-[140px] text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -218,7 +228,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   type="date"
                   value={de}
                   onChange={(e) => setDe(e.target.value)}
-                  className="h-8 w-[145px] text-xs"
+                  className="h-7 w-[135px] text-[11px]"
                 />
               </div>
               <div>
@@ -227,7 +237,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   type="date"
                   value={ate}
                   onChange={(e) => setAte(e.target.value)}
-                  className="h-8 w-[145px] text-xs"
+                  className="h-7 w-[135px] text-[11px]"
                 />
               </div>
             </>
@@ -239,12 +249,12 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               <Input
                 value={ano}
                 onChange={(e) => setAno(e.target.value)}
-                className="h-8 w-[90px] text-xs"
+                className="h-7 w-[80px] text-[11px]"
               />
             </div>
           )}
 
-          <div className="min-w-[180px] flex-1">
+          <div className="min-w-[170px] flex-1">
             <Label className="text-[10px] uppercase text-slate-500">
               Buscar (reduzida, código ou nome)
             </Label>
@@ -254,12 +264,12 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="ex.: 419 ou REFEIÇÃO"
-                className="h-8 pl-6 text-xs"
+                className="h-7 pl-6 text-[11px]"
               />
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-1.5 pb-1.5 text-[11px] text-slate-600">
+          <label className="flex cursor-pointer items-center gap-1.5 pb-1 text-[10px] text-slate-600">
             <input
               type="checkbox"
               checked={soSinteticas}
@@ -269,13 +279,24 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
             só analíticas
           </label>
 
+          {/* Arredondamento: tira os centavos de todos os valores da tela */}
+          <label className="flex cursor-pointer items-center gap-1.5 pb-1 text-[10px] text-slate-600">
+            <input
+              type="checkbox"
+              checked={semDecimais}
+              onChange={(e) => setSemDecimais(e.target.checked)}
+              className="h-3.5 w-3.5"
+            />
+            sem centavos (arredondar)
+          </label>
+
           <Button
             size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="h-7 text-[10px]"
             onClick={() => setMostrarSaldo((s) => !s)}
           >
-            <Wallet className="mr-1 h-3.5 w-3.5" />
+            <Wallet className="mr-1 h-3 w-3" />
             Saldo inicial{temSaldoInicial ? ` (${Object.keys(saldoInicial).length})` : ''}
           </Button>
         </CardContent>
@@ -283,10 +304,10 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
 
       {/* Saldo inicial */}
       {mostrarSaldo && (
-        <Card className="mb-3 border-amber-200 bg-amber-50/50">
-          <CardContent className="space-y-2 pt-3">
-            <p className="flex items-start gap-1.5 text-[11px] text-amber-900">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <Card className="mb-2 border-amber-200 bg-amber-50/50">
+          <CardContent className="space-y-2 py-2">
+            <p className="flex items-start gap-1.5 text-[10px] text-amber-900">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               <span>
                 A planilha guarda <strong>movimento</strong>, não saldo de abertura. Se você tiver o
                 saldo anterior (do encerramento do exercício), informe por conta reduzida:{' '}
@@ -301,7 +322,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   value={novaReduzida}
                   onChange={(e) => setNovaReduzida(e.target.value)}
                   placeholder="419"
-                  className="h-8 w-[90px] text-xs"
+                  className="h-7 w-[80px] text-[11px]"
                 />
               </div>
               <div>
@@ -310,14 +331,19 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   value={novoSaldo}
                   onChange={(e) => setNovoSaldo(e.target.value)}
                   placeholder="1000,00 ou -1000,00"
-                  className="h-8 w-[150px] text-xs"
+                  className="h-7 w-[140px] text-[11px]"
                 />
               </div>
-              <Button size="sm" className="h-8 text-xs" onClick={salvarSaldoInicial}>
+              <Button size="sm" className="h-7 text-[10px]" onClick={salvarSaldoInicial}>
                 Gravar saldo
               </Button>
               {temSaldoInicial && (
-                <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={limparSaldos}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-[10px]"
+                  onClick={limparSaldos}
+                >
                   Limpar todos
                 </Button>
               )}
@@ -330,7 +356,10 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                     className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-[10px] text-amber-900"
                   >
                     <strong>{red}</strong>:{' '}
-                    {v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    {v.toLocaleString('pt-BR', {
+                      minimumFractionDigits: casas,
+                      maximumFractionDigits: casas,
+                    })}
                   </span>
                 ))}
               </div>
@@ -340,37 +369,39 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
       )}
 
       {/* Indicadores */}
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador
           rotulo="Débito total"
-          valor={compacto(
+          valor={moeda(
             balancete?.total.debito ?? mensal?.totaisMes.reduce((a, m) => a + m.debito, 0) ?? 0,
+            casas,
           )}
           detalhe="Partida (AD)"
           cor="indigo"
         />
         <Indicador
           rotulo="Crédito total"
-          valor={compacto(
+          valor={moeda(
             balancete?.total.credito ?? mensal?.totaisMes.reduce((a, m) => a + m.credito, 0) ?? 0,
+            casas,
           )}
           detalhe="Contra (AE)"
           cor="azul"
         />
         <Indicador
-          rotulo="Lançamentos no período"
+          rotulo="Lançamentos"
           valor={(balancete?.lancamentos ?? mensal?.lancamentos ?? 0).toLocaleString('pt-BR')}
           detalhe={modo === 'periodo' ? `${de || 'início'} a ${ate || 'fim'}` : `ano ${ano}`}
           cor="violeta"
         />
         <div
-          className={`rounded-lg border px-2.5 py-2 shadow-sm ${
+          className={`rounded-lg border px-2 py-1.5 shadow-sm ${
             conf?.igual === false
               ? 'border-rose-200 bg-rose-50'
               : 'border-emerald-200 bg-emerald-50'
           }`}
         >
-          <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-600">
+          <p className="flex items-center gap-1 text-[9px] font-medium uppercase tracking-wide text-slate-600">
             {conf?.igual === false ? (
               <AlertTriangle className="h-3 w-3 text-rose-600" />
             ) : (
@@ -379,7 +410,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
             Conferência
           </p>
           <p
-            className={`text-sm font-bold ${
+            className={`text-[12px] font-bold ${
               conf?.igual === false ? 'text-rose-700' : 'text-emerald-700'
             }`}
           >
@@ -387,47 +418,47 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               ? '—'
               : conf.igual
                 ? 'Débito = Crédito'
-                : `Diferença ${moeda(conf.diferenca)}`}
+                : `Diferença ${moeda(conf.diferenca, casas)}`}
           </p>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[9px] text-slate-500">
             {temSaldoInicial ? 'com saldo inicial' : 'somente movimento do período'}
           </p>
         </div>
       </div>
 
       {/* Abas Balancete / DRE */}
-      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setAba('balancete')}
-          className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] ${
+          className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] ${
             aba === 'balancete' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-700'
           }`}
         >
-          <FileSpreadsheet className="h-3.5 w-3.5" /> Balancete de Verificação
+          <FileSpreadsheet className="h-3 w-3" /> Balancete de Verificação
         </button>
         <button
           type="button"
           onClick={() => setAba('dre')}
-          className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] ${
+          className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] ${
             aba === 'dre' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-700'
           }`}
         >
-          <CalendarDays className="h-3.5 w-3.5" /> DRE
+          <CalendarDays className="h-3 w-3" /> DRE
         </button>
         <span className="ml-auto flex gap-1.5">
           {aba === 'balancete' && modo !== 'mensal' && (
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-[11px]"
+              className="h-6 text-[10px]"
               onClick={baixarBalancete}
             >
               <Download className="mr-1 h-3 w-3" /> Baixar balancete (CSV)
             </Button>
           )}
           {aba === 'dre' && (
-            <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={baixarDre}>
+            <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={baixarDre}>
               <Download className="mr-1 h-3 w-3" /> Baixar DRE (CSV)
             </Button>
           )}
@@ -437,8 +468,8 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
       {/* ---------------- BALANCETE ---------------- */}
       {aba === 'balancete' && modo !== 'mensal' && balancete && (
         <Card className="overflow-hidden">
-          <div className="max-h-[62vh] overflow-auto">
-            <table className="tabela-sistema w-full min-w-[900px] text-[11px]">
+          <div className="max-h-[68vh] overflow-auto">
+            <table className="tabela-sistema w-full min-w-[1080px] text-[10px]">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Código</th>
@@ -455,15 +486,15 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                 {linhasBalancete.map((l) => (
                   <tr key={l.codigo} className={l.sintetica ? 'bg-slate-50 font-semibold' : ''}>
                     <td
-                      className="whitespace-nowrap font-mono text-[10px] text-slate-500"
-                      style={{ paddingLeft: `${4 + (l.nivel - 1) * 8}px` }}
+                      className="whitespace-nowrap font-mono text-[9px] text-slate-500"
+                      style={{ paddingLeft: `${4 + (l.nivel - 1) * 7}px` }}
                     >
                       {l.codigo}
                     </td>
-                    <td className="max-w-[320px] truncate" title={l.descricao}>
+                    <td className="max-w-[300px] truncate" title={l.descricao}>
                       {l.descricao}
                       {l.sintetica && (
-                        <span className="ml-1 rounded bg-slate-200 px-1 text-[9px] text-slate-600">
+                        <span className="ml-1 rounded bg-slate-200 px-1 text-[8px] text-slate-600">
                           sintética
                         </span>
                       )}
@@ -473,19 +504,19 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                     </td>
                     <td>
                       <span
-                        className={`rounded px-1 text-[9px] font-semibold ${COR_CLASSE[l.classe]}`}
+                        className={`rounded px-1 text-[8px] font-semibold ${COR_CLASSE[l.classe]}`}
                       >
                         {l.classe}
                       </span>
                     </td>
-                    <td className="text-right font-mono">
-                      {l.debito === 0 ? '—' : moeda(l.debito)}
+                    <td className="whitespace-nowrap text-right font-mono">
+                      {l.debito === 0 ? '—' : moeda(l.debito, casas)}
                     </td>
-                    <td className="text-right font-mono">
-                      {l.credito === 0 ? '—' : moeda(l.credito)}
+                    <td className="whitespace-nowrap text-right font-mono">
+                      {l.credito === 0 ? '—' : moeda(l.credito, casas)}
                     </td>
                     <td
-                      className={`text-right font-mono font-semibold ${
+                      className={`whitespace-nowrap text-right font-mono font-semibold ${
                         l.saldo < 0
                           ? 'text-indigo-700'
                           : l.saldo > 0
@@ -493,9 +524,9 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                             : 'text-slate-400'
                       }`}
                     >
-                      {l.saldo === 0 ? '—' : moeda(l.saldo)}
+                      {l.saldo === 0 ? '—' : moeda(l.saldo, casas)}
                     </td>
-                    <td className="text-center text-[10px] text-slate-500">
+                    <td className="text-center text-[9px] text-slate-500">
                       {l.natureza === 'Devedora' ? 'D' : l.natureza === 'Credora' ? 'C' : '—'}
                     </td>
                   </tr>
@@ -503,21 +534,21 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               </tbody>
               <tfoot className="sticky bottom-0 bg-slate-100 font-bold">
                 <tr>
-                  <td colSpan={4} className="px-2 py-1.5 text-[11px] uppercase text-slate-700">
+                  <td colSpan={4} className="px-2 py-1 text-[10px] uppercase text-slate-700">
                     Total do período
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">
-                    {moeda(balancete.total.debito)}
+                  <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
+                    {moeda(balancete.total.debito, casas)}
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">
-                    {moeda(balancete.total.credito)}
+                  <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
+                    {moeda(balancete.total.credito, casas)}
                   </td>
                   <td
-                    className={`px-2 py-1.5 text-right font-mono ${
+                    className={`whitespace-nowrap px-2 py-1 text-right font-mono ${
                       Math.abs(conf?.diferenca ?? 0) < 0.005 ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
-                    {moeda(balancete.total.credito - balancete.total.debito)}
+                    {moeda(balancete.total.credito - balancete.total.debito, casas)}
                   </td>
                   <td />
                 </tr>
@@ -530,8 +561,8 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
       {/* ---------------- BALANCETE MENSAL ---------------- */}
       {aba === 'balancete' && modo === 'mensal' && mensal && (
         <Card className="overflow-hidden">
-          <div className="max-h-[62vh] overflow-auto">
-            <table className="tabela-sistema w-full min-w-[1280px] text-[10px]">
+          <div className="max-h-[68vh] overflow-auto">
+            <table className="tabela-sistema w-full min-w-[1500px] text-[9px]">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Conta</th>
@@ -546,8 +577,8 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               <tbody>
                 {linhasMensal.map((l) => (
                   <tr key={l.codigo} className={l.sintetica ? 'bg-slate-50 font-semibold' : ''}>
-                    <td className="max-w-[260px] truncate" title={`${l.codigo} ${l.descricao}`}>
-                      <span className="font-mono text-[9px] text-slate-400">
+                    <td className="max-w-[230px] truncate" title={`${l.codigo} ${l.descricao}`}>
+                      <span className="font-mono text-[8px] text-slate-400">
                         {l.reduzida ?? ''}
                       </span>{' '}
                       {l.descricao}
@@ -555,32 +586,40 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                     {l.meses.map((m) => (
                       <td
                         key={m.mes}
-                        className={`text-right font-mono ${
+                        className={`whitespace-nowrap text-right font-mono ${
                           m.saldo < 0
                             ? 'text-indigo-700'
                             : m.saldo > 0
                               ? 'text-amber-700'
                               : 'text-slate-300'
                         }`}
-                        title={`D ${moeda(m.debito)} · C ${moeda(m.credito)}`}
+                        title={`D ${moeda(m.debito, casas)} · C ${moeda(m.credito, casas)}`}
                       >
-                        {m.saldo === 0 ? '—' : compacto(m.saldo)}
+                        {m.saldo === 0 ? '—' : compacto(m.saldo, casas)}
                       </td>
                     ))}
-                    <td className="text-right font-mono font-bold">{compacto(l.totalSaldo)}</td>
+                    <td className="whitespace-nowrap text-right font-mono font-bold">
+                      {compacto(l.totalSaldo, casas)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="sticky bottom-0 bg-slate-100 font-bold">
                 <tr>
-                  <td className="px-2 py-1.5 text-[10px] uppercase text-slate-700">Total</td>
+                  <td className="px-2 py-1 text-[10px] uppercase text-slate-700">Total</td>
                   {mensal.totaisMes.map((t, i) => (
-                    <td key={i} className="px-1 py-1.5 text-right font-mono text-[10px]">
-                      {compacto(t.credito - t.debito)}
+                    <td
+                      key={i}
+                      className="whitespace-nowrap px-1 py-1 text-right font-mono text-[9px]"
+                    >
+                      {compacto(t.credito - t.debito, casas)}
                     </td>
                   ))}
-                  <td className="px-1 py-1.5 text-right font-mono text-[10px]">
-                    {compacto(mensal.totaisMes.reduce((a, t) => a + (t.credito - t.debito), 0))}
+                  <td className="whitespace-nowrap px-1 py-1 text-right font-mono text-[9px]">
+                    {compacto(
+                      mensal.totaisMes.reduce((a, t) => a + (t.credito - t.debito), 0),
+                      casas,
+                    )}
                   </td>
                 </tr>
               </tfoot>
@@ -592,8 +631,8 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
       {/* ---------------- DRE ---------------- */}
       {aba === 'dre' && dre && (
         <Card className="overflow-hidden">
-          <div className="max-h-[62vh] overflow-auto">
-            <table className="tabela-sistema w-full min-w-[720px] text-[11px]">
+          <div className="max-h-[68vh] overflow-auto">
+            <table className="tabela-sistema w-full min-w-[900px] text-[10px]">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Código</th>
@@ -609,16 +648,16 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                     className={l.sintetica ? 'bg-emerald-50/60 font-semibold' : ''}
                   >
                     <td
-                      className="whitespace-nowrap font-mono text-[10px] text-slate-500"
-                      style={{ paddingLeft: `${4 + (l.nivel - 1) * 8}px` }}
+                      className="whitespace-nowrap font-mono text-[9px] text-slate-500"
+                      style={{ paddingLeft: `${4 + (l.nivel - 1) * 7}px` }}
                     >
                       {l.codigo}
                     </td>
-                    <td className="max-w-[380px] truncate" title={l.descricao}>
+                    <td className="max-w-[420px] truncate" title={l.descricao}>
                       {l.descricao}
                     </td>
                     <td
-                      className={`text-right font-mono font-semibold ${
+                      className={`whitespace-nowrap text-right font-mono font-semibold ${
                         l.valor < 0
                           ? 'text-rose-700'
                           : l.valor > 0
@@ -626,9 +665,9 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                             : 'text-slate-400'
                       }`}
                     >
-                      {l.valor === 0 ? '—' : moeda(l.valor)}
+                      {l.valor === 0 ? '—' : moeda(l.valor, casas)}
                     </td>
-                    <td className="text-right font-mono text-[10px] text-slate-500">
+                    <td className="text-right font-mono text-[9px] text-slate-500">
                       {l.movimentos || ''}
                     </td>
                   </tr>
@@ -639,7 +678,7 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
         </Card>
       )}
 
-      <p className="mt-2 text-center text-[10px] text-slate-400">
+      <p className="mt-1.5 text-center text-[9px] text-slate-400">
         Somas pela hierarquia do plano: conta sintética (código .00000) recebe a soma das
         analíticas. Reduzida de conta sintética é desprezada, porque sintética não recebe
         lançamento.
