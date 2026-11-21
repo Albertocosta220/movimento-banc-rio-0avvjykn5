@@ -30,6 +30,7 @@ import {
   useLivro,
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
+import TotaisOrigens from '@/components/TotaisOrigens'
 
 function moeda(v: number, casas: number): string {
   return v.toLocaleString('pt-BR', {
@@ -197,6 +198,9 @@ export default function BalancoPatrimonial() {
           </Button>
         }
       />
+
+      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
+      <TotaisOrigens titulo="O que já está no banco, por origem" />
 
       <Card className="mb-2">
         <CardContent className="flex flex-wrap items-end gap-2 py-2">
