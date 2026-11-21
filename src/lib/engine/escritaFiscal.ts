@@ -114,6 +114,11 @@ const SINONIMOS: Record<string, string[]> = {
   irpj: ['irpj', 'ir', 'imposto de renda'],
   csll: ['csll', 'contribuicao social'],
   baseCalculo: ['base calculo', 'base de calculo', 'bc icms', 'base icms'],
+  // Colunas do padrão de importação do Contmatic que também podem vir no arquivo.
+  lancamento: ['lancamento', 'lanc', 'n lancamento', 'numero lancamento'],
+  ccdb: ['ccdb', 'cc db', 'centro custo debito', 'cc debito'],
+  cccr: ['cccr', 'cc cr', 'centro custo credito', 'cc credito'],
+  cnpj: ['cnpj', 'cnpj/cpf', 'cnpj cpf', 'cpf cnpj'],
 }
 
 // Normaliza o cabeçalho para comparar.
@@ -300,14 +305,35 @@ export async function lerEscritaFiscal(file: File): Promise<ArquivoFiscal> {
 
 // ---------- ligação CFOP -> contas ----------
 
+// Um tributo dentro da regra de CFOP.
+//
+// No padrão do Alberto, a nota NÃO gera um lançamento só: gera o lançamento
+// principal e mais uma linha por tributo destacado. Exemplo do arquivo dele, para a
+// mesma nota 404395 do POSTO RIO NEGRO:
+//
+//   2  02/01/2026  435 → 1062   1.370,82   Custo com Compra de Comb. Lubrificantes...
+//   3  02/01/2026   42 → 269       22,62   PIS Sobre Compras Custo com Compra de Comb...
+//
+// 22,62 / 1.370,82 = 1,65% → alíquota de PIS. Ou seja: a linha do tributo é
+// calculada sobre o valor do documento e lançada em contas próprias.
+export interface RegraTributo {
+  tributo: 'PIS' | 'COFINS' | 'ICMS' | 'IPI' | 'ISS'
+  // Alíquota em %. Quando for 0, a linha não é gerada.
+  aliquota: number
+  debito: string
+  credito: string
+}
+
 export interface RegraCfop {
   cfop: string
   descricao: string // descrição que o usuário dá (ex.: "Compra para revenda")
   debito: string // reduzida ou código da conta de débito
   credito: string
-  historico: string // histórico padrão do lançamento
+  historico: string // Histórico Padrão do lançamento principal
   // quando a nota é de entrada ou de saída — ajuda o usuário a se organizar
   direcao?: 'entrada' | 'saida' | 'ambos'
+  // Tributos que geram linha própria. Vazio = a nota gera só o lançamento principal.
+  tributos?: RegraTributo[]
 }
 
 const CHAVE_REGRAS = 'movimento-escrita-fiscal-cfop'
@@ -376,7 +402,7 @@ export const CFOP_CONHECIDOS: Record<string, string> = {
 
 // ---------- geração do leiaute Contmatic Phoenix ----------
 
-export interface LancamentoContabil {
+export export interface LancamentoContabil {
   data: string | null
   debito: string
   credito: string
@@ -388,9 +414,15 @@ export interface LancamentoContabil {
   cfop: string | null
   linhaFiscal: number
   problema?: string // quando falta regra ou conta
+  // tributo que gerou esta linha (ausente no lançamento principal)
+  tributo?: string
 }
 
 // Monta os lançamentos contábeis a partir da escrita fiscal + regras de CFOP.
+//
+// Uma nota pode gerar MAIS DE UM lançamento: o principal (valor cheio) e uma linha
+// por tributo configurado. Isso é o padrão do arquivo do Alberto — a mesma nota
+// aparece duas (ou três) vezes, com valores diferentes por conta de tributo.
 export function montarLancamentos(
   documentos: DocumentoFiscal[],
   regras: Record<string, RegraCfop>,
@@ -427,33 +459,97 @@ export function montarLancamentos(
       continue
     }
 
+    // Texto de referência do documento, no padrão do arquivo do Alberto:
+    //   "<descrição> - NFe Nro 404395 de POSTO RIO NEGRO LTDA no mes 01/2026"
+    const especieDoc = d.especie?.toLowerCase().includes('servi')
+      ? 'NFS'
+      : d.especie?.toLowerCase().includes('conhec')
+        ? 'CTe'
+        : 'NFe'
+    const mesAno = d.data
+      ? `${d.data.slice(5, 7)}/${d.data.slice(0, 4)}`
+      : ''
+    const referencia = [
+      d.numero ? `${especieDoc} Nro ${d.numero}` : '',
+      d.participante ? `de ${d.participante}` : '',
+      mesAno ? `no mes ${mesAno}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+
+    const descricao =
+      regra.historico || CFOP_CONHECIDOS[cfop] || regra.descricao || 'Lançamento fiscal'
+    const complemento = `${descricao} - ${referencia}`
+
+    // 1) Lançamento principal, com o valor cheio do documento.
     lancamentos.push({
       data: d.data,
       debito: regra.debito,
       credito: regra.credito,
       valor: d.valor,
-      historico: regra.historico || CFOP_CONHECIDOS[cfop] || regra.descricao || '',
-      complemento: [d.numero ? `NF ${d.numero}` : '', d.participante ?? '']
-        .filter(Boolean)
-        .join(' - '),
+      historico: descricao,
+      complemento,
       documento: d.numero,
       cfop: d.cfop,
       linhaFiscal: d.linha,
     })
+
+    // 2) Uma linha por TRIBUTO configurado, calculada sobre o valor do documento.
+    //    É o que faz a mesma nota aparecer mais de uma vez, como no arquivo real:
+    //    a nota e a linha de PIS/COFINS/ICMS em contas próprias.
+    for (const t of regra.tributos ?? []) {
+      if (!t.aliquota || t.aliquota <= 0) continue
+      if (!t.debito || !t.credito) continue
+      const valorTributo = Number(((d.valor * t.aliquota) / 100).toFixed(2))
+      if (valorTributo === 0) continue
+      const titulo =
+        t.tributo === 'PIS'
+          ? 'PIS Sobre Compras'
+          : t.tributo === 'COFINS'
+            ? 'COFINS Sobre Compras'
+            : t.tributo === 'ICMS'
+              ? 'ICMS Sobre Compras'
+              : t.tributo === 'IPI'
+                ? 'IPI Sobre Compras'
+                : 'ISS Sobre Serviços'
+      lancamentos.push({
+        data: d.data,
+        debito: t.debito,
+        credito: t.credito,
+        valor: valorTributo,
+        historico: titulo,
+        complemento: `${titulo} ${descricao} -${referencia}`,
+        documento: d.numero,
+        cfop: d.cfop,
+        linhaFiscal: d.linha,
+        tributo: t.tributo,
+      })
+    }
   }
 
   return { lancamentos, semRegra }
 }
 
-// Colunas do leiaute contábil do Phoenix, na ordem documentada.
+// Colunas EXATAS do padrão que o Alberto usa na importação (conferido na imagem
+// do layout real): a ordem é Lançamento · Data · Débito · Crédito · Valor ·
+// Histórico Padrão · Complemento.
+//
+//   • "Lançamento" é o número sequencial do lançamento (1, 2, 3…) — primeira coluna.
+//   • Os títulos são "Débito" e "Crédito" (curtos), não "Conta Debito".
+//   • "Histórico Padrão" com acento e "Padrão".
+//   • As três últimas colunas (CCDB, CCCR, CNPJ) são opcionais: só entram quando
+//     ligadas, porque no arquivo de referência elas vêm vazias.
 const COLUNAS_PHOENIX = [
+  'Lançamento',
   'Data',
-  'Conta Debito',
-  'Conta Credito',
+  'Débito',
+  'Crédito',
   'Valor',
-  'Historico',
+  'Histórico Padrão',
   'Complemento',
 ]
+
+const COLUNAS_EXTRAS = ['CCDB', 'CCCR', 'CNPJ']
 
 function dataBR(iso: string | null): string {
   if (!iso) return ''
@@ -462,24 +558,58 @@ function dataBR(iso: string | null): string {
 }
 
 // Gera o XLSX no leiaute do Phoenix (é o formato que ele importa direto).
-export function gerarXlsxPhoenix(lancamentos: LancamentoContabil[]): Blob {
+export interface OpcoesPhoenix {
+  // Inclui as colunas CCDB, CCCR e CNPJ ao final, quando o importador as exige.
+  incluirExtras?: boolean
+}
+
+export function gerarXlsxPhoenix(
+  lancamentos: LancamentoContabil[],
+  opcoes: OpcoesPhoenix = {},
+): Blob {
+  const incluirExtras = opcoes.incluirExtras ?? false
+  const cabecalho = incluirExtras ? [...COLUNAS_PHOENIX, ...COLUNAS_EXTRAS] : COLUNAS_PHOENIX
+
   const aoa: unknown[][] = [
-    COLUNAS_PHOENIX,
-    ...lancamentos.map((l) => [
-      dataBR(l.data),
-      l.debito,
-      l.credito,
-      Number(l.valor.toFixed(2)),
-      l.historico,
-      l.complemento,
-    ]),
+    cabecalho,
+    ...lancamentos.map((l, i) => {
+      const base: unknown[] = [
+        i + 1, // Lançamento: número sequencial
+        dataBR(l.data), // Data: TEXTO dd/mm/aaaa
+        l.debito, // Débito: conta reduzida
+        l.credito, // Crédito: conta reduzida
+        Number(l.valor.toFixed(2)), // Valor: número
+        l.historico, // Histórico Padrão
+        l.complemento, // Complemento
+      ]
+      if (incluirExtras) base.push('', '', '') // CCDB, CCCR, CNPJ vazios
+      return base
+    }),
   ]
+
   const ws = XLSX.utils.aoa_to_sheet(aoa)
-  ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 46 }, { wch: 40 }]
-  // Valor com formato de número brasileiro
+  ws['!cols'] = [
+    { wch: 11 },
+    { wch: 11 },
+    { wch: 9 },
+    { wch: 9 },
+    { wch: 15 },
+    { wch: 42 },
+    { wch: 62 },
+    ...(incluirExtras ? [{ wch: 8 }, { wch: 8 }, { wch: 20 }] : []),
+  ]
+  // Valor como número formatado; data como texto, para não virar serial
   for (let r = 2; r <= aoa.length; r++) {
-    const c = ws[`D${r}`]
-    if (c) c.z = '#,##0.00'
+    const v = ws[`E${r}`]
+    if (v) {
+      v.t = 'n'
+      v.z = '#,##0.00'
+    }
+    const d = ws[`B${r}`]
+    if (d) {
+      d.t = 's'
+      d.z = '@'
+    }
   }
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Lancamentos')

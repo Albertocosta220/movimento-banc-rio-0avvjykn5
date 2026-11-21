@@ -28,6 +28,7 @@ import {
   FileSpreadsheet,
   FileUp,
   ListTree,
+  Plus,
   Save,
   Search,
   Upload,
@@ -43,6 +44,7 @@ import {
   gerarTxtPhoenix,
   type ArquivoFiscal,
   type RegraCfop,
+  type RegraTributo,
 } from '@/lib/engine/escritaFiscal'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import { baixarBlob, salvarDocumentos, ANO_EXERCICIO, ehSaida, nomeComApelido } from '@/lib/engine'
@@ -71,6 +73,14 @@ export default function EscritaFiscal() {
   const [debito, setDebito] = useState('')
   const [credito, setCredito] = useState('')
   const [historico, setHistorico] = useState('')
+  // Tributos que geram linha própria (ex.: PIS 1,65% em contas próprias).
+  const [tributos, setTributos] = useState<RegraTributo[]>([])
+  const [novoTrib, setNovoTrib] = useState<RegraTributo>({
+    tributo: 'PIS',
+    aliquota: 1.65,
+    debito: '',
+    credito: '',
+  })
   const [busca, setBusca] = useState('')
   const [mostrarSemRegra, setMostrarSemRegra] = useState(true)
   // Exercício = ano-calendário. Tudo é fechado dentro de um ano (2026 aqui).
@@ -118,6 +128,7 @@ export default function EscritaFiscal() {
     setDebito(r?.debito ?? '')
     setCredito(r?.credito ?? '')
     setHistorico(r?.historico ?? CFOP_CONHECIDOS[cfop] ?? '')
+    setTributos(r?.tributos ?? [])
   }
 
   function salvarCfop(): void {
@@ -134,6 +145,7 @@ export default function EscritaFiscal() {
         debito: debito.trim(),
         credito: credito.trim(),
         historico: historico.trim() || CFOP_CONHECIDOS[cfopEditando] || '',
+        tributos,
       },
     }
     setRegras(novo)
@@ -531,6 +543,116 @@ export default function EscritaFiscal() {
                     exatamente como no Contmatic.
                   </p>
                 )}
+
+                {/* TRIBUTOS: cada um vira uma linha própria no arquivo gerado.
+                    É assim no seu padrão: a nota 404395 gera a linha do custo (1.370,82)
+                    e a linha do PIS (22,62 = 1,65%). */}
+                <div className="mt-2 rounded border border-slate-300 bg-white p-1.5">
+                  <p className="text-[10px] font-semibold text-slate-700">
+                    Tributos que geram linha própria nesta nota
+                  </p>
+                  <p className="text-[9px] text-slate-500">
+                    A nota sai com o valor cheio e mais uma linha por tributo, calculada pela
+                    alíquota. Deixe vazio se a nota gera só o lançamento principal.
+                  </p>
+
+                  {tributos.length > 0 && (
+                    <table className="mt-1 w-full text-[10px]">
+                      <thead>
+                        <tr className="text-left text-slate-500">
+                          <th>Tributo</th>
+                          <th>Alíquota</th>
+                          <th>Débito</th>
+                          <th>Crédito</th>
+                          <th> </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tributos.map((t, i) => (
+                          <tr key={`${t.tributo}-${i}`}>
+                            <td className="font-semibold">{t.tributo}</td>
+                            <td className="font-mono">{t.aliquota.toFixed(2)}%</td>
+                            <td className="font-mono">{t.debito}</td>
+                            <td className="font-mono">{t.credito}</td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => setTributos((s) => s.filter((_, j) => j !== i))}
+                                className="text-slate-400 hover:text-rose-600"
+                              >
+                                remover
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <div className="mt-1 flex flex-wrap items-end gap-1.5">
+                    <div>
+                      <Label className="text-[9px] uppercase text-slate-500">Tributo</Label>
+                      <select
+                        value={novoTrib.tributo}
+                        onChange={(e) =>
+                          setNovoTrib((t) => ({
+                            ...t,
+                            tributo: e.target.value as RegraTributo['tributo'],
+                          }))
+                        }
+                        className="h-7 rounded border border-slate-300 px-1 text-[11px]"
+                      >
+                        <option value="PIS">PIS</option>
+                        <option value="COFINS">COFINS</option>
+                        <option value="ICMS">ICMS</option>
+                        <option value="IPI">IPI</option>
+                        <option value="ISS">ISS</option>
+                      </select>
+                    </div>
+                    <div>
+                      <Label className="text-[9px] uppercase text-slate-500">Alíquota %</Label>
+                      <Input
+                        value={String(novoTrib.aliquota)}
+                        onChange={(e) =>
+                          setNovoTrib((t) => ({ ...t, aliquota: Number(e.target.value) || 0 }))
+                        }
+                        className="h-7 w-[70px] text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-[9px] uppercase text-slate-500">Débito</Label>
+                      <Input
+                        value={novoTrib.debito}
+                        onChange={(e) => setNovoTrib((t) => ({ ...t, debito: e.target.value }))}
+                        placeholder="42"
+                        className="h-7 w-[70px] text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-[9px] uppercase text-slate-500">Crédito</Label>
+                      <Input
+                        value={novoTrib.credito}
+                        onChange={(e) => setNovoTrib((t) => ({ ...t, credito: e.target.value }))}
+                        placeholder="269"
+                        className="h-7 w-[70px] text-[11px]"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-[10px]"
+                      onClick={() => {
+                        if (!novoTrib.debito || !novoTrib.credito) {
+                          toast.error('Informe as contas de débito e crédito do tributo.')
+                          return
+                        }
+                        setTributos((s) => [...s, { ...novoTrib }])
+                      }}
+                    >
+                      <Plus className="mr-1 h-3 w-3" /> Adicionar
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </section>
