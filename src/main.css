@@ -115,6 +115,87 @@
   }
 }
 
+/* ============================================================================
+   TEMA DO SISTEMA — detalhes visuais aplicados em todas as telas
+   ============================================================================ */
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #f1f5f9; /* slate-100: fundo do app */
+    color: #0f172a; /* slate-900: texto principal */
+  }
+
+  /* Números sempre alinhados em coluna, mesmo em fonte proporcional */
+  .font-mono,
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Barra de rolagem discreta, no tom do sistema */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 6px;
+    border: 2px solid #f1f5f9;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+
+  /* Foco visível e consistente em todos os controles */
+  :focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 1px;
+  }
+}
+
+@layer components {
+  /* Cabeçalho de tabela do sistema: cinza, discreto, fixo ao rolar */
+  .tabela-sistema thead th {
+    background-color: #f1f5f9;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+
+  .tabela-sistema tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.12s ease;
+  }
+
+  .tabela-sistema tbody tr:hover {
+    background-color: #eff6ff; /* azul bem claro ao passar o mouse */
+  }
+
+  /* Linha selecionada: mesma cor em qualquer tabela do sistema */
+  .tabela-sistema tbody tr[data-ativo='true'] {
+    background-color: #dbeafe;
+    box-shadow: inset 3px 0 0 #4f46e5;
+  }
+
+  .tabela-sistema td {
+    padding: 3px 8px;
+    vertical-align: top;
+    color: #334155;
+  }
+}
+
 @layer utilities {
   /* KEEP ALL THE ANIMATIONS CLASSES THAT ARE USED BELOW */
   @keyframes accordion-down {

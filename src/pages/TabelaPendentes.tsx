@@ -39,6 +39,8 @@ import {
   CAMPOS_OBRIGATORIOS,
 } from '@/lib/engine'
 import { dataBR, moeda, vazio } from '@/lib/engine/colunas'
+import { Cabecalho, ChipEmpresa } from '@/components/Padrao'
+import { ListChecks } from 'lucide-react'
 
 interface Props {
   embutido?: boolean
@@ -199,15 +201,14 @@ export default function TabelaPendentes({ embutido = false }: Props) {
   }
 
   return (
-    <div className={embutido ? '' : 'w-full px-3 py-6'}>
+    <div className={embutido ? '' : 'w-full px-3 py-3'}>
       {!embutido && (
-        <div className="mb-4">
-          <h1 className="text-2xl font-bold text-slate-900">Lançamentos pendentes</h1>
-          <p className="text-sm text-slate-600">
-            Todos os lançamentos no formato da planilha. O texto de cada célula ocupa até{' '}
-            {LINHAS_TEXTO} linhas para caber inteiro.
-          </p>
-        </div>
+        <Cabecalho
+          titulo="Lançamentos pendentes"
+          descricao={`${pendentes.length.toLocaleString('pt-BR')} lançamentos aguardando · texto em até ${LINHAS_TEXTO} linhas por célula`}
+          icone={ListChecks}
+          cor="ambar"
+        />
       )}
 
       <Card className="mb-3">
@@ -247,7 +248,7 @@ export default function TabelaPendentes({ embutido = false }: Props) {
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1280px] table-fixed border-collapse text-left align-top">
+          <table className="tabela-sistema w-full min-w-[1280px] table-fixed border-collapse text-left align-top">
             <colgroup>
               <col className="w-[70px]" />
               <col className="w-[86px]" />
@@ -291,9 +292,7 @@ export default function TabelaPendentes({ embutido = false }: Props) {
                     {dataBR(l.dt)}
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-xs">
-                    <Badge variant="outline" className="px-1 py-0 text-[10px]">
-                      {l.emp ?? '—'}
-                    </Badge>
+                    <ChipEmpresa emp={l.emp} />
                   </td>
 
                   {/* O texto que ele reclamou de ficar cortado: agora quebra em até 3 linhas */}
