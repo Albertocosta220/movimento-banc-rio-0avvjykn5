@@ -50,6 +50,9 @@ import {
   balanceteCSV,
   dreCSV,
   MESES_ABREV,
+  saldoDe,
+  lerApelidoSalvo,
+  useLivro,
   type SaldoInicial,
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
@@ -89,7 +92,14 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   const [ano, setAno] = useState('2026')
   const [busca, setBusca] = useState('')
   const [soSinteticas, setSoSinteticas] = useState(false)
-  const [saldoInicial, setSaldoInicial] = useState<SaldoInicial>(() => lerSaldoInicial())
+  // Saldo inicial: vem da tela Saldo Inicial, por empresa e exercício. É o que
+  // "alimenta todo o sistema" — sem ele o balancete mostra só movimento.
+  const [saldoInicial, setSaldoInicial] = useState<SaldoInicial>(() => {
+    // Prefere o saldo novo (por empresa e exercício); cai no antigo só se vazio.
+    const doAno = saldoDe(lerApelidoSalvo() ?? 'VB', new Date().getFullYear())
+    const legado = lerSaldoInicial()
+    return Object.keys(doAno).length > 0 ? doAno : legado
+  })
   const [mostrarSaldo, setMostrarSaldo] = useState(false)
   const [novaReduzida, setNovaReduzida] = useState('')
   const [novoSaldo, setNovoSaldo] = useState('')

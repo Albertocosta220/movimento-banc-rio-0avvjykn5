@@ -77,6 +77,24 @@ export {
   nomeComLote,
 } from './lotes'
 export type { LoteConfig } from './lotes'
+export {
+  lerSaldos,
+  gravarSaldos,
+  saldoDe,
+  gravarSaldoDe,
+  anosComSaldo,
+  empresasComSaldo,
+  totalSaldo,
+  apurarFechamento,
+  lerFechamentos,
+  gravarFechamento,
+  jaFechado,
+  removerFechamento,
+  normalizarConta,
+  normalizarValor,
+  acharColunas,
+} from './saldosIniciais'
+export type { SaldosPorEmpresa, FechamentoRegistrado, LinhaSaldo } from './saldosIniciais'
 export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'
 export type { Snapshot } from './snapshot'
 export { protegerAlteracoesDoSistema, resumoProtecao } from './conflito'

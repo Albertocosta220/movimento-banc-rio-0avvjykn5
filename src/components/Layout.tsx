@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   ListChecks,
   Upload,
+  Wallet,
 } from 'lucide-react'
 
 type Cor =
@@ -78,6 +79,7 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Contábil',
     itens: [
+      { para: '/saldo-inicial', rotulo: 'Saldo Inicial', icone: Wallet, cor: 'laranja' },
       { para: '/balancete', rotulo: 'Balancete', icone: FileSpreadsheet, cor: 'verde' },
       { para: '/balanco', rotulo: 'Balanço Patrimonial', icone: Landmark, cor: 'indigo' },
       { para: '/dre', rotulo: 'DRE', icone: Calculator, cor: 'esmeralda' },
