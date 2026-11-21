@@ -544,6 +544,171 @@
 }
 
 /* ============================================================================
+   SKINS — várias identidades visuais, uma estrutura só
+   ----------------------------------------------------------------------------
+   Cada skin é um conjunto de VARIÁVEIS. A estrutura das telas não muda: muda o
+   clima. Tudo que tem cor de destaque no sistema (botão principal, item ativo do
+   menu, barras do gráfico, selos) lê uma destas variáveis:
+
+     --sk-acento        cor principal da skin
+     --sk-acento-2      tom mais escuro, para o fim do gradiente
+     --sk-acento-claro  tom mais claro, para o início do gradiente
+     --sk-acento-texto  tom legível em cima do fundo (para texto)
+     --sk-rgb           a mesma cor em "r, g, b", para usar com alfa
+     --sk-fundo         fundo do app
+     --sk-halo-1/2      os dois brilhos de fundo (podem ser transparentes)
+
+   A troca é feita pelo atributo data-skin no <html>, gravado em localStorage e
+   aplicado ANTES da primeira pintura (src/main.tsx), para não piscar.
+   ============================================================================ */
+
+/* Todas as skins são CLARAS. O que muda entre elas é o tom do branco de fundo e a
+   cor de ação. A base neutra cobre quase toda a tela; o acento aparece só em botão,
+   menu ativo, link e barra de gráfico — é o que evita a poluição visual. */
+
+/* Padrão: Névoa — cinza-azulado suave com azul de ação */
+[data-skin] {
+  --sk-acento: #2563eb;
+  --sk-acento-2: #1d4ed8;
+  --sk-acento-claro: #60a5fa;
+  --sk-acento-texto: #1d4ed8;
+  --sk-rgb: 37, 99, 235;
+  --sk-fundo: #f8fafc;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(37, 99, 235, 0.04);
+  --sk-halo-2: rgba(148, 163, 184, 0.05);
+}
+
+/* Papel — branco puro, texto quase preto: máximo contraste, zero distração */
+[data-skin='papel'] {
+  --sk-acento: #0f172a;
+  --sk-acento-2: #020617;
+  --sk-acento-claro: #64748b;
+  --sk-acento-texto: #0f172a;
+  --sk-rgb: 15, 23, 42;
+  --sk-fundo: #ffffff;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(148, 163, 184, 0.05);
+  --sk-halo-2: rgba(15, 23, 42, 0.02);
+}
+
+/* Azul — fundo levemente azulado, azul mais firme nos destaques */
+[data-skin='azul'] {
+  --sk-acento: #1d4ed8;
+  --sk-acento-2: #1e40af;
+  --sk-acento-claro: #3b82f6;
+  --sk-acento-texto: #1e40af;
+  --sk-rgb: 29, 78, 216;
+  --sk-fundo: #f3f7fd;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(29, 78, 216, 0.05);
+  --sk-halo-2: rgba(96, 165, 250, 0.05);
+}
+
+/* Areia — branco quente de papel com âmbar discreto */
+[data-skin='areia'] {
+  --sk-acento: #b45309;
+  --sk-acento-2: #92400e;
+  --sk-acento-claro: #f0b866;
+  --sk-acento-texto: #92400e;
+  --sk-rgb: 180, 83, 9;
+  --sk-fundo: #faf7f2;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(180, 83, 9, 0.04);
+  --sk-halo-2: rgba(120, 113, 108, 0.05);
+}
+
+/* Verde — fundo esverdeado muito claro com verde sóbrio */
+[data-skin='verde'] {
+  --sk-acento: #047857;
+  --sk-acento-2: #065f46;
+  --sk-acento-claro: #34d399;
+  --sk-acento-texto: #047857;
+  --sk-rgb: 4, 120, 87;
+  --sk-fundo: #f5faf7;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(4, 120, 87, 0.04);
+  --sk-halo-2: rgba(52, 211, 153, 0.05);
+}
+
+/* Grafite — cinza neutro, sem cor de marca: o mais discreto de todos */
+[data-skin='grafite'] {
+  --sk-acento: #27272a;
+  --sk-acento-2: #18181b;
+  --sk-acento-claro: #71717a;
+  --sk-acento-texto: #27272a;
+  --sk-rgb: 39, 39, 42;
+  --sk-fundo: #f4f4f5;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(39, 39, 42, 0.035);
+  --sk-halo-2: rgba(161, 161, 170, 0.05);
+}
+
+/* ---------------------------------------------------------------------------
+   Aplicação das variáveis nas classes do sistema
+   --------------------------------------------------------------------------- */
+
+/* Botão/logo principal */
+.orbe-acento {
+  background: linear-gradient(
+    135deg,
+    var(--sk-acento-claro) 0%,
+    var(--sk-acento) 48%,
+    var(--sk-acento-2) 100%
+  ) !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.3) inset,
+    0 14px 30px -12px rgba(var(--sk-rgb), 0.75) !important;
+}
+
+/* Item ativo do menu */
+.orbe-nav-ativo {
+  background: linear-gradient(
+    100deg,
+    rgba(var(--sk-rgb), 0.2) 0%,
+    rgba(var(--sk-rgb), 0.05) 100%
+  ) !important;
+}
+
+/* Barras do gráfico da abertura */
+.orbe-barra {
+  background: linear-gradient(
+    180deg,
+    var(--sk-acento-claro) 0%,
+    var(--sk-acento) 42%,
+    var(--sk-acento-2) 100%
+  ) !important;
+  box-shadow: 0 6px 18px -8px rgba(var(--sk-rgb), 0.85) !important;
+}
+
+.orbe-barra-fraca {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--sk-rgb), 0.32) 0%,
+    rgba(var(--sk-rgb), 0.2) 100%
+  ) !important;
+}
+
+/* Texto e selo no acento da skin */
+.sk-texto {
+  color: var(--sk-acento-texto) !important;
+}
+
+.sk-selo {
+  background: rgba(var(--sk-rgb), 0.15) !important;
+  color: var(--sk-acento-texto) !important;
+}
+
+.sk-ponto {
+  background: var(--sk-acento) !important;
+  box-shadow: 0 0 8px rgba(var(--sk-rgb), 0.9) !important;
+}
+
+.sk-foco:focus-visible {
+  outline-color: var(--sk-acento) !important;
+}
+
+/* ============================================================================
    TEMA "ORBE" — aplicado em TODAS as telas internas
    ----------------------------------------------------------------------------
    Em vez de reescrever cada página, o tema é aplicado na raiz do Layout com a
@@ -583,10 +748,17 @@
   --ring: 24 95% 53%;
 
   background:
-    radial-gradient(1100px 620px at 82% -12%, rgba(249, 115, 22, 0.1), transparent 60%),
-    radial-gradient(900px 520px at 0% 108%, rgba(168, 85, 247, 0.09), transparent 58%), #08080a;
+    radial-gradient(1100px 620px at 82% -12%, var(--sk-halo-1), transparent 60%),
+    radial-gradient(900px 520px at 0% 108%, var(--sk-halo-2), transparent 58%), var(--sk-fundo);
   color: #d8dbe2;
   min-height: 100vh;
+}
+
+/* O componente de diálogo do sistema também segue a skin. */
+.tema-orbe {
+  --primary: var(--sk-acento);
+  --accent: var(--sk-acento);
+  --ring: var(--sk-acento);
 }
 
 /* ============================================================================

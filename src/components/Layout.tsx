@@ -8,6 +8,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
+import SeletorSkin from '@/components/SeletorSkin'
 import {
   BarChart3,
   BookOpen,
@@ -52,19 +53,19 @@ interface Grupo {
   itens: Item[]
 }
 
-// No tema escuro todos os itens ativos usam o MESMO acento laranja — é o que dá
-// unidade ao sistema (como no modelo 2). O `cor` de cada item fica só no ícone
-// quando inativo, para diferenciar os grupos sem poluir.
+// Todos os itens ativos usam o MESMO acento — é o que dá unidade ao sistema. A cor
+// vem da SKIN (variável --sk-acento-texto), não de um laranja fixo: assim trocar de
+// skin muda o menu inteiro de uma vez, sem tocar nesta tabela.
 const ATIVO: Record<Cor, string> = {
-  indigo: 'orbe-nav-ativo text-orange-300 font-medium',
-  esmeralda: 'orbe-nav-ativo text-orange-300 font-medium',
-  ambar: 'orbe-nav-ativo text-orange-300 font-medium',
-  azul: 'orbe-nav-ativo text-orange-300 font-medium',
-  violeta: 'orbe-nav-ativo text-orange-300 font-medium',
-  verde: 'orbe-nav-ativo text-orange-300 font-medium',
-  cinza: 'orbe-nav-ativo text-orange-300 font-medium',
-  rosa: 'orbe-nav-ativo text-orange-300 font-medium',
-  laranja: 'orbe-nav-ativo text-orange-300 font-medium',
+  indigo: 'orbe-nav-ativo sk-texto font-medium',
+  esmeralda: 'orbe-nav-ativo sk-texto font-medium',
+  ambar: 'orbe-nav-ativo sk-texto font-medium',
+  azul: 'orbe-nav-ativo sk-texto font-medium',
+  violeta: 'orbe-nav-ativo sk-texto font-medium',
+  verde: 'orbe-nav-ativo sk-texto font-medium',
+  cinza: 'orbe-nav-ativo sk-texto font-medium',
+  rosa: 'orbe-nav-ativo sk-texto font-medium',
+  laranja: 'orbe-nav-ativo sk-texto font-medium',
 }
 
 const GRUPOS: Grupo[] = [
@@ -185,19 +186,11 @@ export default function Layout() {
                       <Icone className="h-3.5 w-3.5 shrink-0" />
                       <span className="whitespace-nowrap">{item.rotulo}</span>
                       {contador > 0 && (
-                        <span
-                          className={`ml-auto rounded px-1.5 text-[10px] font-bold ${
-                            ativo
-                              ? 'bg-orange-500/25 text-orange-200'
-                              : 'bg-orange-500/15 text-orange-300'
-                          }`}
-                        >
+                        <span className="sk-selo ml-auto rounded px-1.5 text-[10px] font-bold">
                           {contador.toLocaleString('pt-BR')}
                         </span>
                       )}
-                      {ativo && (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(249,115,22,0.9)]" />
-                      )}
+                      {ativo && <span className="sk-ponto h-1.5 w-1.5 shrink-0 rounded-full" />}
                     </NavLink>
                   )
                 })}
@@ -227,7 +220,7 @@ export default function Layout() {
               </li>
               <li className="flex items-baseline justify-between">
                 <span className="text-slate-400">Pendentes</span>
-                <span className="font-mono font-semibold text-orange-300">
+                <span className="sk-texto font-mono font-semibold">
                   {resumo.pendentes.toLocaleString('pt-BR')}
                 </span>
               </li>
@@ -249,6 +242,9 @@ export default function Layout() {
             Importe a planilha para liberar as telas.
           </p>
         )}
+
+        {/* SKIN: no rodapé do menu, para não competir com a navegação. */}
+        <SeletorSkin />
       </aside>
 
       <main className="min-w-0 flex-1">
