@@ -423,21 +423,54 @@ export interface LancamentoContabil {
 // Uma nota pode gerar MAIS DE UM lançamento: o principal (valor cheio) e uma linha
 // por tributo configurado. Isso é o padrão do arquivo do Alberto — a mesma nota
 // aparece duas (ou três) vezes, com valores diferentes por conta de tributo.
+// Alíquotas padrão (o Alberto confirmou: PIS 1,65% e COFINS 7,60%).
+export const ALIQUOTAS_PADRAO: Record<string, number> = {
+  PIS: 1.65,
+  COFINS: 7.6,
+}
+
+// O dia 1º passa para o dia 2 do MESMO mês.
+//
+// Motivo: lançamento em 01/01 é feriado e não tem movimento bancário real — é data de
+// competência. O Alberto autorizou mover todos os lançamentos do dia 01 para o dia 02.
+export function ajustarPrimeiroDia(iso: string | null): string | null {
+  if (!iso) return iso
+  const partes = iso.split('-')
+  if (partes.length !== 3) return iso
+  if (partes[2] !== '01') return iso
+  return `${partes[0]}-${partes[1]}-02`
+}
+
+export interface OpcoesIntegracao {
+  // O FISCAL já tratou os impostos. Na integração contábil sai UMA linha por
+  // documento — a nota, com o valor cheio. Ligando isto, o sistema volta a gerar
+  // as linhas de tributo (só use se o arquivo fiscal vier sem os impostos).
+  gerarTributos?: boolean
+  // Move os lançamentos do dia 1º para o dia 2 (autorizado pelo Alberto).
+  ajustarPrimeiroDia?: boolean
+}
+
 export function montarLancamentos(
   documentos: DocumentoFiscal[],
   regras: Record<string, RegraCfop>,
+  opcoes: OpcoesIntegracao = {},
 ): { lancamentos: LancamentoContabil[]; semRegra: Map<string, number> } {
   const lancamentos: LancamentoContabil[] = []
   const semRegra = new Map<string, number>()
+  // Padrão: NÃO gera tributos (já vieram do fiscal) e ajusta o dia 1º para o dia 2.
+  const gerarTributos = opcoes.gerarTributos ?? false
+  const moverDia1 = opcoes.ajustarPrimeiroDia ?? true
 
   for (const d of documentos) {
     const cfop = d.cfop ?? ''
     const regra = regras[cfop]
+    // Dia 1º → dia 2 do mesmo mês, quando autorizado.
+    const dataDoc = moverDia1 ? ajustarPrimeiroDia(d.data) : d.data
 
     if (!regra || !regra.debito || !regra.credito) {
       semRegra.set(cfop || '(sem CFOP)', (semRegra.get(cfop || '(sem CFOP)') ?? 0) + 1)
       lancamentos.push({
-        data: d.data,
+        data: dataDoc,
         debito: regra?.debito ?? '',
         credito: regra?.credito ?? '',
         valor: d.valor,
@@ -479,9 +512,11 @@ export function montarLancamentos(
       regra.historico || CFOP_CONHECIDOS[cfop] || regra.descricao || 'Lançamento fiscal'
     const complemento = `${descricao} - ${referencia}`
 
-    // 1) Lançamento principal, com o valor cheio do documento.
+    // UMA LINHA POR DOCUMENTO — é o padrão da integração contábil, porque os
+    // impostos já foram tratados no fiscal (PIS 1,65%, COFINS 7,60% etc.). Gerar
+    // imposto aqui de novo duplicaria o lançamento.
     lancamentos.push({
-      data: d.data,
+      data: dataDoc,
       debito: regra.debito,
       credito: regra.credito,
       valor: d.valor,
@@ -492,9 +527,9 @@ export function montarLancamentos(
       linhaFiscal: d.linha,
     })
 
-    // 2) Uma linha por TRIBUTO configurado, calculada sobre o valor do documento.
-    //    É o que faz a mesma nota aparecer mais de uma vez, como no arquivo real:
-    //    a nota e a linha de PIS/COFINS/ICMS em contas próprias.
+    // Só gera linha de tributo se for pedido explicitamente (arquivo fiscal que
+    // veio sem os impostos destacados).
+    if (!gerarTributos) continue
     for (const t of regra.tributos ?? []) {
       if (!t.aliquota || t.aliquota <= 0) continue
       if (!t.debito || !t.credito) continue
@@ -511,7 +546,7 @@ export function montarLancamentos(
                 ? 'IPI Sobre Compras'
                 : 'ISS Sobre Serviços'
       lancamentos.push({
-        data: d.data,
+        data: dataDoc,
         debito: t.debito,
         credito: t.credito,
         valor: valorTributo,

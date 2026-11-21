@@ -589,6 +589,11 @@ export default function EscritaFiscal() {
                     </table>
                   )}
 
+                  <p className="mt-1 rounded bg-emerald-50 px-1.5 py-1 text-[9px] text-emerald-900">
+                    <strong>Não é necessário preencher</strong> na integração normal: os impostos
+                    (PIS 1,65%, COFINS 7,60%) já foram tratados no fiscal. Aqui só se o arquivo
+                    fiscal vier <em>sem</em> os impostos destacados.
+                  </p>
                   <div className="mt-1 flex flex-wrap items-end gap-1.5">
                     <div>
                       <Label className="text-[9px] uppercase text-slate-500">Tributo</Label>
