@@ -219,10 +219,27 @@ export function calcularRazao(
 
     const contraTxt = ehDebito ? f.credito : f.debito
     const contraNum = Number(contraTxt)
+
+    // HISTÓRICO no razão.
+    //
+    // O histórico padrão é o CÓDIGO FIXO 9996 (definição do Alberto) e o texto
+    // descritivo está no Complemento. Mostrar só "9996" deixava a linha sem sentido.
+    // Regra: mostra o código e o texto, sem repetir quando o texto já começa por ele.
+    // Ex.: "9996 — Custo com Compra de Comb.Lubrificantes - NFe Nro 404395 de POSTO..."
+    const texto = (f.complemento ?? '').trim()
+    const codigo = (f.historico ?? '').trim()
+    const partes = [codigo, texto].filter((p) => p !== '')
+    const historicoMontado =
+      partes.length === 0
+        ? '[Nota fiscal]'
+        : partes.length === 1
+          ? `[Nota fiscal] ${partes[0]}`
+          : `[Nota fiscal] ${codigo} — ${texto}`
+
     brutas.push({
       data: f.data,
       contra: Number.isFinite(contraNum) && contraNum > 0 ? Math.trunc(contraNum) : null,
-      historico: `[Nota fiscal] ${f.historico}${f.complemento ? ` — ${f.complemento}` : ''}`,
+      historico: historicoMontado,
       documento: null,
       complemento: f.complemento,
       empresa: null,

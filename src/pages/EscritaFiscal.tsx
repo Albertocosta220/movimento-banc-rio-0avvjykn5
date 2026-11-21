@@ -200,11 +200,22 @@ export default function EscritaFiscal() {
     try {
       // Contas resolvidas por linha do arquivo. É o que permite RECONSTRUIR o livro
       // fiscal ao reabrir o sistema, sem depender da tela nem da planilha.
-      const contasPorLinha = new Map<number, { debito: string; credito: string }>()
+      const contasPorLinha = new Map<
+        number,
+        { debito: string; credito: string; historico: string; complemento: string }
+      >()
       for (const l of montado.lancamentos) {
         if (l.problema) continue
         if (!contasPorLinha.has(l.linhaFiscal)) {
-          contasPorLinha.set(l.linhaFiscal, { debito: l.debito, credito: l.credito })
+          contasPorLinha.set(l.linhaFiscal, {
+            debito: l.debito,
+            credito: l.credito,
+            // O TEXTO também precisa ser gravado: o histórico é o código fixo 9996 e
+            // a descrição vive no Complemento. Sem gravar os dois, o razão mostrava
+            // só "9996" e não se sabia do que se tratava.
+            historico: l.historico,
+            complemento: l.complemento,
+          })
         }
       }
 
@@ -240,6 +251,9 @@ export default function EscritaFiscal() {
         // conseguiria ser reconstruído ao reabrir — e os saldos voltariam a zero.
         debito: contasPorLinha.get(d.linha)?.debito ?? null,
         credito: contasPorLinha.get(d.linha)?.credito ?? null,
+        // Histórico (o 9996 fixo) e o texto descritivo, gravados no documento.
+        historico: contasPorLinha.get(d.linha)?.historico ?? null,
+        complemento: contasPorLinha.get(d.linha)?.complemento ?? null,
         // Campos comparáveis + hash: é assim que a conferência sabe o que mudou
         // no arquivo desde a última importação.
         campos: {

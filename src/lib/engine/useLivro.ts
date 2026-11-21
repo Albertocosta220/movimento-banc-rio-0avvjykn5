@@ -88,7 +88,7 @@ function paraDocumentoFiscal(d: DocumentoSalvo): DocumentoFiscal {
     // sem regra ligada, o documento ficava fora. Agora as contas gravadas voltam.
     debito: d.debito ?? null,
     credito: d.credito ?? null,
-    historico: null,
+    historico: d.historico ?? null,
     complemento: d.complemento ?? null,
     numeroLancamento: null,
     icms: d.impostos.icms,

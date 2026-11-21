@@ -57,6 +57,15 @@ export interface DocumentoSalvo {
   // poder ser reconstruído ao reabrir o sistema, sem depender da tela.
   debito?: string | null
   credito?: string | null
+  // TEXTO do lançamento, gravado junto.
+  //
+  // Por que isto é necessário: o histórico padrão é o código fixo 9996 (definição do
+  // Alberto), e o texto descritivo vai no Complemento. Sem gravar esses dois no
+  // documento, o razão mostrava só "9996" — sem saber do que se tratava. Agora o
+  // razão exibe: "9996 — Custo com Compra de Comb.Lubrificantes ... NFe Nro 404395 de
+  // POSTO RIO NEGRO".
+  historico?: string | null
+  complemento?: string | null
 }
 
 // ---------- persistência ----------
