@@ -601,6 +601,16 @@
      • a linha de total (tfoot) se repete no fim de cada folha.
    ============================================================================ */
 @media print {
+  /* ===== HORIZONTAL POR PADRÃO E COMPACTO =====
+     O relatório tem muitas colunas; em A4 retrato a tabela estourava a largura e
+     metade do conteúdo era cortada. A4 paisagem, margem mínima e fonte compacta
+     fazem o relatório caber inteiro na folha.
+
+     IMPORTANTE: aqui NÃO existe regra @page. Ela é injetada em tempo de execução por
+     src/lib/imprimir.ts, porque precisa mudar quando ele escolhe Vertical ou
+     Horizontal. Uma regra @page fixa aqui venceria a escolha do usuário e é
+     exatamente por isso que o botão "não funcionava". */
+
   /* Zera cor de fundo em tudo: sem tarja, sem degradê, sem sombra. */
   *,
   *::before,
@@ -660,9 +670,15 @@
 
   /* Tabela de relatório: borda fina, sem zebra, cabeçalho repetido. */
   table {
+    /* A largura mínima das telas (min-w-[1280px], min-w-[820px]…) é o que cortava
+       o papel: ela força a tabela a ser mais larga que a folha. No impresso a
+       tabela ocupa 100% e não tem largura mínima. */
     width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     border-collapse: collapse !important;
-    font-size: 7.5pt !important;
+    table-layout: auto !important;
+    font-size: 6.2pt !important;
     page-break-inside: auto;
   }
 
@@ -681,21 +697,26 @@
 
   th,
   td {
-    border-bottom: 0.4pt solid #bbb !important;
-    padding: 1.6pt 3pt !important;
+    border-bottom: 0.3pt solid #bbb !important;
+    padding: 0.9pt 1.6pt !important;
     background: #fff !important;
     color: #000 !important;
     vertical-align: top;
     font-weight: normal;
     font-variant-numeric: tabular-nums;
+    font-size: 6.2pt !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
   }
 
   th {
-    border-bottom: 0.9pt solid #000 !important;
+    border-bottom: 0.7pt solid #000 !important;
     font-weight: bold !important;
     text-transform: none !important;
     letter-spacing: 0 !important;
-    font-size: 7.5pt !important;
+    font-size: 6pt !important;
+    padding: 1.2pt 1.6pt !important;
   }
 
   /* Cabeçalhos de grupo da tela (h1, h2) como títulos de papel. */
@@ -749,6 +770,34 @@
   a {
     text-decoration: none !important;
     color: #000 !important;
+  }
+
+  /* ===== NEUTRALIZA AS LARGURAS MÍNIMAS DAS TELAS =====
+     Esta é a correção principal do "não cabe nem metade da página". As telas usam
+     min-w-[1280px], min-w-[820px] e semelhantes para não apertar a tela do
+     computador. No papel, essa largura mínima força a tabela a ser mais larga que o
+     A4 e o navegador corta ou reduz brutalmente. Aqui todas são zeradas. */
+  [class*='min-w-'] {
+    min-width: 0 !important;
+  }
+
+  /* Colunas estreitas: código, reduzida, data, tipo e natureza não precisam de
+     espaço para quebrar linha. Só descrição e histórico podem crescer. */
+  .tabela-sistema td,
+  .tabela-sistema th {
+    white-space: normal !important;
+  }
+
+  /* Truncamento (truncate / max-w-[...px]) deixa de cortar no papel: o texto
+     quebra em linha em vez de virar reticências. */
+  .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  [class*='max-w-['] {
+    max-width: none !important;
   }
 
   /* Evita uma folha em branco sobrando no fim. */

@@ -1,34 +1,33 @@
-// IMPRESSÃO / PDF DOS RELATÓRIOS
+// IMPRESSÃO / PDF DOS RELATÓRIOS — ORIENTAÇÃO REAL
 //
 // Pedido do Alberto: "montar relatório em PDF para todos os relatórios — Razão,
 // Balancete, DRE — com opção Vertical ou Horizontal, impressão limpa sem tarjas,
-// cores fortes, apenas relatório texto padrão."
+// cores fortes, apenas relatório texto padrão." Depois: "a impressão tem que sair na
+// horizontal e compactar, porque não está cabendo nem metade da página". E então:
+// "o ajuste da tela na visualização horizontal e vertical também não está funcionando
+// — corrigir e testar antes".
 //
-// COMO FUNCIONA
-//   • A impressão usa o próprio navegador (Ctrl+P → Salvar como PDF). É o caminho que
-//     dá texto vetorial, selecionável e pesquisável, e não uma imagem do relatório.
-//   • A ORIENTAÇÃO é aplicada injetando uma regra @page antes de imprimir:
-//       retrato  → @page { size: A4 portrait }
-//       paisagem → @page { size: A4 landscape }
-//     O balancete e o razão têm muitas colunas, então a paisagem é o padrão deles.
-//   • O NOME DO ARQUIVO sai do título: o navegador usa document.title como nome
-//     sugerido do PDF. Trocamos o título só durante a impressão e restauramos depois.
-//   • O visual limpo (fundo branco, texto preto, sem tarjas, sem sombras, sem cor)
-//     está no CSS, em @media print — assim vale para TODAS as telas de relatório sem
-//     precisar mexer em cada uma.
+// POR QUE O BOTÃO NÃO FUNCIONAVA
+// Havia uma regra `@page { size: A4 landscape }` fixa no main.css. Ela vencia a regra
+// injetada em tempo de execução, então Vertical e Horizontal davam no mesmo. A regra
+// fixa foi removida do CSS: agora `@page` existe SÓ aqui, e é reescrita a cada troca.
 //
-// O que NÃO é feito aqui: não geramos o PDF no servidor nem no navegador por
-// biblioteca. Imprimir pelo navegador é mais fiel ao que está na tela, mantém o texto
-// selecionável e não depende de fonte embutida.
+// COMO FUNCIONA AGORA
+//   1. a orientação escolhida é aplicada IMEDIATAMENTE (não só ao clicar em PDF):
+//      assim um Ctrl+P direto do navegador também sai no formato certo;
+//   2. a regra @page é reescrita com o mesmo elemento <style>, sem acumular lixo;
+//   3. o valor fica gravado e vale para todas as telas de relatório.
 
 export type Orientacao = 'retrato' | 'paisagem'
 
 const ID_ESTILO = 'estilo-impressao-relatorio'
-
-// Escolha guardada entre sessões: quem imprime o razão em paisagem não quer
-// reescolher a cada vez.
 const CHAVE_ORIENTACAO = 'movimento-impressao-orientacao'
 
+// Assinantes: a tela avisa quando a orientação muda, para os botões refletirem.
+type Ouvinte = (o: Orientacao) => void
+const ouvintes = new Set<Ouvinte>()
+
+// O padrão é HORIZONTAL: é o formato dos relatórios contábeis, com muitas colunas.
 export function lerOrientacao(): Orientacao {
   try {
     return localStorage.getItem(CHAVE_ORIENTACAO) === 'retrato' ? 'retrato' : 'paisagem'
@@ -37,24 +36,49 @@ export function lerOrientacao(): Orientacao {
   }
 }
 
+function avisar(o: Orientacao): void {
+  for (const f of ouvintes) f(o)
+}
+
 export function gravarOrientacao(o: Orientacao): void {
   try {
     localStorage.setItem(CHAVE_ORIENTACAO, o)
   } catch {
     /* ignora */
   }
+  avisar(o)
 }
 
-// Injeta (ou atualiza) a regra @page com a orientação escolhida.
-function aplicarPagina(orientacao: Orientacao): void {
+// Observa a mudança de orientação. Devolve a função para cancelar.
+export function observarOrientacao(f: Ouvinte): () => void {
+  ouvintes.add(f)
+  return () => ouvintes.delete(f)
+}
+
+// Escreve (ou reescreve) a regra @page. Chamado ao trocar a orientação e antes de
+// imprimir — nunca acumula regras, sempre substitui o conteúdo do mesmo <style>.
+export function aplicarPagina(orientacao: Orientacao): void {
   let el = document.getElementById(ID_ESTILO) as HTMLStyleElement | null
   if (!el) {
     el = document.createElement('style')
     el.id = ID_ESTILO
+    // Vai no fim do head para vencer qualquer regra de folha de estilo do bundle.
     document.head.appendChild(el)
   }
-  const tamanho = orientacao === 'paisagem' ? 'A4 landscape' : 'A4 portrait'
-  el.textContent = `@page { size: ${tamanho}; margin: 10mm 8mm; }`
+  const size = orientacao === 'paisagem' ? 'A4 landscape' : 'A4 portrait'
+  // Margem mínima: cada milímetro economizado é uma coluna a mais no papel.
+  // As duas formas abaixo são necessárias: `size` cobre o tamanho, e as margens
+  // separadas evitam que o navegador aplique a margem padrão de 1 polegada.
+  el.textContent =
+    `@page { size: ${size}; margin: 5mm 5mm 5mm 5mm; }` +
+    `@media print { html, body { margin: 0 !important; padding: 0 !important; } }`
+}
+
+// Fixa a orientação escolhida no documento atual (na abertura da tela).
+export function sincronizarOrientacao(): Orientacao {
+  const o = lerOrientacao()
+  aplicarPagina(o)
+  return o
 }
 
 // Nome do arquivo: o navegador usa document.title ao salvar em PDF.
@@ -70,27 +94,30 @@ function tituloComData(titulo: string): string {
 export function imprimirRelatorio(titulo: string, orientacao?: Orientacao): void {
   const o = orientacao ?? lerOrientacao()
   gravarOrientacao(o)
+  // Reaplica ANTES de imprimir: é isso que garante que a folha saia na orientação
+  // escolhida, mesmo que outra tela tenha mexido no estilo.
   aplicarPagina(o)
 
   const tituloOriginal = document.title
   document.title = tituloComData(titulo)
-
-  // Marca o documento: o CSS de impressão usa esta classe para saber que é
-  // impressão de relatório (e não uma impressão qualquer).
   document.documentElement.classList.add('imprimindo-relatorio')
 
+  let restaurado = false
   const restaurar = () => {
+    if (restaurado) return
+    restaurado = true
     document.title = tituloOriginal
     document.documentElement.classList.remove('imprimindo-relatorio')
     window.removeEventListener('afterprint', restaurar)
   }
   window.addEventListener('afterprint', restaurar)
 
-  // Um quadro de espera para o navegador aplicar o @page e o CSS antes de abrir.
-  window.setTimeout(() => {
-    window.print()
-    // Se o navegador não disparar afterprint (acontece em alguns casos), restaura
-    // pelo tempo: não deixa o título do sistema alterado.
-    window.setTimeout(restaurar, 1500)
-  }, 60)
+  // Espera dois quadros: o primeiro aplica o @page, o segundo garante que o layout
+  // de impressão já foi recalculado. Sem isso o Chrome às vezes usa a regra antiga.
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      window.print()
+      window.setTimeout(restaurar, 2000)
+    })
+  })
 }
