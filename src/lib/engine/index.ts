@@ -82,6 +82,23 @@ export type { Snapshot } from './snapshot'
 export { protegerAlteracoesDoSistema, resumoProtecao } from './conflito'
 export type { ProtecaoResultado, DivergenciaProtegida } from './conflito'
 export {
+  livroDoFinanceiro,
+  livroDoLote,
+  livroDoFiscal,
+  juntarLivro,
+  filtrarPeriodo,
+  filtrarOrigem,
+  somarLivro,
+  conferirLivro,
+  assinaturaLivro,
+  serieMensal,
+} from './livro'
+export type { LancamentoLivro, LivroUnificado, SaldoConta, OrigemLote } from './livro'
+export { useLivro, marcarFiscalAlterado, lerAssinaturaFiscal, somarDoLivro } from './useLivro'
+export type { AssinaturaFiscal, ResultadoLivro } from './useLivro'
+export { conferirLote, resumoConferencia, hashDocumento } from './diffLote'
+export type { ConferenciaLote, DiferencaLote, TipoDiferenca, DocumentoComparavel } from './diffLote'
+export {
   EMPRESAS,
   apelidoDe,
   pertenceAoApelido,
@@ -104,6 +121,10 @@ export {
   CFOP_VENDA,
   ANO_EXERCICIO,
   moedaBR,
+  chaveDocumento,
+  montarDocumentoSalvo,
+  hashDeCampos,
+  removerDocumentos,
 } from './fiscal'
 export type { DocumentoSalvo, Apuracao, MesApurado, Impostos } from './fiscal'
 export {

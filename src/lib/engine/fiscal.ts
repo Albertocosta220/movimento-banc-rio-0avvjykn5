@@ -30,10 +30,17 @@ export interface Impostos {
 }
 
 export interface DocumentoSalvo {
-  chave: string // exercício|número|cfop|data|valor → evita duplicar ao reimportar
+  chave: string // lote|exercício|número do lançamento → identidade do documento
   exercicio: number
-  // Lote de origem: Fiscal, Impostos, Folha de Pagamento…
+  // Lote de origem: Fiscal, Depreciação, Impostos, Folha de Pagamento…
   lote?: string
+  // Hash do conteúdo: muda quando o documento muda NO ARQUIVO.
+  hash?: string
+  // ISO de quando ele foi alterado NO SISTEMA (pela tela). Se existir, o arquivo
+  // não sobrepõe sem autorização — é o "alerta de sobreposição".
+  editadoNoSistema?: string | null
+  // Campos comparáveis, para a conferência dizer o que mudou.
+  campos?: Record<string, unknown>
   data: string | null
   numero: string | null
   cfop: string | null
@@ -46,6 +53,10 @@ export interface DocumentoSalvo {
   serie: string | null
   arquivoOrigem: string
   quando: string
+  // Contas resolvidas no momento da importação. Gravadas no documento para o livro
+  // poder ser reconstruído ao reabrir o sistema, sem depender da tela.
+  debito?: string | null
+  credito?: string | null
 }
 
 // ---------- persistência ----------
@@ -129,6 +140,121 @@ export async function contarPorExercicio(): Promise<Record<number, number>> {
     req.onerror = () => {
       db.close()
       resolve({})
+    }
+  })
+}
+
+// Identidade do documento = LOTE + EXERCÍCIO + número do lançamento. É o que
+// permite "localizar do arquivo origem": o mesmo documento no mesmo lote é o mesmo
+// registro, mesmo que mude de linha.
+export function chaveDocumento(
+  lote: string,
+  exercicio: number,
+  d: { numero: string | null; cfop: string | null; data: string | null; valor: number },
+): string {
+  const ident = d.numero || `${d.data ?? ''}#${d.cfop ?? ''}#${d.valor.toFixed(2)}`
+  return `${lote}|${exercicio}|${ident}`
+}
+
+// Monta o documento que vai ao banco, já com hash e os campos comparáveis.
+export function montarDocumentoSalvo(
+  d: {
+    data: string | null
+    numero: string | null
+    cfop: string | null
+    participante: string | null
+    valor: number
+    serie: string | null
+    especie: string | null
+    baseCalculo: number
+    icms: number
+    pis: number
+    cofins: number
+    iss: number
+    ipi: number
+    irpj: number
+    csll: number
+    debito?: string | null
+    credito?: string | null
+    complemento?: string | null
+    historico?: string | null
+  },
+  lote: string,
+  exercicio: number,
+  arquivoOrigem: string,
+): DocumentoSalvo {
+  const campos = {
+    data: d.data,
+    numero: d.numero,
+    cfop: d.cfop,
+    participante: d.participante,
+    valor: d.valor.toFixed(2),
+    debito: d.debito ?? '',
+    credito: d.credito ?? '',
+    complemento: d.complemento ?? '',
+    historico: d.historico ?? '',
+    icms: d.icms.toFixed(2),
+    pis: d.pis.toFixed(2),
+    cofins: d.cofins.toFixed(2),
+  }
+  return {
+    chave: chaveDocumento(lote, exercicio, d),
+    exercicio,
+    lote,
+    data: d.data,
+    numero: d.numero,
+    cfop: d.cfop,
+    participante: d.participante,
+    valor: d.valor,
+    saida: ehSaida(d.cfop),
+    impostos: {
+      icms: d.icms,
+      pis: d.pis,
+      cofins: d.cofins,
+      iss: d.iss,
+      ipi: d.ipi,
+      irpj: d.irpj,
+      csll: d.csll,
+    },
+    baseCalculo: d.baseCalculo,
+    especie: d.especie,
+    serie: d.serie,
+    arquivoOrigem,
+    quando: new Date().toISOString(),
+    campos,
+    hash: hashDeCampos(campos),
+  }
+}
+
+// Hash do conteúdo (FNV-1a): muda quando o documento muda NO ARQUIVO.
+export function hashDeCampos(campos: Record<string, unknown>): string {
+  const s = Object.keys(campos)
+    .sort()
+    .map((k) => `${k}=${campos[k] === null || campos[k] === undefined ? '' : String(campos[k])}`)
+    .join('\u0001')
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(16).padStart(8, '0')
+}
+
+// Remove documentos (fisicamente) — usado quando o arquivo não traz mais o item.
+export async function removerDocumentos(chaves: string[]): Promise<void> {
+  if (chaves.length === 0) return
+  const db = await abrir()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([LOJA], 'readwrite')
+    const loja = tx.objectStore(LOJA)
+    for (const c of chaves) loja.delete(c)
+    tx.oncomplete = () => {
+      db.close()
+      resolve()
+    }
+    tx.onerror = () => {
+      db.close()
+      reject(tx.error ?? new Error('Falha ao remover documentos'))
     }
   })
 }

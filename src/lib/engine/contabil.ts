@@ -17,6 +17,13 @@
 // balanço de encerramento do exercício anterior.
 import type { EstadoApp, Decisao } from './estado'
 import { bdResolvida } from './aplicar'
+import type { LancamentoLivro } from './livro'
+
+// Os cálculos recebem o LIVRO UNIFICADO (todos os lotes). `livro` é opcional para
+// não quebrar chamadas antigas: sem ele, soma só o movimento bancário.
+export interface FonteCalculo {
+  livro?: LancamentoLivro[]
+}
 
 export interface Periodo {
   de: string // aaaa-mm-dd (vazio = sem limite)
@@ -168,6 +175,8 @@ export interface Movimento {
   movimentos: number
 }
 
+// Soma o movimento de UM lote (o Financeiro da planilha). Mantido para quem precisa
+// só dele; os relatórios usam `somarLivroDe` abaixo, que soma TODOS os lotes.
 export function somarMovimento(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
@@ -218,6 +227,53 @@ export function somarMovimento(
   return { porCodigo, total, lancamentos: n }
 }
 
+// Soma o LIVRO UNIFICADO (Financeiro + Fiscal + qualquer lote futuro), já filtrado
+// pelo período, e devolve o mesmo formato que os relatórios esperam.
+//
+// É esta função que faz os saldos mudarem quando qualquer arquivo é importado.
+export function somarLivroDe(
+  estado: EstadoApp,
+  livro: LancamentoLivro[],
+  periodo?: Periodo,
+): { porCodigo: Map<string, Movimento>; total: Movimento; lancamentos: number } {
+  const porReduzida = mapaReduzida(estado)
+  const porCodigo = new Map<string, Movimento>()
+  const total: Movimento = { debito: 0, credito: 0, movimentos: 0 }
+  const de = periodo?.de?.trim() || null
+  const ate = periodo?.ate?.trim() || null
+
+  const soma = (codigo: string | undefined, valor: number, lado: 'd' | 'c') => {
+    if (!codigo) return
+    let m = porCodigo.get(codigo)
+    if (!m) {
+      m = { debito: 0, credito: 0, movimentos: 0 }
+      porCodigo.set(codigo, m)
+    }
+    if (lado === 'd') m.debito += valor
+    else m.credito += valor
+    m.movimentos++
+  }
+
+  let n = 0
+  for (const l of livro) {
+    if (de && (!l.data || l.data < de)) continue
+    if (ate && (!l.data || l.data > ate)) continue
+    n++
+    total.movimentos++
+
+    if (l.debito !== null) {
+      soma(porReduzida.get(l.debito), l.valor, 'd')
+      total.debito += l.valor
+    }
+    if (l.credito !== null) {
+      soma(porReduzida.get(l.credito), l.valor, 'c')
+      total.credito += l.valor
+    }
+  }
+
+  return { porCodigo, total, lancamentos: n }
+}
+
 export function acumular(
   arvore: Map<string, ContaArvore>,
   porCodigo: Map<string, Movimento>,
@@ -256,9 +312,14 @@ export function calcularBalancete(
   decisoes: Record<string, Decisao>,
   periodo?: Periodo,
   incluirSinteticas = true,
+  livro?: LancamentoLivro[],
 ): { linhas: LinhaBalancete[]; total: Movimento; lancamentos: number } {
   const arvore = montarArvore(estado)
-  const { porCodigo, total, lancamentos } = somarMovimento(estado, decisoes, periodo)
+  // Com o livro, soma TODOS os lotes (Financeiro + Fiscal). Sem ele, só o
+  // movimento bancário — comportamento antigo, preservado.
+  const { porCodigo, total, lancamentos } = livro
+    ? somarLivroDe(estado, livro, periodo)
+    : somarMovimento(estado, decisoes, periodo)
   const acumulado = acumular(arvore, porCodigo)
 
   const out: LinhaBalancete[] = []
@@ -301,9 +362,12 @@ export function calcularDre(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
   periodo?: Periodo,
+  livro?: LancamentoLivro[],
 ): { linhas: LinhaDre[]; total: Movimento; lancamentos: number } {
   const arvore = montarArvore(estado)
-  const { porCodigo, total, lancamentos } = somarMovimento(estado, decisoes, periodo)
+  const { porCodigo, total, lancamentos } = livro
+    ? somarLivroDe(estado, livro, periodo)
+    : somarMovimento(estado, decisoes, periodo)
   const acumulado = acumular(arvore, porCodigo)
 
   const out: LinhaDre[] = []
@@ -418,6 +482,7 @@ export function somarMovimentoPorMes(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
   ano?: number,
+  livro?: LancamentoLivro[],
 ): { porCodigoMes: Map<string, Movimento[]>; totaisMes: Movimento[] } {
   const porReduzida = mapaReduzida(estado)
   const porCodigoMes = new Map<string, Movimento[]>()
@@ -430,6 +495,37 @@ export function somarMovimentoPorMes(
   const vazio = (): Movimento[] =>
     Array.from({ length: 12 }, () => ({ debito: 0, credito: 0, movimentos: 0 }))
 
+  const tocar = (codigo: string | undefined, lado: 'd' | 'c', valor: number, mi: number) => {
+    if (!codigo) return
+    let arr = porCodigoMes.get(codigo)
+    if (!arr) {
+      arr = vazio()
+      porCodigoMes.set(codigo, arr)
+    }
+    if (lado === 'd') {
+      arr[mi].debito += valor
+      totaisMes[mi].debito += valor
+    } else {
+      arr[mi].credito += valor
+      totaisMes[mi].credito += valor
+    }
+    arr[mi].movimentos++
+    totaisMes[mi].movimentos++
+  }
+
+  // COM LIVRO: soma todos os lotes (Financeiro + Fiscal + futuros).
+  if (livro) {
+    for (const l of livro) {
+      if (!l.data) continue
+      if (ano && Number(l.data.slice(0, 4)) !== ano) continue
+      const mi = Number(l.data.slice(5, 7)) - 1
+      if (!Number.isFinite(mi) || mi < 0 || mi > 11) continue
+      if (l.debito !== null) tocar(porReduzida.get(l.debito), 'd', l.valor, mi)
+      if (l.credito !== null) tocar(porReduzida.get(l.credito), 'c', l.valor, mi)
+    }
+    return { porCodigoMes, totaisMes }
+  }
+
   for (const l of bdResolvida(estado, decisoes)) {
     if (!l.dt) continue
     if (ano && Number(l.dt.slice(0, 4)) !== ano) continue
@@ -440,26 +536,8 @@ export function somarMovimentoPorMes(
     const ad = l.ad ? Math.trunc(Number(l.ad)) : null
     const ae = l.ae ? Math.trunc(Number(l.ae)) : null
 
-    const tocar = (codigo: string | undefined, lado: 'd' | 'c') => {
-      if (!codigo) return
-      let arr = porCodigoMes.get(codigo)
-      if (!arr) {
-        arr = vazio()
-        porCodigoMes.set(codigo, arr)
-      }
-      if (lado === 'd') {
-        arr[mi].debito += valor
-        totaisMes[mi].debito += valor
-      } else {
-        arr[mi].credito += valor
-        totaisMes[mi].credito += valor
-      }
-      arr[mi].movimentos++
-      totaisMes[mi].movimentos++
-    }
-
-    if (ad && ad > 0) tocar(porReduzida.get(ad), 'd')
-    if (ae && ae > 0) tocar(porReduzida.get(ae), 'c')
+    if (ad && ad > 0) tocar(porReduzida.get(ad), 'd', valor, mi)
+    if (ae && ae > 0) tocar(porReduzida.get(ae), 'c', valor, mi)
   }
 
   return { porCodigoMes, totaisMes }
@@ -472,10 +550,11 @@ export function calcularBalanceteMensal(
   ano?: number,
   saldoInicial?: SaldoInicial,
   incluirSinteticas = true,
+  livro?: LancamentoLivro[],
 ): { linhas: LinhaBalanceteMensal[]; totaisMes: Movimento[]; lancamentos: number } {
   const arvore = montarArvore(estado)
   const mapaRed = mapaReduzida(estado)
-  const { porCodigoMes, totaisMes } = somarMovimentoPorMes(estado, decisoes, ano)
+  const { porCodigoMes, totaisMes } = somarMovimentoPorMes(estado, decisoes, ano, livro)
 
   // acumula por mês, subindo a hierarquia
   const acumulado = new Map<string, Movimento[]>()

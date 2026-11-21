@@ -58,7 +58,14 @@ import {
   gravarLote,
   seloDeLote,
   nomeComLote,
+  marcarFiscalAlterado,
+  carregarDocumentos,
+  conferirLote,
+  hashDeCampos,
+  removerDocumentos,
+  resumoConferencia,
   type LoteConfig,
+  type ConferenciaLote,
 } from '@/lib/engine'
 
 function dataBR(iso: string | null): string {
@@ -106,6 +113,10 @@ export default function EscritaFiscal() {
   const [novoLote, setNovoLote] = useState('')
   const [novoLoteDesc, setNovoLoteDesc] = useState('')
   const [mostrarNovoLote, setMostrarNovoLote] = useState(false)
+  // Conferência da importação: novos, alterados, removidos e conflitos.
+  const [conferencia, setConferencia] = useState<ConferenciaLote | null>(null)
+  // Autorização explícita para sobrepor o que foi alterado no sistema.
+  const [confirmadoSobrepor, setConfirmadoSobrepor] = useState(false)
 
   const montado = useMemo(() => {
     if (!arquivo) return null
@@ -187,10 +198,22 @@ export default function EscritaFiscal() {
     if (!arquivo) return
     setSalvando(true)
     try {
+      // Contas resolvidas por linha do arquivo. É o que permite RECONSTRUIR o livro
+      // fiscal ao reabrir o sistema, sem depender da tela nem da planilha.
+      const contasPorLinha = new Map<number, { debito: string; credito: string }>()
+      for (const l of montado.lancamentos) {
+        if (l.problema) continue
+        if (!contasPorLinha.has(l.linhaFiscal)) {
+          contasPorLinha.set(l.linhaFiscal, { debito: l.debito, credito: l.credito })
+        }
+      }
+
       const docs = arquivo.documentos.map((d) => ({
-        chave: [exercicio, d.numero ?? '', d.cfop ?? '', d.data ?? '', d.valor.toFixed(2)].join(
-          '|',
-        ),
+        // Identidade presa ao LOTE + EXERCÍCIO + número: é o que permite
+        // "localizar do arquivo origem" e reconhecer o mesmo documento.
+        chave: `${lote}|${exercicio}|${
+          d.numero ?? `${d.data ?? ''}#${d.cfop ?? ''}#${d.valor.toFixed(2)}`
+        }`,
         exercicio,
         data: d.data,
         numero: d.numero,
@@ -213,11 +236,77 @@ export default function EscritaFiscal() {
         arquivoOrigem: arquivo.nomeArquivo,
         quando: new Date().toISOString(),
         lote,
+        // As contas ficam GRAVADAS no documento. Sem isto, o livro fiscal não
+        // conseguiria ser reconstruído ao reabrir — e os saldos voltariam a zero.
+        debito: contasPorLinha.get(d.linha)?.debito ?? null,
+        credito: contasPorLinha.get(d.linha)?.credito ?? null,
+        // Campos comparáveis + hash: é assim que a conferência sabe o que mudou
+        // no arquivo desde a última importação.
+        campos: {
+          data: d.data,
+          numero: d.numero,
+          cfop: d.cfop,
+          participante: d.participante,
+          valor: d.valor.toFixed(2),
+          debito: contasPorLinha.get(d.linha)?.debito ?? '',
+          credito: contasPorLinha.get(d.linha)?.credito ?? '',
+          complemento: d.complemento ?? '',
+        },
       }))
-      const total = await salvarDocumentos(docs)
+      const docsComHash = docs.map((d) => ({ ...d, hash: hashDeCampos(d.campos ?? {}) }))
+
+      // CONFERÊNCIA POR ORIGEM: compara com o que já existe NESTE lote. Se houver
+      // documento alterado no sistema, não sobrepõe sem a autorização dele.
+      const existentes = (await carregarDocumentos(exercicio)).filter(
+        (x) => (x.lote || 'Fiscal') === lote,
+      )
+      const conf = conferirLote(
+        lote,
+        docsComHash.map((d) => ({
+          chave: d.chave,
+          hash: d.hash ?? '',
+          rotulo: d.numero ?? d.chave,
+          valor: d.valor,
+          data: d.data,
+          campos: d.campos,
+        })),
+        existentes.map((d) => ({
+          chave: d.chave,
+          hash: d.hash ?? '',
+          rotulo: d.numero ?? d.chave,
+          valor: d.valor,
+          data: d.data,
+          editadoNoSistema: d.editadoNoSistema ?? null,
+          campos: d.campos,
+        })),
+      )
+      setConferencia(conf)
+
+      if (conf.precisaDecisao && !confirmadoSobrepor) {
+        toast.warning(
+          `${conf.conflitos.length} documentos foram alterados no sistema. Confirme se posso sobrepor.`,
+        )
+        return
+      }
+
+      // Remove do banco os documentos que não estão mais no arquivo (origem única:
+      // só mexe no lote que está sendo importado).
+      const remover = conf.removidos
+        .filter((r) => !conf.conflitos.some((c) => c.chave === r.chave))
+        .map((r) => r.chave)
+      if (remover.length > 0) await removerDocumentos(remover)
+
+      const total = await salvarDocumentos(docsComHash)
       setGravados(total)
+      setConfirmadoSobrepor(false)
+
+      // SINAL DE RECÁLCULO: avisa que houve importação nova. Todas as telas que
+      // leem o livro (balancete, DRE, razão, balanço, dashboard) se atualizam
+      // sozinhas a partir daqui — inclusive as abertas em outra aba.
+      const valorGravado = docs.reduce((a, d) => a + d.valor, 0)
+      await marcarFiscalAlterado(total, docs.length, valorGravado)
       toast.success(
-        `${docs.length} documentos gravados no exercício ${exercicio} (total no banco: ${total})`,
+        `${docs.length} documentos gravados no lote "${lote}" (total no banco: ${total})`,
       )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não consegui gravar no banco')
@@ -862,6 +951,82 @@ export default function EscritaFiscal() {
                 Leiaute: Data · Conta Debito · Conta Credito · Valor · Historico · Complemento
               </p>
             </footer>
+
+            {/* CONFERÊNCIA DA IMPORTAÇÃO POR ORIGEM */}
+            {conferencia && (
+              <div className="border-t border-slate-200 bg-slate-50 px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  Conferência do lote {conferencia.lote} — {resumoConferencia(conferencia)}
+                </p>
+
+                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">
+                    {conferencia.novos.length} novos
+                  </span>
+                  <span className="rounded bg-sky-100 px-1.5 py-0.5 font-semibold text-sky-800">
+                    {conferencia.alterados.length} alterados no arquivo
+                  </span>
+                  <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">
+                    {conferencia.removidos.length} removidos
+                  </span>
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">
+                    {conferencia.iguais} iguais
+                  </span>
+                  {conferencia.conflitos.length > 0 && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
+                      <AlertTriangle className="mr-1 inline h-2.5 w-2.5" />
+                      {conferencia.conflitos.length} alterados NO SISTEMA
+                    </span>
+                  )}
+                </div>
+
+                {/* ALERTA DE SOBREPOSIÇÃO */}
+                {conferencia.conflitos.length > 0 && (
+                  <div className="mt-1.5 rounded border border-amber-300 bg-amber-50 p-2">
+                    <p className="text-[10.5px] font-semibold text-amber-900">
+                      {conferencia.conflitos.length} documento(s) desta origem foram alterados no
+                      sistema e também mudaram no arquivo.
+                    </p>
+                    <p className="text-[9.5px] text-amber-800">
+                      Posso sobrepor com o do arquivo, ou mantenho o que você ajustou?
+                    </p>
+                    <ul className="mt-1 max-h-[80px] overflow-auto text-[9.5px] text-amber-900">
+                      {conferencia.conflitos.slice(0, 12).map((c) => (
+                        <li key={c.chave} className="truncate">
+                          <strong>{c.rotulo}</strong> · arquivo {c.valor.toFixed(2)} · sistema{' '}
+                          {(c.valorAntigo ?? 0).toFixed(2)}
+                          {c.camposMudados?.length ? ` · ${c.camposMudados.join(', ')}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <Button
+                        size="sm"
+                        className="h-6 bg-amber-600 text-[10px] text-white hover:bg-amber-700"
+                        onClick={() => {
+                          setConfirmadoSobrepor(true)
+                          void gravarNoBanco()
+                        }}
+                      >
+                        Sobrepõe com o arquivo
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 text-[10px]"
+                        onClick={() => {
+                          setConferencia(null)
+                          setConfirmadoSobrepor(false)
+                          toast.info('Mantive os valores do sistema. Nada foi sobreposto.')
+                        }}
+                      >
+                        Mantém os do sistema
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           <p className="mt-1.5 text-center text-[9px] text-slate-400">
