@@ -1,0 +1,575 @@
+// ESCRITA FISCAL → CONTÁBIL (leiaute Contmatic Phoenix)
+//
+// Fluxo em três passos:
+//   1. IMPORTAR o arquivo da escrita fiscal (XLSX, XLS, CSV ou TXT). O sistema
+//      reconhece as colunas (data, número, CFOP, participante, valor) e mostra o
+//      que encontrou — inclusive as colunas que não reconheceu.
+//   2. LIGAR cada CFOP às contas de DÉBITO e CRÉDITO, com o histórico padrão. A
+//      ligação fica guardada e vale para as próximas importações.
+//   3. GERAR o arquivo no leiaute contábil do Phoenix, com as colunas que ele
+//      documenta: Data · Conta Debito · Conta Credito · Valor · Historico ·
+//      Complemento. Sai em XLSX (o Phoenix importa direto) ou TXT com "|".
+//
+// Por que a ligação por CFOP: a conta de cada nota depende da natureza da operação
+// (CFOP) e da política contábil da empresa. O sistema não adivinha isso — ele mostra
+// os CFOPs que existem no arquivo e deixa você decidir uma vez.
+import { useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  FileUp,
+  ListTree,
+  Save,
+  Search,
+  Upload,
+} from 'lucide-react'
+import { useApp } from '@/lib/engine'
+import {
+  lerEscritaFiscal,
+  montarLancamentos,
+  lerRegrasCfop,
+  gravarRegrasCfop,
+  CFOP_CONHECIDOS,
+  gerarXlsxPhoenix,
+  gerarTxtPhoenix,
+  type ArquivoFiscal,
+  type RegraCfop,
+} from '@/lib/engine/escritaFiscal'
+import { Cabecalho, Indicador } from '@/components/Padrao'
+import { baixarBlob } from '@/lib/engine'
+
+function dataBR(iso: string | null): string {
+  if (!iso) return '—'
+  const [a, m, d] = iso.split('-')
+  return d && m && a ? `${d}/${m}/${a}` : iso
+}
+
+function moeda(v: number, decimais = 2): string {
+  return v.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimais,
+    maximumFractionDigits: decimais,
+  })
+}
+
+export default function EscritaFiscal() {
+  const { estado } = useApp()
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const [arquivo, setArquivo] = useState<ArquivoFiscal | null>(null)
+  const [lendo, setLendo] = useState(false)
+  const [regras, setRegras] = useState<Record<string, RegraCfop>>(() => lerRegrasCfop())
+  const [cfopEditando, setCfopEditando] = useState<string | null>(null)
+  const [debito, setDebito] = useState('')
+  const [credito, setCredito] = useState('')
+  const [historico, setHistorico] = useState('')
+  const [busca, setBusca] = useState('')
+  const [mostrarSemRegra, setMostrarSemRegra] = useState(true)
+
+  const montado = useMemo(() => {
+    if (!arquivo) return null
+    return montarLancamentos(arquivo.documentos, regras)
+  }, [arquivo, regras])
+
+  // CFOPs encontrados no arquivo, com quantidade e valor.
+  const cfops = useMemo(() => {
+    if (!arquivo) return []
+    const m = new Map<string, { cfop: string; n: number; valor: number }>()
+    for (const d of arquivo.documentos) {
+      const k = d.cfop ?? '(sem CFOP)'
+      const o = m.get(k) ?? { cfop: k, n: 0, valor: 0 }
+      o.n++
+      o.valor += d.valor
+      m.set(k, o)
+    }
+    return [...m.values()].sort((a, b) => b.valor - a.valor)
+  }, [arquivo])
+
+  async function importar(file: File): Promise<void> {
+    setLendo(true)
+    try {
+      const lido = await lerEscritaFiscal(file)
+      setArquivo(lido)
+      toast.success(
+        `${lido.documentos.length} documentos lidos${lido.descartadas ? ` (${lido.descartadas} linhas sem valor descartadas)` : ''}`,
+      )
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não consegui ler o arquivo')
+    } finally {
+      setLendo(false)
+    }
+  }
+
+  function editarCfop(cfop: string): void {
+    const r = regras[cfop]
+    setCfopEditando(cfop)
+    setDebito(r?.debito ?? '')
+    setCredito(r?.credito ?? '')
+    setHistorico(r?.historico ?? CFOP_CONHECIDOS[cfop] ?? '')
+  }
+
+  function salvarCfop(): void {
+    if (cfopEditando === null) return
+    if (!debito.trim() || !credito.trim()) {
+      toast.error('Informe a conta de débito e a de crédito.')
+      return
+    }
+    const novo: Record<string, RegraCfop> = {
+      ...regras,
+      [cfopEditando]: {
+        cfop: cfopEditando,
+        descricao: CFOP_CONHECIDOS[cfopEditando] ?? '',
+        debito: debito.trim(),
+        credito: credito.trim(),
+        historico: historico.trim() || CFOP_CONHECIDOS[cfopEditando] || '',
+      },
+    }
+    setRegras(novo)
+    gravarRegrasCfop(novo)
+    setCfopEditando(null)
+    toast.success(`CFOP ${cfopEditando} ligado às contas`)
+  }
+
+  function removerRegra(cfop: string): void {
+    const novo = { ...regras }
+    delete novo[cfop]
+    setRegras(novo)
+    gravarRegrasCfop(novo)
+    toast.success(`Regra do CFOP ${cfop} removida`)
+  }
+
+  function baixarXlsx(): void {
+    if (!montado) return
+    const validos = montado.lancamentos.filter((l) => !l.problema)
+    if (validos.length === 0) {
+      toast.error('Nenhum lançamento pronto: ligue os CFOPs às contas primeiro.')
+      return
+    }
+    baixarBlob('lancamentos-phoenix.xlsx', gerarXlsxPhoenix(validos))
+    toast.success(`${validos.length} lançamentos no leiaute do Phoenix`)
+  }
+
+  function baixarTxt(): void {
+    if (!montado) return
+    const validos = montado.lancamentos.filter((l) => !l.problema)
+    if (validos.length === 0) {
+      toast.error('Nenhum lançamento pronto: ligue os CFOPs às contas primeiro.')
+      return
+    }
+    const txt = gerarTxtPhoenix(validos)
+    baixarBlob('lancamentos-phoenix.txt', new Blob([txt], { type: 'text/plain;charset=utf-8' }))
+    toast.success(`${validos.length} lançamentos em TXT delimitado`)
+  }
+
+  const prontos = montado?.lancamentos.filter((l) => !l.problema).length ?? 0
+  const comProblema = montado ? montado.lancamentos.length - prontos : 0
+  const valorTotal = montado?.lancamentos.reduce((a, l) => a + l.valor, 0) ?? 0
+
+  const cfopsFiltrados = cfops.filter(
+    (c) =>
+      !busca.trim() ||
+      c.cfop.includes(busca.trim()) ||
+      (CFOP_CONHECIDOS[c.cfop] ?? '').toLowerCase().includes(busca.trim().toLowerCase()),
+  )
+
+  return (
+    <div className="w-full px-2 py-2">
+      <Cabecalho
+        titulo="Escrita Fiscal → Contábil"
+        descricao="Importa a escrita fiscal e gera os lançamentos no leiaute contábil do Contmatic Phoenix"
+        icone={FileUp}
+        cor="laranja"
+        acoes={
+          montado && (
+            <span className="flex gap-1.5">
+              <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={baixarXlsx}>
+                <FileSpreadsheet className="mr-1 h-3 w-3" /> Baixar XLSX (Phoenix)
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={baixarTxt}>
+                <Download className="mr-1 h-3 w-3" /> Baixar TXT
+              </Button>
+            </span>
+          )
+        }
+      />
+
+      {/* Passo 1 — importar */}
+      <Card className="mb-2">
+        <CardContent className="flex flex-wrap items-center gap-2 py-2">
+          <Button
+            size="sm"
+            className="h-8 text-[11px]"
+            onClick={() => inputRef.current?.click()}
+            disabled={lendo}
+          >
+            <Upload className="mr-1.5 h-3.5 w-3.5" />
+            {lendo ? 'Lendo…' : 'Escolher o arquivo da escrita fiscal'}
+          </Button>
+          <span className="text-[10px] text-slate-500">
+            XLSX · XLS · CSV · TXT — o sistema reconhece as colunas de data, número, CFOP,
+            participante e valor
+          </span>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv,.txt,.ods"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (f) void importar(f)
+            }}
+          />
+          {arquivo && (
+            <span className="ml-auto flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">
+              <CheckCircle2 className="h-3 w-3" />
+              {arquivo.nomeArquivo} · {arquivo.documentos.length} documentos
+            </span>
+          )}
+        </CardContent>
+      </Card>
+
+      {!arquivo && (
+        <Card>
+          <CardContent className="space-y-2 py-8 text-center">
+            <FileUp className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="text-sm text-slate-600">Importe a escrita fiscal para começar.</p>
+            <p className="mx-auto max-w-2xl text-[11px] text-slate-500">
+              O arquivo precisa ter, ao menos, uma coluna de <strong>Valor</strong>. Se tiver{' '}
+              <strong>Data</strong>, <strong>CFOP</strong>, <strong>Número</strong> e{' '}
+              <strong>Participante</strong>, o sistema usa para montar o histórico e o complemento
+              de cada lançamento.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {arquivo && montado && (
+        <>
+          {/* Indicadores */}
+          <div className="mb-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+            <Indicador
+              rotulo="Documentos"
+              valor={arquivo.documentos.length.toLocaleString('pt-BR')}
+              detalhe="linhas com valor"
+              cor="laranja"
+            />
+            <Indicador
+              rotulo="Valor total"
+              valor={moeda(valorTotal)}
+              detalhe="soma dos documentos"
+              cor="azul"
+            />
+            <Indicador
+              rotulo="Lançamentos prontos"
+              valor={prontos.toLocaleString('pt-BR')}
+              detalhe="com conta de débito e crédito"
+              cor="verde"
+            />
+            <Indicador
+              rotulo="Pendentes de regra"
+              valor={comProblema.toLocaleString('pt-BR')}
+              detalhe="CFOP sem conta ligada"
+              cor={comProblema > 0 ? 'ambar' : 'verde'}
+            />
+          </div>
+
+          {/* Avisos do que não foi reconhecido */}
+          {(arquivo.naoReconhecidas.length > 0 || arquivo.descartadas > 0) && (
+            <Card className="mb-2 border-amber-200 bg-amber-50/60">
+              <CardContent className="py-1.5 text-[10px] text-amber-900">
+                <p className="flex items-start gap-1">
+                  <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>
+                    {arquivo.descartadas > 0 && (
+                      <>
+                        <strong>{arquivo.descartadas}</strong> linhas sem valor foram
+                        descartadas.{' '}
+                      </>
+                    )}
+                    {arquivo.naoReconhecidas.length > 0 && (
+                      <>
+                        Colunas não usadas: <strong>{arquivo.naoReconhecidas.join(', ')}</strong>.
+                        Elas não entram no lançamento contábil.
+                      </>
+                    )}
+                  </span>
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Passo 2 — ligar CFOP */}
+          <section className="mb-2 rounded-lg border border-slate-200 bg-white shadow-sm">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-2 py-1.5">
+              <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <ListTree className="h-3.5 w-3.5" /> Passo 2 — ligar cada CFOP às contas
+              </h2>
+              <div className="relative">
+                <Search className="absolute left-1.5 top-1.5 h-3 w-3 text-slate-400" />
+                <Input
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="filtrar CFOP"
+                  className="h-6 w-[150px] pl-5 text-[10px]"
+                />
+              </div>
+            </header>
+
+            <div className="overflow-x-auto">
+              <table className="tabela-sistema w-full min-w-[860px] text-[10px]">
+                <thead>
+                  <tr>
+                    <th className="text-left">CFOP</th>
+                    <th className="text-left">Natureza</th>
+                    <th className="text-right">Docs</th>
+                    <th className="text-right">Valor</th>
+                    <th className="text-left">Débito</th>
+                    <th className="text-left">Crédito</th>
+                    <th className="text-left">Histórico</th>
+                    <th className="text-center"> </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cfopsFiltrados.map((c) => {
+                    const r = regras[c.cfop]
+                    const ligado = Boolean(r?.debito && r?.credito)
+                    return (
+                      <tr key={c.cfop} className={ligado ? '' : 'bg-amber-50/50'}>
+                        <td className="font-mono font-semibold text-slate-900">{c.cfop}</td>
+                        <td
+                          className="max-w-[240px] truncate text-slate-600"
+                          title={CFOP_CONHECIDOS[c.cfop] ?? ''}
+                        >
+                          {CFOP_CONHECIDOS[c.cfop] ?? '—'}
+                        </td>
+                        <td className="text-right font-mono">{c.n.toLocaleString('pt-BR')}</td>
+                        <td className="whitespace-nowrap text-right font-mono">{moeda(c.valor)}</td>
+                        <td className="font-mono text-[10px]">
+                          {r?.debito ? (
+                            <span className="rounded bg-indigo-50 px-1 text-indigo-800">
+                              {r.debito}
+                            </span>
+                          ) : (
+                            <span className="text-amber-700">—</span>
+                          )}
+                        </td>
+                        <td className="font-mono text-[10px]">
+                          {r?.credito ? (
+                            <span className="rounded bg-violet-50 px-1 text-violet-800">
+                              {r.credito}
+                            </span>
+                          ) : (
+                            <span className="text-amber-700">—</span>
+                          )}
+                        </td>
+                        <td
+                          className="max-w-[220px] truncate text-slate-600"
+                          title={r?.historico ?? ''}
+                        >
+                          {r?.historico ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap text-center">
+                          <button
+                            type="button"
+                            onClick={() => editarCfop(c.cfop)}
+                            className="text-[10px] font-medium text-blue-700 underline hover:text-blue-900"
+                          >
+                            {ligado ? 'alterar' : 'ligar contas'}
+                          </button>
+                          {ligado && (
+                            <button
+                              type="button"
+                              onClick={() => removerRegra(c.cfop)}
+                              className="ml-2 text-[10px] text-slate-400 underline hover:text-rose-600"
+                            >
+                              remover
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Editor do CFOP */}
+            {cfopEditando !== null && (
+              <div className="border-t border-slate-200 bg-slate-50 p-2">
+                <p className="mb-1.5 text-[11px] font-semibold text-slate-800">
+                  CFOP {cfopEditando}
+                  {CFOP_CONHECIDOS[cfopEditando] && (
+                    <span className="ml-1.5 font-normal text-slate-500">
+                      — {CFOP_CONHECIDOS[cfopEditando]}
+                    </span>
+                  )}
+                </p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <Label className="text-[10px] uppercase text-slate-500">Conta débito</Label>
+                    <Input
+                      value={debito}
+                      onChange={(e) => setDebito(e.target.value)}
+                      placeholder="ex.: 3500"
+                      className="h-7 w-[110px] text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[10px] uppercase text-slate-500">Conta crédito</Label>
+                    <Input
+                      value={credito}
+                      onChange={(e) => setCredito(e.target.value)}
+                      placeholder="ex.: 2050"
+                      className="h-7 w-[110px] text-[11px]"
+                    />
+                  </div>
+                  <div className="min-w-[240px] flex-1">
+                    <Label className="text-[10px] uppercase text-slate-500">Histórico padrão</Label>
+                    <Input
+                      value={historico}
+                      onChange={(e) => setHistorico(e.target.value)}
+                      placeholder={CFOP_CONHECIDOS[cfopEditando] ?? 'Histórico do lançamento'}
+                      className="h-7 text-[11px]"
+                    />
+                  </div>
+                  <Button size="sm" className="h-7 text-[10px]" onClick={salvarCfop}>
+                    <Save className="mr-1 h-3 w-3" /> Gravar regra
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    onClick={() => setCfopEditando(null)}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+                {estado && (
+                  <p className="mt-1 text-[9px] text-slate-500">
+                    Dica: as contas são as <strong>reduzidas</strong> do seu Plano de Contas —
+                    exatamente como no Contmatic.
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Passo 3 — prévia e geração */}
+          <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-2 py-1.5">
+              <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <ArrowRight className="h-3.5 w-3.5" /> Passo 3 — conferir e gerar o arquivo do
+                Phoenix
+              </h2>
+              <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={mostrarSemRegra}
+                  onChange={(e) => setMostrarSemRegra(e.target.checked)}
+                  className="h-3 w-3"
+                />
+                mostrar pendentes
+              </label>
+            </header>
+
+            <div className="max-h-[46vh] overflow-auto">
+              <table className="tabela-sistema w-full min-w-[900px] text-[10px]">
+                <thead className="sticky top-0 z-10">
+                  <tr>
+                    <th className="text-left">Data</th>
+                    <th className="text-left">Débito</th>
+                    <th className="text-left">Crédito</th>
+                    <th className="text-right">Valor</th>
+                    <th className="text-left">Histórico</th>
+                    <th className="text-left">Complemento</th>
+                    <th className="text-center">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {montado.lancamentos
+                    .filter((l) => mostrarSemRegra || !l.problema)
+                    .slice(0, 400)
+                    .map((l, i) => (
+                      <tr
+                        key={`${l.linhaFiscal}-${i}`}
+                        className={l.problema ? 'bg-amber-50/60' : ''}
+                      >
+                        <td className="whitespace-nowrap">{dataBR(l.data)}</td>
+                        <td className="font-mono">{l.debito || '—'}</td>
+                        <td className="font-mono">{l.credito || '—'}</td>
+                        <td className="whitespace-nowrap text-right font-mono font-semibold">
+                          {moeda(l.valor)}
+                        </td>
+                        <td className="max-w-[240px] truncate" title={l.historico}>
+                          {l.historico || '—'}
+                        </td>
+                        <td className="max-w-[240px] truncate text-slate-600" title={l.complemento}>
+                          {l.complemento || '—'}
+                        </td>
+                        <td className="whitespace-nowrap text-center">
+                          {l.problema ? (
+                            <span
+                              className="rounded bg-amber-100 px-1 text-[9px] text-amber-800"
+                              title={l.problema}
+                            >
+                              pendente
+                            </span>
+                          ) : (
+                            <span className="rounded bg-emerald-100 px-1 text-[9px] text-emerald-800">
+                              pronto
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            {montado.lancamentos.length > 400 && (
+              <p className="border-t border-slate-200 px-2 py-1 text-[9px] text-slate-500">
+                Mostrando os 400 primeiros de {montado.lancamentos.length.toLocaleString('pt-BR')}.
+                O arquivo gerado leva todos.
+              </p>
+            )}
+            <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50 px-2 py-1.5">
+              <Button size="sm" className="h-7 text-[10px]" onClick={baixarXlsx}>
+                <FileSpreadsheet className="mr-1 h-3 w-3" /> Gerar XLSX do Phoenix ({prontos})
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={baixarTxt}>
+                <Download className="mr-1 h-3 w-3" /> Gerar TXT delimitado
+              </Button>
+              <p className="text-[9px] text-slate-500">
+                Colunas do leiaute: Data · Conta Debito · Conta Credito · Valor · Historico ·
+                Complemento
+              </p>
+            </footer>
+          </section>
+
+          <p className="mt-1.5 text-center text-[9px] text-slate-400">
+            A ligação CFOP → contas fica guardada no navegador e é reaproveitada nas próximas
+            importações. O arquivo gerado leva apenas os lançamentos com débito e crédito definidos.
+          </p>
+        </>
+      )}
+
+      {!estado && (
+        <p className="mt-2 text-center text-[10px] text-slate-500">
+          A planilha do movimento bancário não está carregada — isso não impede usar esta aba,
+          porque os documentos vêm do arquivo que você importa aqui.{' '}
+          <Link to="/" className="underline">
+            Importar a planilha
+          </Link>
+        </p>
+      )}
+    </div>
+  )
+}

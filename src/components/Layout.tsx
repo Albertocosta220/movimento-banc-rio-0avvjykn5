@@ -16,6 +16,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  FileUp,
   HelpCircle,
   History,
   LayoutGrid,
@@ -23,7 +24,16 @@ import {
   Upload,
 } from 'lucide-react'
 
-type Cor = 'indigo' | 'esmeralda' | 'ambar' | 'azul' | 'violeta' | 'verde' | 'cinza' | 'rosa'
+type Cor =
+  | 'indigo'
+  | 'esmeralda'
+  | 'ambar'
+  | 'azul'
+  | 'violeta'
+  | 'verde'
+  | 'cinza'
+  | 'rosa'
+  | 'laranja'
 
 interface Item {
   para: string
@@ -47,6 +57,7 @@ const ATIVO: Record<Cor, string> = {
   verde: 'bg-green-600 text-white shadow-sm',
   cinza: 'bg-slate-700 text-white shadow-sm',
   rosa: 'bg-rose-600 text-white shadow-sm',
+  laranja: 'bg-orange-500 text-white shadow-sm',
 }
 
 const GRUPOS: Grupo[] = [
@@ -75,6 +86,7 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Saída',
     itens: [
+      { para: '/escrita-fiscal', rotulo: 'Escrita Fiscal', icone: FileUp, cor: 'laranja' },
       { para: '/exportar', rotulo: 'Exportar', icone: Download, cor: 'azul' },
       { para: '/historico', rotulo: 'Histórico', icone: History, cor: 'verde' },
     ],

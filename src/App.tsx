@@ -14,6 +14,7 @@ import Exportar from './pages/Exportar'
 import Dashboard from './pages/Dashboard'
 import BalanceteDre from './pages/BalanceteDre'
 import Razao from './pages/Razao'
+import EscritaFiscal from './pages/EscritaFiscal'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 
@@ -38,6 +39,7 @@ const App = () => (
             <Route path="/balancete" element={<BalanceteDre />} />
             <Route path="/dre" element={<BalanceteDre />} />
             <Route path="/razao" element={<Razao />} />
+            <Route path="/escrita-fiscal" element={<EscritaFiscal />} />
             <Route path="/historico" element={<Historico />} />
             <Route path="/revisao" element={<Revisao />} />
           </Route>

@@ -384,7 +384,7 @@ export default function Razao() {
           </header>
 
           <div className="max-h-[52vh] overflow-auto">
-            <table className="tabela-sistema w-full min-w-[900px] text-[11px]">
+            <table className="tabela-sistema w-full min-w-[1180px] text-[10px]">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Data</th>
