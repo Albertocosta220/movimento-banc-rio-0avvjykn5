@@ -115,21 +115,32 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
     return { de: `${ano}-01-01`, ate: `${ano}-12-31` }
   }, [modo, de, ate, ano])
 
+  // LIVRO ÚNICO: todos os lotes (Financeiro + Fiscal + Depreciação + …).
+  // É isto que faz o balancete mudar quando se importa qualquer arquivo.
+  const { livro } = useLivro(estado, decisoes)
+
   const balancete = useMemo(() => {
     if (!estado) return null
     if (modo === 'mensal') return null
-    return calcularBalancete(estado, decisoes, periodo, !soSinteticas)
-  }, [estado, decisoes, periodo, soSinteticas, modo])
+    return calcularBalancete(estado, decisoes, periodo, !soSinteticas, livro.lancamentos)
+  }, [estado, decisoes, periodo, soSinteticas, modo, livro.lancamentos])
 
   const mensal = useMemo(() => {
     if (!estado || modo !== 'mensal') return null
-    return calcularBalanceteMensal(estado, decisoes, Number(ano), saldoInicial, !soSinteticas)
-  }, [estado, decisoes, ano, saldoInicial, soSinteticas, modo])
+    return calcularBalanceteMensal(
+      estado,
+      decisoes,
+      Number(ano),
+      saldoInicial,
+      !soSinteticas,
+      livro.lancamentos,
+    )
+  }, [estado, decisoes, ano, saldoInicial, soSinteticas, modo, livro.lancamentos])
 
   const dre = useMemo(() => {
     if (!estado) return null
-    return calcularDre(estado, decisoes, periodo)
-  }, [estado, decisoes, periodo])
+    return calcularDre(estado, decisoes, periodo, livro.lancamentos)
+  }, [estado, decisoes, periodo, livro.lancamentos])
 
   if (!estado) {
     return (
