@@ -82,10 +82,14 @@ function paraDocumentoFiscal(d: DocumentoSalvo): DocumentoFiscal {
     valor: d.valor,
     serie: d.serie,
     especie: d.especie,
-    debito: null,
-    credito: null,
+    // ESTAS TRÊS LINHAS ERAM null E ESSA ERA A CAUSA de o Fiscal/Depreciação não
+    // somarem no balancete nem no DRE: o documento é gravado COM as contas, mas ao
+    // reconstruir o livro elas eram descartadas, o motor caía no ramo de CFOP e,
+    // sem regra ligada, o documento ficava fora. Agora as contas gravadas voltam.
+    debito: d.debito ?? null,
+    credito: d.credito ?? null,
     historico: null,
-    complemento: null,
+    complemento: d.complemento ?? null,
     numeroLancamento: null,
     icms: d.impostos.icms,
     pis: d.impostos.pis,

@@ -120,6 +120,8 @@ export {
 export type { LancamentoLivro, LivroUnificado, SaldoConta, OrigemLote } from './livro'
 export { useLivro, marcarFiscalAlterado, lerAssinaturaFiscal, somarDoLivro } from './useLivro'
 export type { AssinaturaFiscal, ResultadoLivro } from './useLivro'
+export { usarTotaisPorOrigem, totaisPorOrigem, resumoOrigem, origensCSV } from './totaisOrigem'
+export type { TotalOrigem, TotaisPorOrigem } from './totaisOrigem'
 export { conferirLote, resumoConferencia, hashDocumento } from './diffLote'
 export type { ConferenciaLote, DiferencaLote, TipoDiferenca, DocumentoComparavel } from './diffLote'
 export {

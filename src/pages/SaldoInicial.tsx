@@ -75,6 +75,14 @@ export default function SaldoInicial() {
   const [fechando, setFechando] = useState(false)
   // Quantas sintéticas foram descartadas na última leitura (relatório honesto).
   const [descartadas, setDescartadas] = useState(0)
+  // Confirmação antes de gravar: o sistema só grava com a concordância dele, e diz
+  // se o saldo fecha em 0,00 ou se há diferença a assumir.
+  const [confirmando, setConfirmando] = useState<{
+    liquido: number
+    contas: number
+    devedor: number
+    credor: number
+  } | null>(null)
 
   const empresas = apelidosDisponiveis()
   const plano = estado?.planoContas ?? []
@@ -99,15 +107,31 @@ export default function SaldoInicial() {
     setSaldos(saldoDe(empresa, a))
   }
 
-  function gravar(): void {
-    // Converte códigos contábeis para reduzida antes de gravar: é a chave que o
-    // balancete, o balanço e o razão usam para casar com os lançamentos.
+  // Pede a concordância ANTES de gravar. Se o saldo fecha em 0,00, confirma que está
+  // correto; se sobrou diferença, ele decide se finaliza o encerramento com ela.
+  function pedirConfirmacao(): void {
+    const convertido = paraReduzidasChave(saldos, plano)
+    const t = totalSaldo(convertido)
+    if (t.contas === 0) {
+      toast.error('Não há saldo para gravar.')
+      return
+    }
+    setConfirmando({
+      liquido: t.liquido,
+      contas: t.contas,
+      devedor: t.devedor,
+      credor: t.credor,
+    })
+  }
+
+  function confirmarGravacao(): void {
     const convertido = paraReduzidasChave(saldos, plano)
     gravarSaldoDe(empresa, ano, convertido)
     setSaldos(convertido)
     const t = totalSaldo(convertido)
+    setConfirmando(null)
     toast.success(
-      `Saldo inicial de ${empresa} em ${ano} gravado — ${t.contas} contas, líquido ${moeda(t.liquido)}`,
+      `Saldo de ${empresa} em ${ano} gravado no banco — ${t.contas} contas, líquido ${moeda(t.liquido)}`,
     )
   }
 
@@ -302,12 +326,57 @@ export default function SaldoInicial() {
             >
               <Download className="mr-1 h-3 w-3" /> Modelo
             </Button>
-            <Button size="sm" className="h-7 text-[10px]" onClick={gravar}>
+            <Button size="sm" className="h-7 text-[10px]" onClick={pedirConfirmacao}>
               <Save className="mr-1 h-3 w-3" /> Gravar no saldo
             </Button>
           </span>
         }
       />
+
+      {/* CONFIRMAÇÃO ANTES DE GRAVAR.
+          Se o líquido é 0,00, confirma que o saldo está correto. Se sobrou
+          diferença, ele decide se finaliza o encerramento com ela. */}
+      {confirmando && (
+        <Card
+          className={`mb-2 ${
+            Math.abs(confirmando.liquido) < 0.02
+              ? 'border-emerald-300 bg-emerald-50/70'
+              : 'border-amber-300 bg-amber-50/80'
+          }`}
+        >
+          <CardContent className="py-2.5">
+            <p className="text-[11.5px] font-bold text-slate-800">
+              {Math.abs(confirmando.liquido) < 0.02
+                ? `Saldo correto: recebimentos = pagamentos (líquido 0,00)`
+                : `Atenção: sobrou uma diferença de ${moeda(confirmando.liquido)}`}
+            </p>
+            <p className="mt-0.5 text-[10px] leading-snug text-slate-600">
+              {confirmando.contas} contas · devedor {moeda(confirmando.devedor)} · credor{' '}
+              {moeda(confirmando.credor)} · empresa <strong>{empresa}</strong>, exercício{' '}
+              <strong>{ano}</strong>.
+              {Math.abs(confirmando.liquido) < 0.02
+                ? ' Confirma que este saldo está correto e que posso gravar no banco?'
+                : ' Deseja finalizar o encerramento com esta diferença, ou voltar e corrigir?'}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <Button size="sm" className="h-7 text-[10px]" onClick={confirmarGravacao}>
+                <Save className="mr-1 h-3 w-3" />
+                {Math.abs(confirmando.liquido) < 0.02
+                  ? 'Sim, gravar no banco'
+                  : 'Finalizar com a diferença'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-[10px]"
+                onClick={() => setConfirmando(null)}
+              >
+                Não, voltar e corrigir
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Empresa e exercício */}
       <Card className="mb-2">
