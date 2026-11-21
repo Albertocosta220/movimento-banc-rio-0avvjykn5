@@ -7,12 +7,16 @@
 import type { LancamentoGravado, Evento } from './sincronizar'
 
 const BANCO = 'movimento-bancario'
-const VERSAO = 3
+const VERSAO = 4
 const LOJA_LANC = 'lancamentos'
 const LOJA_HIST = 'historico'
 const LOJA_META = 'meta'
 const LOJA_DEC = 'decisoes'
 const LOJA_LIB = 'liberados'
+// Lançamentos excluídos pelo Alberto na tela de correção. Ficam marcados (não
+// apagados) para o histórico continuar coerente e a exclusão não "voltar" numa
+// reimportação.
+const LOJA_EXC = 'excluidos'
 
 // Decisão manual presa à chave natural (seq), para sobreviver a recarregar a página
 // e a uma nova importação em que a linha mude de posição.
@@ -85,6 +89,10 @@ function abrir(): Promise<IDBDatabase> {
       // isto, uma nova importação da planilha apagava o que o Alberto já tinha gravado.
       if (!db.objectStoreNames.contains(LOJA_LIB)) {
         db.createObjectStore(LOJA_LIB, { keyPath: 'seq' })
+      }
+      if (!db.objectStoreNames.contains(LOJA_EXC)) {
+        const s = db.createObjectStore(LOJA_EXC, { keyPath: 'seq' })
+        s.createIndex('quando', 'quando')
       }
     }
     req.onsuccess = () => {
@@ -311,12 +319,43 @@ export async function contarLiberadas(): Promise<number> {
   return transacao([LOJA_LIB], 'readonly', (tx) => pedido(tx.objectStore(LOJA_LIB).count()))
 }
 
-export async function limparBanco(): Promise<void> {
-  await transacao([LOJA_LANC, LOJA_HIST, LOJA_META, LOJA_DEC, LOJA_LIB], 'readwrite', (tx) => {
-    tx.objectStore(LOJA_LANC).clear()
-    tx.objectStore(LOJA_HIST).clear()
-    tx.objectStore(LOJA_META).clear()
-    tx.objectStore(LOJA_DEC).clear()
-    tx.objectStore(LOJA_LIB).clear()
+// ---------- lançamentos excluídos ----------
+
+export interface LancamentoExcluido {
+  seq: string
+  quando: string
+  motivo?: string
+}
+
+export async function todasExcluidas(): Promise<LancamentoExcluido[]> {
+  return transacao([LOJA_EXC], 'readonly', (tx) =>
+    pedido(tx.objectStore(LOJA_EXC).getAll() as IDBRequest<LancamentoExcluido[]>),
+  )
+}
+
+export async function gravarExcluido(seq: string, motivo?: string): Promise<void> {
+  await transacao([LOJA_EXC], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_EXC).put({ seq, quando: new Date().toISOString(), motivo })
   })
+}
+
+export async function restaurarExcluido(seq: string): Promise<void> {
+  await transacao([LOJA_EXC], 'readwrite', (tx) => {
+    tx.objectStore(LOJA_EXC).delete(seq)
+  })
+}
+
+export async function limparBanco(): Promise<void> {
+  await transacao(
+    [LOJA_LANC, LOJA_HIST, LOJA_META, LOJA_DEC, LOJA_LIB, LOJA_EXC],
+    'readwrite',
+    (tx) => {
+      tx.objectStore(LOJA_LANC).clear()
+      tx.objectStore(LOJA_HIST).clear()
+      tx.objectStore(LOJA_META).clear()
+      tx.objectStore(LOJA_DEC).clear()
+      tx.objectStore(LOJA_LIB).clear()
+      tx.objectStore(LOJA_EXC).clear()
+    },
+  )
 }

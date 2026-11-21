@@ -8,6 +8,7 @@ import { useApp, resumoTratamento } from '@/lib/engine'
 import {
   CheckCheck,
   Database,
+  FileText,
   HelpCircle,
   History,
   LayoutGrid,
@@ -28,6 +29,7 @@ const ITENS: Item[] = [
   // cartões (linha inteira, com as referências à vista).
   { para: '/pendentes', rotulo: 'Pendentes (tabela)', icone: ListChecks },
   { para: '/cartoes', rotulo: 'Pendentes (cartões)', icone: LayoutGrid },
+  { para: '/lancamento', rotulo: 'Lançamento', icone: FileText },
   { para: '/lancamentos', rotulo: 'Lançamentos', icone: Database },
   { para: '/revisao', rotulo: 'Revisão', icone: CheckCheck },
   { para: '/historico', rotulo: 'Histórico', icone: History },
