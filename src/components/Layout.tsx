@@ -5,6 +5,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import {
+  BarChart3,
   CheckCheck,
   Download,
   FileText,
@@ -36,6 +37,7 @@ const ATIVO: Record<string, string> = {
 
 const ITENS: Item[] = [
   { para: '/', rotulo: 'Importar', icone: Upload, fim: true, cor: 'cinza' },
+  { para: '/dashboard', rotulo: 'Dashboard', icone: BarChart3, cor: 'indigo' },
   { para: '/pendentes', rotulo: 'Pendentes (tabela)', icone: ListChecks, cor: 'ambar' },
   { para: '/cartoes', rotulo: 'Pendentes (cartões)', icone: LayoutGrid, cor: 'ambar' },
   { para: '/lancamento', rotulo: 'Lançamento', icone: FileText, cor: 'indigo' },
