@@ -282,6 +282,14 @@ export default function Index() {
             {recuperadas.orfas > 0 ? ` · ${recuperadas.orfas} sem lançamento` : ''}
           </Badge>
         )}
+        {/* Conflito planilha × sistema */}
+        {camposBlindados > 0 && (
+          <Badge className="bg-sky-100 text-sky-800">
+            <ShieldCheck className="mr-1 h-3 w-3" />
+            {camposBlindados} campos seus preservados
+            {protegidos.length > 0 ? ` · ${protegidos.length} com valor diferente na planilha` : ''}
+          </Badge>
+        )}
         <Button asChild size="sm" variant="ghost">
           <Link to="/historico">
             Ver histórico <ArrowRight className="ml-1 h-3 w-3" />
