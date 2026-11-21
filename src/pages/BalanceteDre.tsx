@@ -56,6 +56,7 @@ import {
   type SaldoInicial,
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
+import TotaisOrigens from '@/components/TotaisOrigens'
 
 type Modo = 'periodo' | 'mensal' | 'anual'
 type Aba = 'balancete' | 'dre'
@@ -223,6 +224,10 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
         icone={Calculator}
         cor="verde"
       />
+
+      {/* TOTALIZAÇÃO POR ORIGEM: mostra o que já foi gravado no banco, origem por
+          origem, com recebimentos e pagamentos. É a conferência do saldo. */}
+      <TotaisOrigens titulo="O que já está no banco, por origem" />
 
       {/* Controles: modo, período, busca */}
       <Card className="mb-2">

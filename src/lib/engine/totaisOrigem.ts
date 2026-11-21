@@ -92,7 +92,9 @@ function acumular(livro: LancamentoLivro[]): TotaisPorOrigem {
 }
 
 // Hook com memo: recalcula só quando o livro muda.
-export function usarTotaisPorOrigem(livro: LancamentoLivro[], origens?: string[]): TotaisPorOrigem {
+// O nome PRECISA começar com "use" — convenção dos hooks do React; o linter recusa
+// `useMemo` dentro de função com outro prefixo.
+export function useTotaisPorOrigem(livro: LancamentoLivro[], origens?: string[]): TotaisPorOrigem {
   return useMemo(() => {
     const filtrado =
       origens && origens.length > 0 ? livro.filter((l) => origens.includes(l.origem)) : livro

@@ -7,7 +7,7 @@
 //
 // Recebimento = débito · Pagamento = crédito (mesma convenção do razão).
 import { ArrowDownLeft, ArrowUpRight, Layers } from 'lucide-react'
-import { useApp, useLivro, usarTotaisPorOrigem, origensCSV, baixarBlob } from '@/lib/engine'
+import { useApp, useLivro, useTotaisPorOrigem, origensCSV, baixarBlob } from '@/lib/engine'
 import { Download } from 'lucide-react'
 
 function moeda(v: number): string {
@@ -24,7 +24,7 @@ interface Props {
 export default function TotaisOrigens({ titulo = 'Totalização por origem', origens }: Props) {
   const { estado, decisoes } = useApp()
   const { livro, carregando } = useLivro(estado, decisoes)
-  const t = usarTotaisPorOrigem(livro.lancamentos, origens)
+  const t = useTotaisPorOrigem(livro.lancamentos, origens)
 
   if (t.origens.length === 0) {
     return (
