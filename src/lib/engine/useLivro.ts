@@ -88,8 +88,15 @@ function paraDocumentoFiscal(d: DocumentoSalvo): DocumentoFiscal {
     // sem regra ligada, o documento ficava fora. Agora as contas gravadas voltam.
     debito: d.debito ?? null,
     credito: d.credito ?? null,
-    historico: d.historico ?? null,
-    complemento: d.complemento ?? null,
+    // Documento gravado ANTES desta correção não tem `historico`/`complemento` na
+    // raiz — mas tem dentro de `campos`, que é o retrato usada na conferência. Ler
+    // de lá faz o razão mostrar o texto completo SEM precisar reimportar o arquivo.
+    historico: d.historico ?? (d.campos?.historico as string | undefined) ?? null,
+    complemento:
+      d.complemento ??
+      (d.campos?.complemento as string | undefined) ??
+      (d.campos?.descricao as string | undefined) ??
+      null,
     numeroLancamento: null,
     icms: d.impostos.icms,
     pis: d.impostos.pis,
