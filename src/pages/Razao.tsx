@@ -190,9 +190,6 @@ export default function Razao() {
         }
       />
 
-      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
-      <TotaisOrigens titulo="O que já está no banco, por origem" />
-
       {/* Seleção de contas e período */}
       <Card className="mb-3">
         <CardContent className="space-y-2 pt-3">

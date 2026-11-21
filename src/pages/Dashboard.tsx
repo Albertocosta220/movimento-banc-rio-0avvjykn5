@@ -171,9 +171,6 @@ export default function Dashboard() {
         }
       />
 
-      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
-      <TotaisOrigens titulo="O que já está no banco, por origem" />
-
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador
           rotulo="Lançamentos"

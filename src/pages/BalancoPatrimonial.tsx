@@ -203,9 +203,6 @@ export default function BalancoPatrimonial() {
         }
       />
 
-      {/* O que já está no banco, por origem — recebimentos e pagamentos. */}
-      <TotaisOrigens titulo="O que já está no banco, por origem" />
-
       <Card className="mb-2">
         <CardContent className="flex flex-wrap items-end gap-2 py-2">
           <div>

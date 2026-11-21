@@ -227,10 +227,6 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
         acoes={<BotaoPdf titulo={modo === 'mensal' ? 'Balancete Mensal' : 'Balancete'} />}
       />
 
-      {/* TOTALIZAÇÃO POR ORIGEM: mostra o que já foi gravado no banco, origem por
-          origem, com recebimentos e pagamentos. É a conferência do saldo. */}
-      <TotaisOrigens titulo="O que já está no banco, por origem" />
-
       {/* Controles: modo, período, busca */}
       <Card className="mb-2">
         <CardContent className="flex flex-wrap items-end gap-2 pt-2 pb-2">
