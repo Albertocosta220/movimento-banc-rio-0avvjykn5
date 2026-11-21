@@ -1235,3 +1235,376 @@
 .tema-orbe :focus-visible {
   outline-color: #f97316;
 }
+
+/* ============================================================================
+   TEMA CLARO — o padrão do sistema
+   ----------------------------------------------------------------------------
+   Todas as skins são CLARAS: base neutra na maior parte da tela, um único acento
+   para ação, e cores de status só para status. Texto escuro sobre fundo claro, com
+   contraste alto — é o que impede a fonte de se confundir.
+
+   Este bloco é prefixado com html[data-modo='claro'], que tem especificidade maior
+   que o bloco escuro acima. Assim ele vence sem eu precisar apagar regra por regra.
+   ============================================================================ */
+
+html[data-modo='claro'] body {
+  background-color: var(--sk-fundo, #f8fafc) !important;
+  color: #0f172a !important;
+}
+
+html[data-modo='claro'] .tema-orbe {
+  --background: 0 0% 100%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: var(--sk-acento, #2563eb);
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 40% 96%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 16% 42%;
+  --accent: 210 40% 96%;
+  --accent-foreground: 222 47% 11%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: var(--sk-acento, #2563eb);
+
+  background: var(--sk-fundo, #f8fafc) !important;
+  color: #0f172a !important;
+}
+
+/* --- SUPERFÍCIES: branco de painel sobre o cinza do fundo --- */
+html[data-modo='claro'] .tema-orbe .bg-white,
+html[data-modo='claro'] .tema-orbe .bg-white\/50,
+html[data-modo='claro'] .tema-orbe .bg-white\/60,
+html[data-modo='claro'] .tema-orbe .bg-white\/85 {
+  background-color: #ffffff !important;
+}
+
+html[data-modo='claro'] .tema-orbe .bg-slate-50,
+html[data-modo='claro'] .tema-orbe .bg-slate-50\/80,
+html[data-modo='claro'] .tema-orbe .bg-slate-50\/70,
+html[data-modo='claro'] .tema-orbe .bg-slate-50\/60,
+html[data-modo='claro'] .tema-orbe .bg-slate-50\/50 {
+  background-color: #f8fafc !important;
+}
+
+html[data-modo='claro'] .tema-orbe .bg-slate-100,
+html[data-modo='claro'] .tema-orbe .bg-slate-100\/80 {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-modo='claro'] .tema-orbe .bg-slate-200 {
+  background-color: #e2e8f0 !important;
+}
+
+html[data-modo='claro'] .tema-orbe .bg-black\/25,
+html[data-modo='claro'] .tema-orbe .bg-black\/20 {
+  background-color: #ffffff !important;
+}
+
+html[data-modo='claro'] .tema-orbe .hover\:bg-white:hover,
+html[data-modo='claro'] .tema-orbe .hover\:bg-slate-100:hover,
+html[data-modo='claro'] .tema-orbe .hover\:bg-slate-50:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Botão principal: cor de ação da skin, texto branco, sem gradiente chamativo. */
+html[data-modo='claro'] .tema-orbe .bg-indigo-600,
+html[data-modo='claro'] .tema-orbe .bg-slate-800,
+html[data-modo='claro'] .tema-orbe .bg-slate-700 {
+  background-color: var(--sk-acento, #2563eb) !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+
+/* --- TEXTO: escuro sobre claro; a hierarquia vem do peso, não da cor --- */
+html[data-modo='claro'] .tema-orbe .text-white,
+html[data-modo='claro'] .tema-orbe .text-slate-900,
+html[data-modo='claro'] .tema-orbe .text-slate-800 {
+  color: #0f172a !important;
+}
+html[data-modo='claro'] .tema-orbe .text-slate-700 {
+  color: #334155 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-slate-600 {
+  color: #475569 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-slate-500 {
+  color: #64748b !important;
+}
+html[data-modo='claro'] .tema-orbe .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-slate-300 {
+  color: #cbd5e1 !important;
+}
+
+/* Texto que fica POR CIMA do acento continua branco. */
+html[data-modo='claro'] .tema-orbe .orbe-acento,
+html[data-modo='claro'] .tema-orbe .orbe-acento .text-white,
+html[data-modo='claro'] .tema-orbe button.orbe-acento {
+  color: #ffffff !important;
+}
+
+/* Cores de status: um tom mais escuro, para ler bem sobre o branco. */
+html[data-modo='claro'] .tema-orbe .text-emerald-400,
+html[data-modo='claro'] .tema-orbe .text-emerald-700 {
+  color: #047857 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-amber-700,
+html[data-modo='claro'] .tema-orbe .text-amber-800 {
+  color: #b45309 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-rose-700 {
+  color: #be123c !important;
+}
+html[data-modo='claro'] .tema-orbe .text-violet-300,
+html[data-modo='claro'] .tema-orbe .text-violet-700 {
+  color: #6d28d9 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-sky-700 {
+  color: #0369a1 !important;
+}
+html[data-modo='claro'] .tema-orbe .text-indigo-700,
+html[data-modo='claro'] .tema-orbe .text-indigo-800,
+html[data-modo='claro'] .tema-orbe .text-indigo-900 {
+  color: var(--sk-acento-texto, #1d4ed8) !important;
+}
+
+/* --- BORDAS: cinza fino, no lugar do branco translúcido --- */
+html[data-modo='claro'] .tema-orbe .border-white\/\[0\.05\],
+html[data-modo='claro'] .tema-orbe .border-white\/\[0\.06\],
+html[data-modo='claro'] .tema-orbe .border-white\/\[0\.07\],
+html[data-modo='claro'] .tema-orbe .border-white\/\[0\.08\],
+html[data-modo='claro'] .tema-orbe .border-white\/\[0\.12\] {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-modo='claro'] .tema-orbe .border-slate-200,
+html[data-modo='claro'] .tema-orbe .border-slate-200\/70,
+html[data-modo='claro'] .tema-orbe .border-slate-300,
+html[data-modo='claro'] .tema-orbe .border-slate-100,
+html[data-modo='claro'] .tema-orbe .border {
+  border-color: #e2e8f0 !important;
+}
+
+/* --- TABELA --- */
+html[data-modo='claro'] .tema-orbe .tabela-sistema thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+html[data-modo='claro'] .tema-orbe .tabela-sistema tbody tr {
+  border-bottom-color: #f1f5f9 !important;
+}
+html[data-modo='claro'] .tema-orbe .tabela-sistema tbody tr:hover {
+  background-color: rgba(var(--sk-rgb, 37, 99, 235), 0.045) !important;
+}
+html[data-modo='claro'] .tema-orbe .tabela-sistema tbody tr[data-ativo='true'] {
+  background-color: rgba(var(--sk-rgb, 37, 99, 235), 0.09) !important;
+  box-shadow: inset 3px 0 0 var(--sk-acento, #2563eb);
+}
+html[data-modo='claro'] .tema-orbe .tabela-sistema td {
+  color: #1e293b !important;
+}
+html[data-modo='claro'] .tema-orbe .tabela-sistema tfoot,
+html[data-modo='claro'] .tema-orbe .tabela-sistema tfoot td {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* --- FORMULÁRIOS --- */
+html[data-modo='claro'] .tema-orbe input,
+html[data-modo='claro'] .tema-orbe select,
+html[data-modo='claro'] .tema-orbe textarea {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html[data-modo='claro'] .tema-orbe input::placeholder,
+html[data-modo='claro'] .tema-orbe textarea::placeholder {
+  color: #94a3b8 !important;
+}
+html[data-modo='claro'] .tema-orbe option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* --- ROLAGEM E FOCO --- */
+html[data-modo='claro'] .tema-orbe ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-modo='claro'] .tema-orbe ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-color: #f1f5f9;
+}
+html[data-modo='claro'] .tema-orbe ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+html[data-modo='claro'] .tema-orbe :focus-visible {
+  outline-color: var(--sk-acento, #2563eb) !important;
+}
+
+/* --- BARRA LATERAL --- */
+html[data-modo='claro'] .tema-orbe aside {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+html[data-modo='claro'] .tema-orbe aside .bg-white\/\[0\.02\] {
+  background-color: #f8fafc !important;
+}
+
+html[data-modo='claro'] .tema-orbe .orbe-nav-ativo {
+  background: rgba(var(--sk-rgb, 37, 99, 235), 0.09) !important;
+  box-shadow: inset 2px 0 0 var(--sk-acento, #2563eb) !important;
+  color: var(--sk-acento-texto, #1d4ed8) !important;
+}
+
+html[data-modo='claro'] .tema-orbe .sk-selo {
+  background: rgba(var(--sk-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--sk-acento-texto, #1d4ed8) !important;
+}
+
+html[data-modo='claro'] .tema-orbe .sk-ponto {
+  background: var(--sk-acento, #2563eb) !important;
+  box-shadow: 0 0 0 3px rgba(var(--sk-rgb, 37, 99, 235), 0.15) !important;
+}
+
+/* Acento sólido, sem gradiente nem brilho. */
+html[data-modo='claro'] .tema-orbe .orbe-acento {
+  background: var(--sk-acento, #2563eb) !important;
+  background-image: none !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-modo='claro'] .tema-orbe .orbe-barra {
+  background: var(--sk-acento, #2563eb) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-modo='claro'] .tema-orbe .orbe-barra-fraca {
+  background: rgba(var(--sk-rgb, 37, 99, 235), 0.22) !important;
+  background-image: none !important;
+}
+
+/* Tons de aviso ficam suaves, não fluorescentes. */
+html[data-modo='claro'] .tema-orbe .bg-amber-50,
+html[data-modo='claro'] .tema-orbe .bg-amber-50\/60,
+html[data-modo='claro'] .tema-orbe .bg-amber-50\/80 {
+  background-color: #fffbeb !important;
+}
+html[data-modo='claro'] .tema-orbe .bg-emerald-50,
+html[data-modo='claro'] .tema-orbe .bg-emerald-50\/70 {
+  background-color: #f0fdf4 !important;
+}
+html[data-modo='claro'] .tema-orbe .bg-rose-50,
+html[data-modo='claro'] .tema-orbe .bg-rose-50\/70 {
+  background-color: #fff1f2 !important;
+}
+html[data-modo='claro'] .tema-orbe .bg-indigo-50,
+html[data-modo='claro'] .tema-orbe .bg-indigo-50\/60 {
+  background-color: rgba(var(--sk-rgb, 37, 99, 235), 0.06) !important;
+}
+
+/* Barras coloridas dos cartões viram linha fina e discreta. */
+html[data-modo='claro'] .tema-orbe .bg-indigo-500,
+html[data-modo='claro'] .tema-orbe .bg-amber-500 {
+  background-color: #cbd5e1 !important;
+}
+
+/* ============================================================================
+   PROFUNDIDADE "4D" — relevo sutil, no lugar de cor forte
+   ----------------------------------------------------------------------------
+   O Alberto gosta de tecnologia e de realismo visual. A leitura de que profundidade
+   combina com tecnologia SEM prejudicar a legibilidade é esta: o volume vem de
+   SOMBRA e de camada, não de cor saturada nem de fonte futurista. Fonte futurista
+   em tabela de valores vira ruído — aqui o volume é dado por:
+     • duas sombras em camadas (uma próxima, uma difusa) — dá o "flutuando";
+     • borda de 1px para o objeto ter contorno definido;
+     • brilho interno no topo, que sugere luz vindo de cima;
+     • números em fonte tabular, que é o "jeito técnico" de mostrar dado.
+   ============================================================================ */
+
+html[data-modo='claro'] .tema-orbe .sk-elevacao,
+html[data-modo='claro'] .tema-orbe .rounded-lg.border.bg-white,
+html[data-modo='claro'] .tema-orbe .rounded-xl.border.bg-white {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 8px 20px -12px rgba(15, 23, 42, 0.12) !important;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cartão que "levanta" de leve ao passar o mouse: é o 4D que não atrapalha. */
+html[data-modo='claro'] .tema-orbe .sk-elevacao:hover {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 2px 4px rgba(15, 23, 42, 0.06),
+    0 14px 28px -14px rgba(15, 23, 42, 0.18) !important;
+  transform: translateY(-1px);
+}
+
+/* Cabeçalho de tabela com leve gradiente: parece superfície, não faixa chapada. */
+html[data-modo='claro'] .tema-orbe .tabela-sistema thead th {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+}
+
+/* Linha de total: relevo de "base", como se a tabela assentasse nela. */
+html[data-modo='claro'] .tema-orbe .tabela-sistema tfoot td {
+  box-shadow: 0 -1px 0 #e2e8f0 inset;
+}
+
+/* Números: fonte tabular e levemente monoespaçada — a leitura "técnica". */
+html[data-modo='claro'] .tema-orbe .font-mono,
+html[data-modo='claro'] .tema-orbe .tabela-sistema td {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ============================================================================
+   SKIN "TECNO" — a única com malha de fundo
+   ----------------------------------------------------------------------------
+   Pedido: gosto de tecnologia, virtualização, imagens 4D e futuristas.
+   Traduzido para uma tela de trabalho: fundo branco-azulado com uma MALHA fina e
+   quase invisível (dá a sensação de plano técnico / espaço 3D), acento ciano-azul e
+   profundidade por sombra. A malha é desenhada com gradiente repetido de 24px, com
+   alfa de 0.03 — visível como textura, invisível como "cor".
+   ============================================================================ */
+
+html[data-skin='tecno'] {
+  --sk-acento: #0891b2;
+  --sk-acento-2: #0e7490;
+  --sk-acento-claro: #22d3ee;
+  --sk-acento-texto: #0e7490;
+  --sk-rgb: 8, 145, 178;
+  --sk-fundo: #f7fafc;
+  --sk-painel: #ffffff;
+  --sk-halo-1: rgba(8, 145, 178, 0.05);
+  --sk-halo-2: rgba(99, 102, 241, 0.04);
+}
+
+html[data-skin='tecno'][data-modo='claro'] .tema-orbe {
+  background-color: #f7fafc !important;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.032) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  background-attachment: local !important;
+}
+
+/* Na skin tecno os cartões têm contorno mais definido, de "objeto técnico". */
+html[data-skin='tecno'][data-modo='claro'] .tema-orbe .rounded-lg,
+html[data-skin='tecno'][data-modo='claro'] .tema-orbe .rounded-xl {
+  border-color: #dbe3ec !important;
+}
+
+/* E o cabeçalho de tabela ganha uma linha de acento embaixo, como um trilho. */
+html[data-skin='tecno'][data-modo='claro'] .tema-orbe .tabela-sistema thead th {
+  border-bottom: 1px solid #cbd5e1 !important;
+  box-shadow: 0 1px 0 rgba(var(--sk-rgb), 0.22);
+}

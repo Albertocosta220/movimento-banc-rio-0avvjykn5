@@ -70,6 +70,12 @@ export const SKINS: Skin[] = [
     amostra: ['#f4f4f5', '#27272a'],
     descricao: 'Cinza neutro, sem cor de marca — o mais discreto',
   },
+  {
+    id: 'tecno',
+    nome: 'Tecno',
+    amostra: ['#f7fafc', '#0891b2'],
+    descricao: 'Malha técnica de fundo e acento ciano — profundidade 4D discreta',
+  },
 ]
 
 const CHAVE = 'movimento-skin'
