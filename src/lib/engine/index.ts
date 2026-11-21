@@ -57,6 +57,15 @@ export {
 } from './backup'
 export type { Backup } from './backup'
 export {
+  exportarBancoXlsx,
+  lancamentosContabeis,
+  contabilCSV,
+  contabilXlsx,
+  baixarBlob,
+  periodoDoBanco,
+} from './exportarBanco'
+export type { LinhaContabil, Periodo, OpcoesXlsx } from './exportarBanco'
+export {
   indiceDe,
   descricaoConta,
   contaFormatada,
