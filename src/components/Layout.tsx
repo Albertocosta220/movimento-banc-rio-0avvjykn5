@@ -49,16 +49,19 @@ interface Grupo {
   itens: Item[]
 }
 
+// No tema escuro todos os itens ativos usam o MESMO acento laranja — é o que dá
+// unidade ao sistema (como no modelo 2). O `cor` de cada item fica só no ícone
+// quando inativo, para diferenciar os grupos sem poluir.
 const ATIVO: Record<Cor, string> = {
-  indigo: 'bg-indigo-600 text-white shadow-sm',
-  esmeralda: 'bg-emerald-600 text-white shadow-sm',
-  ambar: 'bg-amber-500 text-amber-950 shadow-sm',
-  azul: 'bg-sky-600 text-white shadow-sm',
-  violeta: 'bg-violet-600 text-white shadow-sm',
-  verde: 'bg-green-600 text-white shadow-sm',
-  cinza: 'bg-slate-700 text-white shadow-sm',
-  rosa: 'bg-rose-600 text-white shadow-sm',
-  laranja: 'bg-orange-500 text-white shadow-sm',
+  indigo: 'orbe-nav-ativo text-orange-300 font-medium',
+  esmeralda: 'orbe-nav-ativo text-orange-300 font-medium',
+  ambar: 'orbe-nav-ativo text-orange-300 font-medium',
+  azul: 'orbe-nav-ativo text-orange-300 font-medium',
+  violeta: 'orbe-nav-ativo text-orange-300 font-medium',
+  verde: 'orbe-nav-ativo text-orange-300 font-medium',
+  cinza: 'orbe-nav-ativo text-orange-300 font-medium',
+  rosa: 'orbe-nav-ativo text-orange-300 font-medium',
+  laranja: 'orbe-nav-ativo text-orange-300 font-medium',
 }
 
 const GRUPOS: Grupo[] = [
@@ -120,15 +123,15 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 lg:flex-row">
-      <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-60 lg:border-b-0 lg:border-r">
+    <div className="tema-orbe flex min-h-screen flex-col lg:flex-row">
+      <aside className="shrink-0 border-b border-white/[0.07] bg-black/25 backdrop-blur-sm lg:w-60 lg:border-b-0 lg:border-r">
         {/* Identidade */}
-        <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-600 text-[11px] font-bold text-white">
+        <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-2.5">
+          <span className="orbe-acento flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white">
             MB
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-bold leading-tight tracking-tight text-slate-900">
+            <p className="truncate text-[13px] font-semibold leading-tight tracking-tight text-white">
               Movimento Bancário
             </p>
             <p className="text-[10px] leading-tight text-slate-500">
@@ -141,7 +144,7 @@ export default function Layout() {
         <nav className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:gap-0 lg:overflow-visible">
           {GRUPOS.map((g) => (
             <div key={g.titulo} className="lg:mb-1.5">
-              <p className="hidden px-2 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 lg:block">
+              <p className="hidden px-2.5 pb-1 pt-2 text-[8.5px] font-bold uppercase tracking-[0.12em] text-slate-600 lg:block">
                 {g.titulo}
               </p>
               <div className="flex gap-1 lg:flex-col">
@@ -161,11 +164,11 @@ export default function Layout() {
                         if (desabilitado) e.preventDefault()
                       }}
                       className={[
-                        'flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition',
+                        'flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12.5px] transition',
                         ativo
                           ? ATIVO[item.cor]
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900',
-                        desabilitado ? 'cursor-not-allowed opacity-40' : '',
+                          : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100',
+                        desabilitado ? 'cursor-not-allowed opacity-35' : '',
                       ].join(' ')}
                     >
                       <Icone className="h-3.5 w-3.5 shrink-0" />
@@ -173,11 +176,16 @@ export default function Layout() {
                       {contador > 0 && (
                         <span
                           className={`ml-auto rounded px-1.5 text-[10px] font-bold ${
-                            ativo ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'
+                            ativo
+                              ? 'bg-orange-500/25 text-orange-200'
+                              : 'bg-orange-500/15 text-orange-300'
                           }`}
                         >
                           {contador.toLocaleString('pt-BR')}
                         </span>
+                      )}
+                      {ativo && (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(249,115,22,0.9)]" />
                       )}
                     </NavLink>
                   )
@@ -189,31 +197,33 @@ export default function Layout() {
 
         {/* Situação */}
         {aberto && resumo && (
-          <div className="hidden border-t border-slate-200 px-3 py-2 lg:block">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Situação</p>
-            <ul className="mt-1 space-y-0.5 text-[11px]">
-              <li className="flex justify-between text-slate-600">
-                <span>Lançamentos</span>
-                <span className="font-mono font-semibold text-slate-800">
+          <div className="mx-2 mt-2 hidden rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5 lg:block">
+            <p className="text-[8.5px] font-bold uppercase tracking-[0.12em] text-slate-600">
+              Situação
+            </p>
+            <ul className="mt-1.5 space-y-1 text-[11px]">
+              <li className="flex items-baseline justify-between">
+                <span className="text-slate-400">Lançamentos</span>
+                <span className="font-mono font-semibold text-slate-100">
                   {resumo.total.toLocaleString('pt-BR')}
                 </span>
               </li>
-              <li className="flex justify-between text-emerald-700">
-                <span>Completos</span>
-                <span className="font-mono font-semibold">
+              <li className="flex items-baseline justify-between">
+                <span className="text-slate-400">Completos</span>
+                <span className="font-mono font-semibold text-emerald-400">
                   {resumo.resolvidas.toLocaleString('pt-BR')}
                 </span>
               </li>
-              <li className="flex justify-between text-amber-700">
-                <span>Pendentes</span>
-                <span className="font-mono font-semibold">
+              <li className="flex items-baseline justify-between">
+                <span className="text-slate-400">Pendentes</span>
+                <span className="font-mono font-semibold text-orange-300">
                   {resumo.pendentes.toLocaleString('pt-BR')}
                 </span>
               </li>
               {resumo.liberadas > 0 && (
-                <li className="flex justify-between text-indigo-700">
-                  <span>Gravados</span>
-                  <span className="font-mono font-semibold">
+                <li className="flex items-baseline justify-between">
+                  <span className="text-slate-400">Gravados</span>
+                  <span className="font-mono font-semibold text-violet-300">
                     {resumo.liberadas.toLocaleString('pt-BR')}
                   </span>
                 </li>
@@ -223,7 +233,7 @@ export default function Layout() {
         )}
 
         {!aberto && (
-          <p className="hidden px-3 pb-3 text-[10px] leading-snug text-slate-400 lg:block">
+          <p className="hidden px-3 pb-3 text-[10px] leading-snug text-slate-500 lg:block">
             <HelpCircle className="mr-1 inline h-3 w-3" />
             Importe a planilha para liberar as telas.
           </p>

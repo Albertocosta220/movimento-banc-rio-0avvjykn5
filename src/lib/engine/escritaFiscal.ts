@@ -458,6 +458,14 @@ export const ALIQUOTAS_PADRAO: Record<string, number> = {
   COFINS: 7.6,
 }
 
+// HISTÓRICO PADRÃO FIXO.
+//
+// No arquivo do Alberto a coluna "Histórico Padrão" vem em branco. Ele define que o
+// histórico do lançamento é SEMPRE "9996" — é o código de histórico padrão usado na
+// contabilidade dele. O texto descritivo vai inteiro no Complemento, como no layout
+// do Contmatic. Se algum dia quiser outro código, é esta constante.
+export const HISTORICO_PADRAO = '9996'
+
 // O dia 1º passa para o dia 2 do MESMO mês.
 //
 // Motivo: lançamento em 01/01 é feriado e não tem movimento bancário real — é data de
@@ -501,20 +509,15 @@ export function montarLancamentos(
     // aplicar — a conta já está no arquivo. Antes isso era descartado e só a data
     // e o valor sobreviviam.
     if (d.debito && d.credito) {
-      // No arquivo do Alberto a coluna "Histórico Padrão" vem VAZIA e o texto está
-      // todo no Complemento. Nesse caso o histórico é a parte do complemento antes
-      // do " - " que separa a descrição da referência da nota.
-      const texto = (d.complemento ?? '').trim()
-      const derivado = texto.includes(' - ')
-        ? texto.slice(0, texto.indexOf(' - ')).trim()
-        : texto.split(/\s+NFS?e?\s+Nro|\s+NFSe\s+Nro|\s+CTe\s+Nro/i)[0]?.trim() || ''
-      const historicoFinal = (d.historico ?? '').trim() || derivado
+      // HISTÓRICO FIXO: no arquivo do Alberto a coluna "Histórico Padrão" vem em
+      // branco, e ele definiu que o histórico é SEMPRE 9996. O texto descritivo
+      // vai inteiro no Complemento, como no leiaute do Contmatic.
       lancamentos.push({
         data: dataDoc,
         debito: d.debito,
         credito: d.credito,
         valor: d.valor,
-        historico: historicoFinal,
+        historico: HISTORICO_PADRAO,
         complemento: d.complemento ?? '',
         documento: d.numero,
         cfop: d.cfop,
@@ -576,7 +579,9 @@ export function montarLancamentos(
       debito: regra.debito,
       credito: regra.credito,
       valor: d.valor,
-      historico: descricao,
+      // Histórico SEMPRE fixo em 9996 (definição do Alberto); a descrição vai no
+      // Complemento, que é o que aparece na contabilidade.
+      historico: HISTORICO_PADRAO,
       complemento,
       documento: d.numero,
       cfop: d.cfop,

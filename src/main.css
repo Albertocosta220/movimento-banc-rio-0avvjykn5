@@ -542,3 +542,207 @@
     background-size: 100% 100%;
   }
 }
+
+/* ============================================================================
+   TEMA "ORBE" — aplicado em TODAS as telas internas
+   ----------------------------------------------------------------------------
+   Em vez de reescrever cada página, o tema é aplicado na raiz do Layout com a
+   classe .tema-orbe. Aqui eu:
+     1) redefino as variáveis do sistema (Card, Popover, Input…) para o escuro;
+     2) sobrescrevo as classes utilitárias claras que as telas já usam;
+     3) ajusto tabela, rolagem e foco para o fundo escuro.
+   Assim qualquer tela nova já nasce no tema, sem precisar ser tocada.
+   ============================================================================ */
+.tema-orbe {
+  --background: 240 10% 4%;
+  --foreground: 210 20% 92%;
+
+  --card: 240 8% 7%;
+  --card-foreground: 210 20% 92%;
+
+  --popover: 240 8% 7%;
+  --popover-foreground: 210 20% 92%;
+
+  --primary: 24 95% 53%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 6% 12%;
+  --secondary-foreground: 210 20% 92%;
+
+  --muted: 240 6% 12%;
+  --muted-foreground: 215 14% 58%;
+
+  --accent: 24 95% 53%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 72% 52%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 240 6% 16%;
+  --input: 240 6% 18%;
+  --ring: 24 95% 53%;
+
+  background:
+    radial-gradient(1100px 620px at 82% -12%, rgba(249, 115, 22, 0.1), transparent 60%),
+    radial-gradient(900px 520px at 0% 108%, rgba(168, 85, 247, 0.09), transparent 58%), #08080a;
+  color: #d8dbe2;
+  min-height: 100vh;
+}
+
+/* --- superfícies claras viram escuras --- */
+.tema-orbe .bg-white,
+.tema-orbe .bg-white\/50,
+.tema-orbe .bg-white\/60,
+.tema-orbe .bg-white\/85 {
+  background-color: rgba(24, 24, 27, 0.92) !important;
+}
+.tema-orbe .bg-slate-50,
+.tema-orbe .bg-slate-50\/80,
+.tema-orbe .bg-slate-50\/70,
+.tema-orbe .bg-slate-100 {
+  background-color: rgba(255, 255, 255, 0.028) !important;
+}
+.tema-orbe .bg-slate-200 {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+.tema-orbe .hover\:bg-slate-100:hover,
+.tema-orbe .hover\:bg-white:hover,
+.tema-orbe .hover\:bg-slate-50:hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+.tema-orbe .bg-indigo-50,
+.tema-orbe .bg-indigo-50\/60 {
+  background-color: rgba(249, 115, 22, 0.09) !important;
+}
+.tema-orbe .bg-indigo-600,
+.tema-orbe .bg-slate-800 {
+  background-color: #f97316 !important;
+  background-image: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+  color: #fff !important;
+}
+
+/* --- textos --- */
+.tema-orbe .text-slate-900,
+.tema-orbe .text-slate-800 {
+  color: #f1f3f6 !important;
+}
+.tema-orbe .text-slate-700 {
+  color: #d3d7de !important;
+}
+.tema-orbe .text-slate-600 {
+  color: #a7aeb9 !important;
+}
+.tema-orbe .text-slate-500 {
+  color: #8b93a1 !important;
+}
+.tema-orbe .text-slate-400 {
+  color: #6f7784 !important;
+}
+.tema-orbe .text-slate-300 {
+  color: #5b6472 !important;
+}
+.tema-orbe .text-indigo-700,
+.tema-orbe .text-indigo-800,
+.tema-orbe .text-indigo-900 {
+  color: #fdba74 !important;
+}
+.tema-orbe .text-indigo-600 {
+  color: #fb923c !important;
+}
+.tema-orbe .text-emerald-700 {
+  color: #4ade80 !important;
+}
+.tema-orbe .text-amber-700,
+.tema-orbe .text-amber-800 {
+  color: #fbbf24 !important;
+}
+.tema-orbe .text-rose-700 {
+  color: #fb7185 !important;
+}
+.tema-orbe .text-violet-700 {
+  color: #c4b5fd !important;
+}
+.tema-orbe .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+/* --- bordas --- */
+.tema-orbe .border-slate-200,
+.tema-orbe .border-slate-200\/70,
+.tema-orbe .border-slate-300,
+.tema-orbe .border-slate-100,
+.tema-orbe .border {
+  border-color: rgba(255, 255, 255, 0.085) !important;
+}
+.tema-orbe .divide-slate-200 > * {
+  border-color: rgba(255, 255, 255, 0.085) !important;
+}
+.tema-orbe .border-indigo-200 {
+  border-color: rgba(249, 115, 22, 0.28) !important;
+}
+.tema-orbe .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.25) !important;
+}
+.tema-orbe .border-emerald-200 {
+  border-color: rgba(74, 222, 128, 0.22) !important;
+}
+.tema-orbe .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.25) !important;
+}
+
+/* --- tabela do sistema no escuro --- */
+.tema-orbe .tabela-sistema thead th {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #98a1ae;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+.tema-orbe .tabela-sistema tbody tr {
+  border-bottom-color: rgba(255, 255, 255, 0.045);
+}
+.tema-orbe .tabela-sistema tbody tr:hover {
+  background-color: rgba(249, 115, 22, 0.055);
+}
+.tema-orbe .tabela-sistema tbody tr[data-ativo='true'] {
+  background-color: rgba(249, 115, 22, 0.12);
+  box-shadow: inset 3px 0 0 #f97316;
+}
+.tema-orbe .tabela-sistema td {
+  color: #c3c9d3;
+}
+.tema-orbe .tabela-sistema tfoot,
+.tema-orbe .tabela-sistema tfoot td {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: #eef1f5 !important;
+}
+
+/* --- controles de formulário --- */
+.tema-orbe input,
+.tema-orbe select,
+.tema-orbe textarea {
+  background-color: rgba(255, 255, 255, 0.045) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #eef1f5 !important;
+}
+.tema-orbe input::placeholder,
+.tema-orbe textarea::placeholder {
+  color: #6f7784 !important;
+}
+.tema-orbe option {
+  background-color: #16161a;
+  color: #eef1f5;
+}
+
+/* --- rolagem e foco --- */
+.tema-orbe ::-webkit-scrollbar-track {
+  background: #0b0b0d;
+}
+.tema-orbe ::-webkit-scrollbar-thumb {
+  background: #2c2c33;
+  border-color: #0b0b0d;
+}
+.tema-orbe ::-webkit-scrollbar-thumb:hover {
+  background: #3f3f48;
+}
+.tema-orbe :focus-visible {
+  outline-color: #f97316;
+}
