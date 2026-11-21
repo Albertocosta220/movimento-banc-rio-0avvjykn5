@@ -31,6 +31,13 @@ export interface DocumentoFiscal {
   valor: number // valor contábil do documento
   serie: string | null
   especie: string | null
+  // Contas do lançamento — SÓ existem quando o arquivo já vem pronto do Phoenix
+  // (arquivo de lançamentos contábeis, não de notas fiscais).
+  debito: string | null
+  credito: string | null
+  historico: string | null
+  complemento: string | null
+  numeroLancamento: number | null
   // Impostos destacados no documento (0 quando o arquivo não traz a coluna).
   icms: number
   pis: number
@@ -116,6 +123,18 @@ const SINONIMOS: Record<string, string[]> = {
   baseCalculo: ['base calculo', 'base de calculo', 'bc icms', 'base icms'],
   // Colunas do padrão de importação do Contmatic que também podem vir no arquivo.
   lancamento: ['lancamento', 'lanc', 'n lancamento', 'numero lancamento'],
+  // CONTAS DO LANÇAMENTO — quando o arquivo já vem pronto do Phoenix.
+  debito: ['debito', 'conta debito', 'conta de débito', 'débito', 'c debito', 'cd'],
+  credito: ['credito', 'conta credito', 'conta de crédito', 'crédito', 'c credito', 'cc'],
+  // TEXTOS do lançamento.
+  historico: ['historico padrao', 'histórico padrão', 'historico', 'histórico', 'hist padrao'],
+  complemento: [
+    'complemento',
+    'historico completo',
+    'histórico completo',
+    'descricao',
+    'descrição',
+  ],
   ccdb: ['ccdb', 'cc db', 'centro custo debito', 'cc debito'],
   cccr: ['cccr', 'cc cr', 'centro custo credito', 'cc credito'],
   cnpj: ['cnpj', 'cnpj/cpf', 'cnpj cpf', 'cpf cnpj'],
@@ -287,6 +306,16 @@ export async function lerEscritaFiscal(file: File): Promise<ArquivoFiscal> {
       valor,
       serie: String(pega('serie') ?? '').trim() || null,
       especie: String(pega('especie') ?? '').trim() || null,
+      // Contas e textos do lançamento: existem quando o arquivo já vem pronto
+      // do Phoenix (Lançamento/Data/Débito/Crédito/Valor/Histórico/Complemento).
+      debito: String(pega('debito') ?? '').trim() || null,
+      credito: String(pega('credito') ?? '').trim() || null,
+      historico: String(pega('historico') ?? '').trim() || null,
+      complemento: String(pega('complemento') ?? '').trim() || null,
+      numeroLancamento: (() => {
+        const n = Number(pega('lancamento'))
+        return Number.isFinite(n) && n > 0 ? n : null
+      })(),
       // Impostos destacados no arquivo (0 quando a coluna não existe).
       icms: valorNum(pega('icms')),
       pis: valorNum(pega('pis')),
@@ -466,6 +495,25 @@ export function montarLancamentos(
     const regra = regras[cfop]
     // Dia 1º → dia 2 do mesmo mês, quando autorizado.
     const dataDoc = moverDia1 ? ajustarPrimeiroDia(d.data) : d.data
+
+    // CASO IMPORTANTE: o arquivo JÁ VEM PRONTO do Phoenix, com Débito, Crédito,
+    // Histórico e Complemento preenchidos. Nesse caso não há regra de CFOP a
+    // aplicar — a conta já está no arquivo. Antes isso era descartado e só a data
+    // e o valor sobreviviam.
+    if (d.debito && d.credito) {
+      lancamentos.push({
+        data: dataDoc,
+        debito: d.debito,
+        credito: d.credito,
+        valor: d.valor,
+        historico: d.historico ?? '',
+        complemento: d.complemento ?? '',
+        documento: d.numero,
+        cfop: d.cfop,
+        linhaFiscal: d.linha,
+      })
+      continue
+    }
 
     if (!regra || !regra.debito || !regra.credito) {
       semRegra.set(cfop || '(sem CFOP)', (semRegra.get(cfop || '(sem CFOP)') ?? 0) + 1)
