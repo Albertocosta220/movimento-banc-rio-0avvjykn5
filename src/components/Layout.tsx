@@ -21,6 +21,7 @@ import {
   History,
   Landmark,
   LayoutGrid,
+  Layers,
   ListChecks,
   Upload,
   Wallet,
@@ -79,6 +80,12 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Contábil',
     itens: [
+      {
+        para: '/origem-movimentacao',
+        rotulo: 'Origem de Movimentação',
+        icone: Layers,
+        cor: 'laranja',
+      },
       { para: '/saldo-inicial', rotulo: 'Saldo Inicial', icone: Wallet, cor: 'laranja' },
       { para: '/balancete', rotulo: 'Balancete', icone: FileSpreadsheet, cor: 'verde' },
       { para: '/balanco', rotulo: 'Balanço Patrimonial', icone: Landmark, cor: 'indigo' },

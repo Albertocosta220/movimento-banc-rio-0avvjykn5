@@ -17,6 +17,7 @@ import Razao from './pages/Razao'
 import EscritaFiscal from './pages/EscritaFiscal'
 import BalancoPatrimonial from './pages/BalancoPatrimonial'
 import SaldoInicial from './pages/SaldoInicial'
+import OrigemMovimentacao from './pages/OrigemMovimentacao'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
 
@@ -41,6 +42,7 @@ const App = () => (
             <Route path="/balancete" element={<BalanceteDre />} />
             <Route path="/balanco" element={<BalancoPatrimonial />} />
             <Route path="/saldo-inicial" element={<SaldoInicial />} />
+            <Route path="/origem-movimentacao" element={<OrigemMovimentacao />} />
             <Route path="/dre" element={<BalanceteDre />} />
             <Route path="/razao" element={<Razao />} />
             <Route path="/escrita-fiscal" element={<EscritaFiscal />} />
