@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner'
 import { ArrowLeft, Check, CheckCheck, HelpCircle, Pencil, Search, ThumbsUp, X } from 'lucide-react'
 import CampoBusca from '@/components/CampoBusca'
+import { Cabecalho } from '@/components/Padrao'
 import {
   useApp,
   bdResolvida,
@@ -118,14 +119,12 @@ export default function Revisao() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
-      <Link to="/" className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
-        <ArrowLeft className="h-4 w-4" /> Início
-      </Link>
-      <h1 className="mt-2 text-2xl font-bold text-slate-900">Revisão dos valores gravados</h1>
-      <p className="text-sm text-slate-600">
-        Cada valor tem a cor da sua origem. Confira, e clique no lápis para corrigir o que estiver
-        errado — a correção vale na exportação e ensina o sistema para as próximas.
-      </p>
+      <Cabecalho
+        titulo="Revisão dos valores gravados"
+        descricao="Cada valor tem a cor da sua origem. Clique no lápis para corrigir — a correção vale na exportação e ensina o sistema."
+        icone={CheckCheck}
+        cor="violeta"
+      />
 
       {/* Legenda das cores, com a quantidade de cada origem */}
       <Card className="mt-4">
