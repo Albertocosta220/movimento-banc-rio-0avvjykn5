@@ -2,7 +2,7 @@
   "name": "skip-react-template",
   "description": "Preenchimento de campos vazios da BD do Movimento Bancário",
   "private": true,
-  "version": "0.0.45",
+  "version": "0.0.46",
   "type": "module",
   "scripts": {
     "start": "vite dev",
