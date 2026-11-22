@@ -45,7 +45,8 @@ export function listarSelecionadas(): number[] {
   return [...selecionadas].sort((a, b) => a - b)
 }
 
-function usarSelecao(): number[] {
+// Nome começa com "use" porque é um hook do React — o linter exige esse prefixo.
+function useSelecao(): number[] {
   const [lista, setLista] = useState<number[]>(() => listarSelecionadas())
   useEffect(() => {
     const ouvir = () => setLista(listarSelecionadas())
@@ -69,7 +70,7 @@ export function abrirRazao(contas: number | number[], descricao?: string): void 
   for (const f of ouvintesModal) f()
 }
 
-function usarModal(): PedidoRazao | null {
+function useModal(): PedidoRazao | null {
   const [p, setP] = useState<PedidoRazao | null>(pedidoAtual)
   useEffect(() => {
     const ouvir = () => setP(pedidoAtual)
@@ -84,7 +85,7 @@ function usarModal(): PedidoRazao | null {
 // ---------- o modal, montado uma vez por tela ----------
 
 export function PeriodoRazaoHost() {
-  const pedido = usarModal()
+  const pedido = useModal()
   return (
     <PeriodoRazao
       pedido={pedido}
@@ -99,7 +100,7 @@ export function PeriodoRazaoHost() {
 // ---------- barra de seleção ----------
 
 export function BarraSelecao() {
-  const lista = usarSelecao()
+  const lista = useSelecao()
   if (lista.length === 0) return null
 
   return (
