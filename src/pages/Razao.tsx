@@ -38,6 +38,9 @@ import {
   real,
   realNum,
   dataBR,
+  resolverSaldoInicial,
+  revisaoSaldos,
+  lerApelidoSalvo,
   type SaldosIniciais,
 } from '@/lib/engine'
 import { useLivro } from '@/lib/engine'
@@ -119,7 +122,31 @@ export default function Razao() {
     }, 900)
     return () => window.clearTimeout(t)
   }, [pdfParam])
-  const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
+  // SALDO INICIAL DO RAZÃO — agora vem do RESOLVEDOR ÚNICO, o mesmo que o Balancete e o
+  // Balanço usam.
+  //
+  // Antes esta tela lia a gaveta 'movimento-razao-saldo-inicial', que era alimentada só
+  // por ela mesma. O saldo informado na tela de Saldo Inicial ia para outra gaveta e o
+  // razão sempre mostrava zero — foi exatamente a reclamação: "o saldo inicial das
+  // contas do balancete e do balanço não está no saldo inicial das contas do razão".
+  const [saldos, setSaldos] = useState<SaldosIniciais>(() => {
+    const apelido = lerApelidoSalvo()
+    const doAno = resolverSaldoInicial(apelido, 2026).saldos
+    // Mantém a gaveta antiga do razão como complemento, sem sobrescrever o resolvedor.
+    return { ...lerSaldosIniciais(), ...doAno }
+  })
+
+  // Relê quando o saldo mudar em qualquer lugar do sistema.
+  const [revSaldo, setRevSaldo] = useState(() => revisaoSaldos())
+  useEffect(() => {
+    const reler = () => setRevSaldo(revisaoSaldos())
+    window.addEventListener('saldos-mudaram', reler)
+    window.addEventListener('storage', reler)
+    return () => {
+      window.removeEventListener('saldos-mudaram', reler)
+      window.removeEventListener('storage', reler)
+    }
+  }, [])
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
   // LANÇAMENTOS DE OUTROS LOTES no razão.

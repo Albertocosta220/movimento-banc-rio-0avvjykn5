@@ -203,9 +203,21 @@ export function resolverSaldoInicial(empresa?: string | null, ano?: number): Sal
 }
 
 // Lê o apelido salvo sem importar empresa.ts (evita dependência circular).
+//
+// ATENÇÃO À CHAVE — foi um bug real: eu havia escrito 'movimento-apelido-ativo', mas
+// `empresa.ts` grava em 'movimento-empresa-apelido'. Com a chave errada, o resolvedor
+// sempre caía no padrão 'VB' e, quando a tela estava em ALENA ou ALL, procurava o saldo
+// na gaveta errada e mostrava zero.
+//
+// As duas chaves são lidas: a correta primeiro, a antiga como reserva (para não perder
+// o que já tenha sido gravado com ela).
 function lerApelidoSalvoLocal(): string | null {
   try {
-    return localStorage.getItem('movimento-apelido-ativo')
+    return (
+      localStorage.getItem('movimento-empresa-apelido') ||
+      localStorage.getItem('movimento-apelido-ativo') ||
+      null
+    )
   } catch {
     return null
   }
