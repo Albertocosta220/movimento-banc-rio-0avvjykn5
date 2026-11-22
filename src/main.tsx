@@ -18,6 +18,12 @@ import './styles/theme-midnight-comfort.css'
 import './densidade.css'
 import './menu-lateral.css'
 
+// PALETA PRIMÁRIA — POR ÚLTIMO, e tem de ser por último.
+// Ela corrige contraste de FONTE (fundo branco com texto cinza-claro, que sumia na
+// tela). Vem depois dos temas e da densidade porque usa !important e precisa vencer as
+// duas camadas. Só pinta TEXTO: não repinta fundo nenhum, então não quebra layout.
+import './paleta.css'
+
 import { aplicarTemaInicial, SystemThemeManager } from './lib/themeManager'
 
 // TEMA ANTES DA PRIMEIRA PINTURA.

@@ -1,0 +1,319 @@
+/* ============================================================================
+   PALETA PRIMÁRIA — legibilidade de texto em TODAS as telas
+   ============================================================================
+
+   PROBLEMA RELATADO
+     "Em muitas telas está dando problema para ler as fontes e textos. O fundo é
+      branco e texto preto, cor em situações que precisa de definição ou atenção.
+      Por isso peço que acerte e crie a paleta de cores primárias."
+
+   A CAUSA MEDIDA
+     As telas usam classes Tailwind de texto CLARO (text-slate-400, text-slate-500,
+     text-slate-300) sobre fundo BRANCO. Isso vinha de quando o sistema tinha tema
+     escuro como padrão. Num fundo branco, slate-400 dá contraste 2,8:1 e slate-500
+     dá 4,6:1 — ambos abaixo do mínimo de 4,5:1 exigido para leitura confortável
+     (WCAG AA). Daí o texto "sumir" na tela.
+
+   A REGRA DESTA PALETA
+     1. A COR NÃO DECORA: ela INFORMA. Texto comum é escuro e neutro.
+     2. Fundo branco → texto quase preto. Nunca cinza claro.
+     3. Cor saturada só em quatro situações, e sempre a mesma cor para o mesmo
+        significado em todas as telas:
+            AZUL    → ação, seleção, informação
+            VERDE   → certo, completo, ok
+            ÂMBAR   → atenção, pendente, conferir
+            VERMELHO→ erro, divergência, bloqueio
+     4. Só a FONTE recebe cor. Nenhum fundo é repintado por esta camada — o que já
+        existe de fundo continua. Assim nada quebra.
+
+   CONTRASTE (medido sobre #FFFFFF)
+     #0F172A → 17,9:1  títulos
+     #1E293B → 14,7:1  corpo
+     #334155 → 10,4:1  corpo secundário
+     #475569 →  7,6:1  apoio (mínimo recomendado)
+     #64748B →  4,8:1  apoio leve (piso absoluto)
+     Nunca abaixo disso. slate-400 e slate-300 estão proibidos para texto.
+
+   ONDE ELA ENTRA
+     src/main.tsx, DEPOIS dos temas e da densidade — tem de vencer as duas camadas.
+   ============================================================================ */
+
+/* ---------- 1. Variáveis da paleta ---------- */
+
+html {
+  /* Texto — do mais forte ao mais leve, todos legíveis em branco */
+  --pc-titulo: #0f172a;
+  --pc-corpo: #1e293b;
+  --pc-corpo-2: #334155;
+  --pc-apoio: #475569;
+  --pc-apoio-leve: #64748b;
+
+  /* Cores primárias: cada uma com um significado fixo */
+  --pc-azul: #1d4ed8;
+  --pc-azul-escuro: #1e3a8a;
+  --pc-verde: #047857;
+  --pc-verde-escuro: #065f46;
+  --pc-ambar: #b45309;
+  --pc-ambar-escuro: #92400e;
+  --pc-vermelho: #b91c1c;
+  --pc-vermelho-escuro: #991b1b;
+  --pc-violeta: #6d28d9;
+
+  /* Traços */
+  --pc-borda: #cbd5e1;
+  --pc-borda-forte: #94a3b8;
+}
+
+/* ---------- 2. Texto claro demais → escuro legível ---------- */
+/* Só nos temas de conteúdo CLARO. O tema midnight tem fundo escuro e precisa do
+   inverso (tratado no item 5). */
+
+html[data-tema='slate'] .text-slate-300,
+html[data-tema='nordic'] .text-slate-300,
+html[data-tema='slate'] .text-slate-400,
+html[data-tema='nordic'] .text-slate-400 {
+  color: var(--pc-apoio-leve) !important;
+}
+
+html[data-tema='slate'] .text-slate-500,
+html[data-tema='nordic'] .text-slate-500 {
+  color: var(--pc-apoio) !important;
+}
+
+html[data-tema='slate'] .text-slate-600,
+html[data-tema='nordic'] .text-slate-600 {
+  color: var(--pc-corpo-2) !important;
+}
+
+html[data-tema='slate'] .text-slate-700,
+html[data-tema='nordic'] .text-slate-700 {
+  color: var(--pc-corpo) !important;
+}
+
+html[data-tema='slate'] .text-slate-800,
+html[data-tema='nordic'] .text-slate-800,
+html[data-tema='slate'] .text-slate-900,
+html[data-tema='nordic'] .text-slate-900 {
+  color: var(--pc-titulo) !important;
+}
+
+/* Grafite e cinza neutro seguem a mesma escala. */
+html[data-tema='slate'] .text-gray-400,
+html[data-tema='nordic'] .text-gray-400 {
+  color: var(--pc-apoio-leve) !important;
+}
+html[data-tema='slate'] .text-gray-500,
+html[data-tema='nordic'] .text-gray-500 {
+  color: var(--pc-apoio) !important;
+}
+html[data-tema='slate'] .text-gray-600,
+html[data-tema='nordic'] .text-gray-600 {
+  color: var(--pc-corpo-2) !important;
+}
+
+/* ---------- 3. Cores semânticas: texto com cor = significado ---------- */
+
+/* VERDE — certo, completo, fechado */
+html[data-tema='slate'] .text-emerald-400,
+html[data-tema='slate'] .text-emerald-500,
+html[data-tema='nordic'] .text-emerald-400,
+html[data-tema='nordic'] .text-emerald-500,
+html[data-tema='slate'] .text-emerald-600,
+html[data-tema='nordic'] .text-emerald-600,
+html[data-tema='slate'] .text-green-400,
+html[data-tema='slate'] .text-green-500,
+html[data-tema='nordic'] .text-green-400,
+html[data-tema='nordic'] .text-green-500,
+html[data-tema='slate'] .text-green-600,
+html[data-tema='nordic'] .text-green-600 {
+  color: var(--pc-verde) !important;
+}
+html[data-tema='slate'] .text-emerald-700,
+html[data-tema='nordic'] .text-emerald-700,
+html[data-tema='slate'] .text-emerald-800,
+html[data-tema='nordic'] .text-emerald-800,
+html[data-tema='slate'] .text-green-700,
+html[data-tema='nordic'] .text-green-700,
+html[data-tema='slate'] .text-green-800,
+html[data-tema='nordic'] .text-green-800 {
+  color: var(--pc-verde-escuro) !important;
+}
+
+/* ÂMBAR — atenção, pendente, conferir */
+html[data-tema='slate'] .text-amber-400,
+html[data-tema='slate'] .text-amber-500,
+html[data-tema='nordic'] .text-amber-400,
+html[data-tema='nordic'] .text-amber-500,
+html[data-tema='slate'] .text-amber-600,
+html[data-tema='nordic'] .text-amber-600,
+html[data-tema='slate'] .text-yellow-500,
+html[data-tema='nordic'] .text-yellow-500,
+html[data-tema='slate'] .text-yellow-600,
+html[data-tema='nordic'] .text-yellow-600 {
+  color: var(--pc-ambar) !important;
+}
+html[data-tema='slate'] .text-amber-700,
+html[data-tema='nordic'] .text-amber-700,
+html[data-tema='slate'] .text-amber-800,
+html[data-tema='nordic'] .text-amber-800,
+html[data-tema='slate'] .text-amber-900,
+html[data-tema='nordic'] .text-amber-900 {
+  color: var(--pc-ambar-escuro) !important;
+}
+
+/* VERMELHO — erro, divergência, não fecha */
+html[data-tema='slate'] .text-rose-400,
+html[data-tema='slate'] .text-rose-500,
+html[data-tema='nordic'] .text-rose-400,
+html[data-tema='nordic'] .text-rose-500,
+html[data-tema='slate'] .text-rose-600,
+html[data-tema='nordic'] .text-rose-600,
+html[data-tema='slate'] .text-red-400,
+html[data-tema='slate'] .text-red-500,
+html[data-tema='nordic'] .text-red-400,
+html[data-tema='nordic'] .text-red-500,
+html[data-tema='slate'] .text-red-600,
+html[data-tema='nordic'] .text-red-600 {
+  color: var(--pc-vermelho) !important;
+}
+html[data-tema='slate'] .text-rose-700,
+html[data-tema='nordic'] .text-rose-700,
+html[data-tema='slate'] .text-rose-800,
+html[data-tema='nordic'] .text-rose-800,
+html[data-tema='slate'] .text-red-700,
+html[data-tema='nordic'] .text-red-700,
+html[data-tema='slate'] .text-red-800,
+html[data-tema='nordic'] .text-red-800 {
+  color: var(--pc-vermelho-escuro) !important;
+}
+
+/* AZUL — ação, informação, seleção */
+html[data-tema='slate'] .text-sky-400,
+html[data-tema='slate'] .text-sky-500,
+html[data-tema='nordic'] .text-sky-400,
+html[data-tema='nordic'] .text-sky-500,
+html[data-tema='slate'] .text-sky-600,
+html[data-tema='nordic'] .text-sky-600,
+html[data-tema='slate'] .text-sky-700,
+html[data-tema='nordic'] .text-sky-700,
+html[data-tema='slate'] .text-blue-500,
+html[data-tema='nordic'] .text-blue-500,
+html[data-tema='slate'] .text-blue-600,
+html[data-tema='nordic'] .text-blue-600,
+html[data-tema='slate'] .text-blue-700,
+html[data-tema='nordic'] .text-blue-700,
+html[data-tema='slate'] .text-indigo-600,
+html[data-tema='nordic'] .text-indigo-600,
+html[data-tema='slate'] .text-indigo-700,
+html[data-tema='nordic'] .text-indigo-700 {
+  color: var(--pc-azul) !important;
+}
+html[data-tema='slate'] .text-blue-800,
+html[data-tema='nordic'] .text-blue-800,
+html[data-tema='slate'] .text-indigo-800,
+html[data-tema='nordic'] .text-indigo-800,
+html[data-tema='slate'] .text-indigo-900,
+html[data-tema='nordic'] .text-indigo-900 {
+  color: var(--pc-azul-escuro) !important;
+}
+
+/* VIOLETA — usado para "gravado pelo sistema" */
+html[data-tema='slate'] .text-violet-500,
+html[data-tema='nordic'] .text-violet-500,
+html[data-tema='slate'] .text-violet-600,
+html[data-tema='nordic'] .text-violet-600,
+html[data-tema='slate'] .text-violet-700,
+html[data-tema='nordic'] .text-violet-700,
+html[data-tema='slate'] .text-violet-800,
+html[data-tema='nordic'] .text-violet-800 {
+  color: var(--pc-violeta) !important;
+}
+
+/* ---------- 4. Tabelas, rótulos e formulários ---------- */
+/* Estes são os pontos em que o texto mais sumia: cabeçalho de tabela, rótulo de
+   campo, célula de descrição e placeholder. */
+
+html[data-tema='slate'] table thead th,
+html[data-tema='nordic'] table thead th {
+  color: var(--pc-corpo) !important;
+  font-weight: 700 !important;
+}
+
+html[data-tema='slate'] table tbody td,
+html[data-tema='nordic'] table tbody td {
+  color: var(--pc-corpo) !important;
+}
+
+/* Descrição e histórico podem ser mais leves, mas nunca abaixo do piso. */
+html[data-tema='slate'] table tbody td.text-slate-400,
+html[data-tema='nordic'] table tbody td.text-slate-400,
+html[data-tema='slate'] table tbody td.text-slate-500,
+html[data-tema='nordic'] table tbody td.text-slate-500 {
+  color: var(--pc-apoio) !important;
+}
+
+html[data-tema='slate'] label,
+html[data-tema='nordic'] label {
+  color: var(--pc-corpo-2) !important;
+}
+
+html[data-tema='slate'] input::placeholder,
+html[data-tema='nordic'] input::placeholder,
+html[data-tema='slate'] textarea::placeholder,
+html[data-tema='nordic'] textarea::placeholder {
+  color: var(--pc-apoio-leve) !important;
+  opacity: 1;
+}
+
+html[data-tema='slate'] input:not([type='checkbox']):not([type='radio']),
+html[data-tema='nordic'] input:not([type='checkbox']):not([type='radio']),
+html[data-tema='slate'] textarea,
+html[data-tema='nordic'] textarea,
+html[data-tema='slate'] select,
+html[data-tema='nordic'] select {
+  color: var(--pc-corpo) !important;
+}
+
+/* ---------- 5. Tema escuro (midnight): o inverso, sem perder contraste ---------- */
+/* Aqui o problema é o contrário: fundo escuro com texto escuro. Forço claro. */
+
+html[data-tema='midnight'] .text-slate-400,
+html[data-tema='midnight'] .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+html[data-tema='midnight'] .text-slate-600 {
+  color: #e2e8f0 !important;
+}
+html[data-tema='midnight'] table thead th,
+html[data-tema='midnight'] table tbody td {
+  color: #e2e8f0 !important;
+}
+
+/* ---------- 6. Foco visível (acessibilidade de teclado e leitura) ---------- */
+
+html[data-tema='slate'] *:focus-visible,
+html[data-tema='nordic'] *:focus-visible {
+  outline: 2px solid var(--pc-azul) !important;
+  outline-offset: 1px;
+}
+
+/* ---------- 7. Impressão: tudo preto sobre branco ---------- */
+/* Papel não tem cor de tela. Em impressão, texto claro vira borrão. */
+
+@media print {
+  body,
+  table,
+  th,
+  td,
+  p,
+  span,
+  li,
+  h1,
+  h2,
+  h3,
+  h4,
+  label,
+  div {
+    color: #000 !important;
+  }
+}
