@@ -370,18 +370,76 @@ export function aplicarSaldoInicial(
   const base = new Map<string, Movimento>()
   for (const [k, v] of acumulado) base.set(k, { ...v })
 
-  for (const [reduzidaTxt, saldo] of Object.entries(saldoInicial)) {
-    const r = Number(reduzidaTxt)
-    if (!Number.isFinite(r) || r === 0 || !saldo) continue
-    const codigo = mapaRed.get(Math.trunc(r))
+  // ========================================================================
+  // BUG CORRIGIDO (2026-11-22): o saldo gravado por CÓDIGO era IGNORADO
+  // ========================================================================
+  //
+  // O saldo inicial pode estar gravado de duas formas:
+  //   • REDUZIDA  — "463"                (número simples)
+  //   • CÓDIGO    — "1.1.01.02.00002"    (como vem do arquivo RELATORIO DE SALDOS)
+  //
+  // A versão anterior fazia `Number(chave)`. Para "1.1.01.02.00002" isso dá `NaN`,
+  // e o `continue` descartava a linha em SILÊNCIO. Resultado medido: as 177 contas
+  // gravadas por código contribuíam com ZERO no Balancete e no Balanço, enquanto o
+  // Razão e a tela de Saldo Inicial mostravam os valores — daí "os saldos não batem
+  // entre as telas".
+  //
+  // Agora as duas formas são aceitas. A chave com ponto é resolvida pela própria
+  // árvore do plano (é o código mesmo); se a conta for SINTÉTICA (.00000), ela é
+  // ignorada de propósito, porque sintética é a soma das filhas — somá-la dobraria.
+  let aplicadas = 0
+  let ignoradasSemPlano = 0
+
+  for (const [chave, saldo] of Object.entries(saldoInicial)) {
+    if (!saldo) continue
+
+    // A chave pode vir no formato composto "CODIGO#descricao" (fornecedores que
+    // repetem o mesmo código): aqui interessa só o código.
+    const bruta = chave.split('#')[0].trim()
+    let codigo: string | undefined
+
+    if (bruta.includes('.')) {
+      // CÓDIGO CONTÁBIL
+      const noPlano = arvore.get(bruta)
+      if (noPlano) {
+        // Sintética não recebe lançamento: somá-la duplicaria as filhas.
+        if (noPlano.sintetica) continue
+        codigo = bruta
+      } else {
+        // Código fora do plano carregado: tenta pela reduzida do último segmento.
+        const ultimo = Number(bruta.split('.').pop())
+        if (Number.isFinite(ultimo) && ultimo > 0) codigo = mapaRed.get(Math.trunc(ultimo))
+        if (!codigo) ignoradasSemPlano++
+      }
+    } else {
+      // REDUZIDA
+      const r = Number(bruta)
+      if (!Number.isFinite(r) || r === 0) continue
+      codigo = mapaRed.get(Math.trunc(r))
+    }
+
     if (!codigo) continue
+
     const m = base.get(codigo) ?? { debito: 0, credito: 0, movimentos: 0 }
     if (saldo >= 0) m.debito += saldo
     else m.credito += -saldo
     base.set(codigo, m)
+    aplicadas++
   }
+
+  // Guarda o resultado para a tela poder mostrar quantas contas entraram de fato.
+  ultimaAbertura = { aplicadas, ignoradasSemPlano, total: Object.keys(saldoInicial).length }
   return acumular(arvore, base)
 }
+
+// Diagnóstico da última aplicação de saldo inicial, lido pelas telas.
+// Sem isto, não há como distinguir "saldo aplicado" de "saldo ignorado" olhando o
+// relatório — foi exatamente o que impediu de achar o bug acima antes.
+export let ultimaAbertura: {
+  aplicadas: number
+  ignoradasSemPlano: number
+  total: number
+} = { aplicadas: 0, ignoradasSemPlano: 0, total: 0 }
 
 // ---------- BALANCETE DE VERIFICAÇÃO ----------
 

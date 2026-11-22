@@ -858,6 +858,13 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Código</th>
+                  {/* REDUZIDA DEPOIS DO CÓDIGO — pedido do Alberto:
+                      "inserir as contas reduzidas depois do código, e que quando o
+                       usuário clicar abre o razão da conta na tela, como feitos no
+                       balanço patrimonial."
+                      Mesmo comportamento do Balanço e do Balancete: a reduzida é
+                      clicável e abre o Razão da conta já filtrado no período. */}
+                  <th className="text-right">Reduzida</th>
                   <th className="text-left">Descrição</th>
                   <th className="text-right">Valor (C − D)</th>
                   <th className="text-right">Mov.</th>
@@ -874,6 +881,16 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                       style={{ paddingLeft: `${4 + (l.nivel - 1) * 7}px` }}
                     >
                       {l.codigo}
+                    </td>
+                    {/* CLIQUE NA REDUZIDA → RAZÃO. Conta sintética não abre razão,
+                        porque ela é a soma das filhas e não recebe lançamento. */}
+                    <td className="whitespace-nowrap text-right font-mono text-slate-600">
+                      <ContaLink
+                        reduzida={l.reduzida ?? null}
+                        sintetica={l.sintetica}
+                        de={de}
+                        ate={ate}
+                      />
                     </td>
                     <td className="max-w-[420px] truncate" title={l.descricao}>
                       {l.descricao}

@@ -208,6 +208,7 @@ export {
   balanceteCSV,
   dreCSV,
   MESES_ABREV,
+  ultimaAbertura,
 } from './contabil'
 export type {
   ContaArvore,
