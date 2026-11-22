@@ -475,7 +475,165 @@ html[data-tema='nordic'] textarea {
   border: 1px solid var(--pc-borda-forte) !important;
 }
 
-/* ---------- 8. Impressão: tudo preto sobre branco ---------- */
+/* ============================================================================
+   8. A CAUSA RAIZ DO "TUDO TRANSPARENTE" — a classe .tema-orbe
+   ============================================================================
+
+   MEDIDO em src/main.css, linha 721:
+
+       .tema-orbe {
+         --background: 240 10% 4%;      ← fundo ESCURO
+         --foreground: 210 20% 92%;     ← texto CLARO
+         --border: 240 6% 16%;          ← borda quase preta
+         --input: 240 6% 18%;
+         background: radial-gradient(...) var(--sk-fundo);
+         color: #d8dbe2;                ← TEXTO CINZA-CLARO, fixo
+       }
+
+   O Layout aplica `.tema-orbe` na raiz de TODAS as telas internas. Então:
+
+     • `color: #d8dbe2` (cinza claro) era aplicado SEM CONDIÇÃO. Tudo que não tinha
+       cor própria herdava esse cinza claro.
+     • O fundo vinha de `var(--sk-fundo)`, que o tema claro define como #f1f5f9.
+     • Resultado: TEXTO CLARO SOBRE FUNDO CLARO. É o "transparente" que ele via —
+       o texto está lá, na cor #d8dbe2, quase igual ao branco do fundo.
+
+   E as variáveis escuras (--background 4%, --border 16%) faziam o resto:
+   `text-foreground` e `border-input` dos botões viravam quase invisíveis.
+
+   A CORREÇÃO: esta camada carrega POR ÚLTIMO e redefine, com !important, as
+   variáveis E a cor herdada de `.tema-orbe` para a escala CLARA. O tema escuro
+   (bloco 5) continua valendo só quando o tema escolhido é midnight.
+   ============================================================================ */
+
+html[data-tema='slate'] .tema-orbe,
+html[data-tema='nordic'] .tema-orbe {
+  /* Cor herdada: escura. É isto que conserta ícone, texto solto e tudo que não
+     declarou cor própria. */
+  color: #1e293b !important;
+
+  /* Fundo simples e claro — sem os halos radiais do tema escuro. */
+  background: #f1f5f9 !important;
+  background-image: none !important;
+
+  /* Variáveis do shadcn na escala CLARA. Sem isto, `text-foreground`,
+     `border-input`, `bg-card` e `bg-muted` continuavam com valor escuro. */
+  --background: 0 0% 100% !important;
+  --foreground: 215 28% 17% !important;
+  --card: 0 0% 100% !important;
+  --card-foreground: 215 28% 17% !important;
+  --popover: 0 0% 100% !important;
+  --popover-foreground: 215 28% 17% !important;
+  --primary: 221 83% 45% !important;
+  --primary-foreground: 0 0% 100% !important;
+  --secondary: 210 40% 96% !important;
+  --secondary-foreground: 215 28% 17% !important;
+  --muted: 210 40% 96% !important;
+  --muted-foreground: 215 19% 35% !important;
+  --accent: 214 95% 93% !important;
+  --accent-foreground: 221 83% 33% !important;
+  --destructive: 0 72% 45% !important;
+  --destructive-foreground: 0 0% 100% !important;
+  --border: 214 20% 80% !important;
+  --input: 214 20% 72% !important;
+  --ring: 221 83% 45% !important;
+}
+
+/* O CONTEÚDO das telas herda texto escuro. `main` é a área de trabalho; o menu
+   lateral fica fora e mantém os seus próprios tons claros (bloco 9). */
+html[data-tema='slate'] .tema-orbe main,
+html[data-tema='nordic'] .tema-orbe main {
+  color: #1e293b !important;
+}
+
+/* Todo ícone (SVG) acompanha a cor do texto onde está.
+   `currentColor` é o padrão do lucide, mas algumas telas fixam cor clara no
+   próprio svg — aqui ela é neutralizada para não sumir no fundo branco. */
+html[data-tema='slate'] main svg,
+html[data-tema='nordic'] main svg {
+  opacity: 1 !important;
+}
+
+/* ============================================================================
+   9. MENU LATERAL — proteção dos tons claros no fundo escuro
+   ============================================================================
+
+   As regras do bloco 2 escurecem `.text-slate-400`, `.text-slate-500` etc. para
+   melhorar a leitura no fundo BRANCO. Só que o menu lateral tem fundo ESCURO
+   (#0f172a): escurecer o texto ali o torna invisível — o inverso do problema.
+
+   Esta camada restaura os tons claros dentro do menu, com especificidade maior
+   (`body .sidebar *`), e por isso vence as regras anteriores.
+   ============================================================================ */
+
+html[data-tema='slate'] body .sidebar,
+html[data-tema='nordic'] body .sidebar,
+html[data-tema='slate'] body aside,
+html[data-tema='nordic'] body aside {
+  background-color: #0f172a !important;
+  color: #cbd5e1 !important;
+}
+
+/* Texto e ícones do menu: claros, legíveis sobre o escuro. */
+html[data-tema='slate'] body .sidebar p,
+html[data-tema='slate'] body .sidebar span,
+html[data-tema='slate'] body .sidebar a,
+html[data-tema='slate'] body .sidebar li,
+html[data-tema='slate'] body .sidebar div,
+html[data-tema='slate'] body .sidebar svg,
+html[data-tema='nordic'] body .sidebar p,
+html[data-tema='nordic'] body .sidebar span,
+html[data-tema='nordic'] body .sidebar a,
+html[data-tema='nordic'] body .sidebar li,
+html[data-tema='nordic'] body .sidebar div,
+html[data-tema='nordic'] body .sidebar svg {
+  color: #cbd5e1 !important;
+}
+
+/* Título de grupo: apagado, mas ainda legível (era slate-600 sobre escuro). */
+html[data-tema='slate'] body .sidebar .section-title,
+html[data-tema='nordic'] body .sidebar .section-title {
+  color: #94a3b8 !important;
+}
+
+/* Nome do sistema e subtítulo. */
+html[data-tema='slate'] body .sidebar .marca-titulo,
+html[data-tema='nordic'] body .sidebar .marca-titulo {
+  color: #ffffff !important;
+}
+html[data-tema='slate'] body .sidebar .marca-sub,
+html[data-tema='nordic'] body .sidebar .marca-sub {
+  color: #94a3b8 !important;
+}
+
+/* Item ativo: fundo de acento e texto branco. */
+html[data-tema='slate'] body .sidebar .menu-item.active,
+html[data-tema='nordic'] body .sidebar .menu-item.active {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+}
+html[data-tema='slate'] body .sidebar .menu-item.active span,
+html[data-tema='slate'] body .sidebar .menu-item.active svg,
+html[data-tema='nordic'] body .sidebar .menu-item.active span,
+html[data-tema='nordic'] body .sidebar .menu-item.active svg {
+  color: #ffffff !important;
+}
+
+/* Hover: realce suave, texto branco. */
+html[data-tema='slate'] body .sidebar .menu-item:hover,
+html[data-tema='nordic'] body .sidebar .menu-item:hover {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+/* Selo de contagem no menu. */
+html[data-tema='slate'] body .sidebar .sk-selo,
+html[data-tema='nordic'] body .sidebar .sk-selo {
+  background: rgba(37, 99, 235, 0.3) !important;
+  color: #dbeafe !important;
+}
+
+/* ---------- 10. Impressão: tudo preto sobre branco ---------- */
 /* Papel não tem cor de tela. Em impressão, texto claro vira borrão. */
 
 @media print {
