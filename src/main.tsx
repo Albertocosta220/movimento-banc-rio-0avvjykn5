@@ -16,6 +16,7 @@ import './styles/theme-midnight-comfort.css'
 // As regras de espaçamento usam !important, então a ordem aqui só garante prioridade
 // em caso de empate.
 import './densidade.css'
+import './menu-lateral.css'
 
 import { aplicarTemaInicial, SystemThemeManager } from './lib/themeManager'
 

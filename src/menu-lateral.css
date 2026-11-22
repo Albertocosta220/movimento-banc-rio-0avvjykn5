@@ -1,0 +1,131 @@
+/* ============================================================================
+   MENU LATERAL — largura, corte de texto e sobreposição
+   ----------------------------------------------------------------------------
+   PROBLEMA RELATADO
+     "O menu está sobrepondo a tela. Corrigir ajustar a tela ou os menus."
+     Com a imagem dele: o menu tem ~200px e os rótulos aparecem cortados
+     ("Movimento Banc…", "Pendentes (tabela" sem fechar, "Alterados na importaç")
+     e uma faixa cinza invade o menu.
+
+   CAUSA MEDIDA
+     1. O menu era `lg:w-52` (208px) FIXO. O rótulo mais longo, "Alterados na
+        importação", precisa de ~181px SÓ de texto — com o ícone (14px), os vãos
+        (2×8px), o recuo do item (2×9px) e o selo de contagem, passa dos 208px.
+        Com a fonte do Windows (Segoe UI, que é mais larga que a Inter) estoura
+        de vez, e o texto vaza para fora da faixa escura — em cima do conteúdo.
+     2. A identidade usava `truncate`, que corta com "…" em vez de ajustar a largura.
+
+   CORREÇÃO
+     • A largura passa a ser MIN/MAX: nunca menos que 208px, mas cresce até o
+       tamanho do maior rótulo (min-content). Assim nada é cortado e nada vaza.
+     • O texto longo quebra em duas linhas em vez de sair pela direita.
+     • `overflow: hidden` na lateral como rede de segurança: mesmo que algo
+       exceda, é cortado DENTRO da faixa escura, nunca sobre o conteúdo.
+     • A marca "Movimento Bancário" ganha uma fonte menor e não trunca.
+   ============================================================================ */
+
+/* ---------- largura do menu ---------- */
+
+/* Em telas grandes: piso de 208px e teto generoso. `min-content` faz o menu
+   crescer até caber o rótulo mais longo, sem sobra. */
+@media (min-width: 1024px) {
+  .sidebar {
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    min-width: 208px !important;
+    max-width: 260px !important;
+  }
+}
+
+/* Sem isso, um texto mais largo que a faixa vaza para o lado. `hidden` corta dentro
+   do menu — que é o comportamento seguro: melhor cortar dentro do escuro do que
+   escrever por cima do conteúdo. */
+.sidebar {
+  overflow: hidden;
+}
+
+/* A navegação rola na vertical quando há muitos itens, sem empurrar o resto. */
+.sidebar nav {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* ---------- itens do menu ---------- */
+
+/* O rótulo quebra em duas linhas em vez de sair pela direita. `min-width: 0` é o
+   que permite o flex encolher o texto em vez de esticar o item. */
+.sidebar .menu-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sidebar .menu-item > span:first-of-type,
+.sidebar .menu-item > span:not([class]) {
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+/* Ícone e selo nunca encolhem nem empurram. */
+.sidebar .menu-item > svg,
+.sidebar .menu-item > .sk-selo,
+.sidebar .menu-item > .sk-ponto {
+  flex: 0 0 auto;
+}
+
+/* ---------- marca no topo ---------- */
+
+/* "Movimento Bancário" numa fonte que cabe: 11.5px, quebrando se precisar. */
+.sidebar .marca-titulo {
+  font-size: 11.5px !important;
+  line-height: 1.15 !important;
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.sidebar .marca-sub {
+  font-size: 9px !important;
+  line-height: 1.1 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- títulos de grupo ---------- */
+
+/* "ORIGEM DE MOVIMENTAÇÃO" e afins também podem ser longos: quebram em vez de vazar. */
+.sidebar .section-title {
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  line-height: 1.15;
+}
+
+/* ---------- conteúdo ao lado ---------- */
+
+/* A área de conteúdo NUNCA fica embaixo do menu: `min-width: 0` permite que ela
+   encolha, e as tabelas largas rolam dentro dela, não por cima do menu. */
+main {
+  min-width: 0 !important;
+  overflow-x: auto;
+}
+
+/* Em tela pequena o menu vira faixa no topo: aqui a rolagem horizontal é esperada. */
+@media (max-width: 1023px) {
+  .sidebar {
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible;
+  }
+  .sidebar nav {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .sidebar .menu-item > span:first-of-type,
+  .sidebar .menu-item > span:not([class]) {
+    white-space: nowrap !important;
+  }
+}

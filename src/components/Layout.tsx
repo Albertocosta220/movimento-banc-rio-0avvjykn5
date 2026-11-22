@@ -157,19 +157,22 @@ export default function Layout() {
   return (
     <div className="tema-orbe flex min-h-screen flex-col lg:flex-row">
       {/* SIDEBAR: recebe .sidebar (exigido pelo tema) além das classes da tela. */}
-      {/* MENU MAIS ESTREITO: w-60 (240px) → w-52 (208px). São 32px devolvidos para as
-          tabelas em toda tela — e o rótulo mais longo ainda cabe. */}
-      <aside className="sidebar order-first shrink-0 border-b lg:w-52 lg:border-b-0 lg:border-r">
+      {/* LARGURA DO MENU: min 208px, crescendo até o rótulo mais longo.
+          Antes era `w-52` fixo e o texto vazava por cima do conteúdo. A regra agora
+          está em src/menu-lateral.css, que também impede o vazamento. */}
+      <aside className="sidebar order-first shrink-0 border-b lg:border-b-0 lg:border-r">
         {/* Identidade */}
         <div className="flex items-center gap-2 border-b px-2 py-1.5">
           <span className="orbe-acento flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white">
             MB
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[12px] font-semibold leading-tight tracking-tight text-white">
+            {/* SEM truncate: aqui o texto pode quebrar em duas linhas, mas não pode
+                sair cortado com "…" — era o que aparecia na imagem. */}
+            <p className="marca-titulo font-semibold tracking-tight text-white">
               Movimento Bancário
             </p>
-            <p className="text-[9.5px] leading-tight text-slate-500">
+            <p className="marca-sub text-slate-500">
               {aberto ? 'planilha carregada' : 'sem planilha'}
             </p>
           </div>
@@ -210,13 +213,15 @@ export default function Layout() {
                       className={[
                         // .menu-item em todos os itens; .active só no atual — são os dois
                         // ganchos que os temas usam para hover e estado ativo.
-                        'menu-item flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12.5px] transition',
+                        'menu-item flex items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12.5px] transition',
                         ativo ? `active ${ATIVO[item.cor]}` : '',
                         desabilitado ? 'cursor-not-allowed opacity-35' : '',
                       ].join(' ')}
                     >
                       <Icone className="h-3.5 w-3.5 shrink-0" />
-                      <span className="whitespace-nowrap">{item.rotulo}</span>
+                      {/* SEM whitespace-nowrap: o rótulo quebra em duas linhas quando
+                          não couber, em vez de vazar para fora da faixa escura. */}
+                      <span className="min-w-0 flex-1">{item.rotulo}</span>
                       {contador > 0 && (
                         <span className="sk-selo ml-auto rounded px-1.5 text-[10px] font-bold">
                           {contador.toLocaleString('pt-BR')}
