@@ -21,7 +21,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
-import { CalendarCheck, Download, Info, Plus, Save, Trash2, Upload, Wallet } from 'lucide-react'
+import {
+  CalendarCheck,
+  Download,
+  Info,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Upload,
+  Wallet,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -37,6 +47,7 @@ import {
   gravarSaldoDe,
   anosComSaldo,
   apagarAno,
+  converterCodigosParaReduzida,
   totalSaldo,
   apurarFechamento,
   jaFechado,
@@ -105,6 +116,8 @@ export default function SaldoInicial() {
   const [novaConta, setNovaConta] = useState('')
   const [novoValor, setNovoValor] = useState('')
   const [fechando, setFechando] = useState(false)
+  // Botão "Atualizar saldo": enquanto relê e converte.
+  const [atualizando, setAtualizando] = useState(false)
   // Quantas sintéticas foram descartadas na última leitura (relatório honesto).
   const [descartadas, setDescartadas] = useState(0)
   // Confirmação antes de gravar: o sistema só grava com a concordância dele, e diz
@@ -361,6 +374,72 @@ export default function SaldoInicial() {
               onClick={exportarModelo}
             >
               <Download className="mr-1 h-3 w-3" /> Modelo
+            </Button>
+            {/* ATUALIZAR SALDO — pedido do Alberto:
+                "coloca um botão atualizar saldo, para que o sistema entenda e atualize
+                 sempre… para que se ocorrer de apagar um lote atualize com o botão e
+                 volte os saldos."
+
+                O que ele faz, e por que é diferente de "Gravar no saldo":
+                  • GRAVAR NO SALDO  → grava o que está na tela (é o que o usuário vê).
+                  • ATUALIZAR SALDO  → relê do armazenamento, converte os códigos
+                    contábeis em reduzidas usando o Plano de Contas carregado, regrava e
+                    reaplica a revisão — de modo que Balancete, Balanço e Razão passem a
+                    ver o saldo na hora.
+
+                É o botão que conserta o caso comum: o saldo foi importado SEM a planilha
+                do movimento, ficou gravado por código (1.1.01.02.00002) e nada casava com
+                os lançamentos, porque eles usam a reduzida (463). Depois de importar o
+                movimento, um clique aqui traduz tudo e os saldos voltam a aparecer.
+                Também serve depois de apagar um lote: relê e reposiciona. */}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[10px]"
+              onClick={() => {
+                void (async () => {
+                  setAtualizando(true)
+                  try {
+                    // 1) Traduz código -> reduzida com o Plano de Contas carregado.
+                    const conv = converterCodigosParaReduzida(empresa, ano, plano)
+                    // 2) Relê do armazenamento (fonte de verdade) e põe na tela.
+                    const atual = saldoDe(empresa, ano)
+                    setSaldos(atual)
+                    // 3) Avisa o sistema inteiro para recalcular.
+                    marcarSaldosAlterados()
+
+                    const t = totalSaldo(atual)
+                    if (t.contas === 0) {
+                      toast.info(
+                        `Nenhum saldo gravado para ${empresa} em ${ano}. Importe o arquivo de saldos.`,
+                      )
+                      return
+                    }
+                    const partes = [`${t.contas} contas com saldo`]
+                    if (conv.convertidas > 0) {
+                      partes.push(`${conv.convertidas} convertidas de código para reduzida`)
+                    }
+                    if (conv.semCorrespondencia > 0) {
+                      partes.push(
+                        `${conv.semCorrespondencia} sem correspondência no plano (mantidas pelo código)`,
+                      )
+                    }
+                    if (semPlano) {
+                      partes.push(
+                        'planilha não carregada: o código não pôde ser traduzido — importe o movimento e clique de novo',
+                      )
+                    }
+                    toast.success(`Saldo atualizado — ${partes.join(' · ')}`)
+                  } finally {
+                    setAtualizando(false)
+                  }
+                })()
+              }}
+              disabled={atualizando}
+              title="Relê o saldo gravado, converte código contábil em reduzida e recalcula o sistema inteiro"
+            >
+              <RefreshCw className={`mr-1 h-3 w-3 ${atualizando ? 'animate-spin' : ''}`} />
+              {atualizando ? 'Atualizando…' : 'Atualizar saldo'}
             </Button>
             <Button size="sm" className="h-7 text-[10px]" onClick={pedirConfirmacao}>
               <Save className="mr-1 h-3 w-3" /> Gravar no saldo

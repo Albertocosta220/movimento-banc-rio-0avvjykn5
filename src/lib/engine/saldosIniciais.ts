@@ -300,13 +300,94 @@ export function gravarSaldoDe(empresa: string, ano: number, saldos: Record<strin
 export function apagarAno(empresa: string, ano: number): number {
   const todos = lerSaldos()
   const emp = todos[empresa]
-  if (!emp) return 0
-  const contas = Object.keys(emp[String(ano)] ?? {}).length
-  delete emp[String(ano)]
-  // Se a empresa ficou sem nenhum ano, remove a empresa também — não deixa casca vazia.
-  if (Object.keys(emp).length === 0) delete todos[empresa]
-  gravarSaldos(todos)
+  const contas = emp ? Object.keys(emp[String(ano)] ?? {}).length : 0
+
+  if (emp) {
+    delete emp[String(ano)]
+    // Se a empresa ficou sem nenhum ano, remove a empresa também — não deixa casca vazia.
+    if (Object.keys(emp).length === 0) delete todos[empresa]
+    gravarSaldos(todos)
+  }
+
+  // ------------------------------------------------------------------------
+  // O BUG QUE DEIXAVA "2026 JÁ FECHADO" NA TELA PARA SEMPRE
+  // ------------------------------------------------------------------------
+  // O registro de fechamento é gravado com o ano FECHADO (2026), não com o ano
+  // criado (2027). Então apagar 2027 não removia o registro de 2026, e a tela
+  // continuava anunciando "2026 já fechado em 22/11/2026 — 487 contas
+  // transportadas", mesmo sem nenhum saldo em 2027.
+  //
+  // Aqui o registro é limpo dos DOIS lados:
+  //   • ano - 1 → o fechamento que PRODUZIU este ano (foi ele que criou 2027)
+  //   • ano     → o fechamento DESTE ano (o que criou 2028)
+  // Apagar 2027, portanto, desfaz o fechamento de 2026 — que é o que o Alberto
+  // esperava ao "excluir os lotes de fechamento".
+  if (ano > 1) removerFechamento(empresa, ano - 1)
+  removerFechamento(empresa, ano)
+
   return contas
+}
+
+// ---------------------------------------------------------------------------
+// CONVERTER CÓDIGO CONTÁBIL -> REDUZIDA
+// ---------------------------------------------------------------------------
+//
+// Quando o saldo é importado SEM a planilha de movimento carregada, não existe Plano
+// de Contas para traduzir o código (1.1.01.02.00002) na reduzida (463). O saldo fica
+// gravado pelo CÓDIGO — o valor não se perde, mas nada casa com ele, porque os
+// lançamentos usam a reduzida. Na tela isso aparece como "0 contas com saldo".
+//
+// É exatamente o que a mensagem da tela avisa: "o saldo será gravado pelo código e
+// convertido quando você importar a planilha e gravar de novo".
+//
+// Esta função faz essa conversão de uma vez, para o botão "Atualizar saldo": pega o que
+// está gravado por código, traduz pelo Plano de Contas carregado e regrava por
+// reduzida. Código sem correspondência no plano FICA como está — nunca é descartado
+// em silêncio.
+export function converterCodigosParaReduzida(
+  empresa: string,
+  ano: number,
+  plano: Array<{ reduzida: number | null; conta: string | null }>,
+): { convertidas: number; semCorrespondencia: number; resultado: Record<string, number> } {
+  const atual = saldoDe(empresa, ano)
+  const chaves = Object.keys(atual)
+  if (chaves.length === 0 || plano.length === 0) {
+    return { convertidas: 0, semCorrespondencia: 0, resultado: atual }
+  }
+
+  // código contábil -> reduzida
+  const mapa = new Map<string, number>()
+  for (const c of plano) {
+    if (c.reduzida === null || !Number.isFinite(c.reduzida) || c.reduzida <= 0) continue
+    const codigo = String(c.conta ?? '').trim()
+    if (!codigo) continue
+    if (!mapa.has(codigo)) mapa.set(codigo, Math.trunc(c.reduzida))
+  }
+
+  const resultado: Record<string, number> = {}
+  let convertidas = 0
+  let semCorrespondencia = 0
+
+  for (const [chave, valor] of Object.entries(atual)) {
+    // Só o que é CÓDIGO (tem ponto) precisa de tradução. Reduzida passa direto.
+    if (!chave.includes('.')) {
+      resultado[chave] = (resultado[chave] ?? 0) + valor
+      continue
+    }
+    const { codigo } = partesDaChave(chave)
+    const r = mapa.get(codigo)
+    if (r === undefined) {
+      // Sem correspondência: mantém pela chave original, valor preservado.
+      resultado[chave] = (resultado[chave] ?? 0) + valor
+      semCorrespondencia++
+      continue
+    }
+    resultado[String(r)] = (resultado[String(r)] ?? 0) + valor
+    convertidas++
+  }
+
+  if (convertidas > 0) gravarSaldoDe(empresa, ano, resultado)
+  return { convertidas, semCorrespondencia, resultado }
 }
 
 export function anosComSaldo(empresa: string): number[] {
@@ -418,7 +499,26 @@ export function gravarFechamento(f: FechamentoRegistrado): void {
 }
 
 export function jaFechado(empresa: string, ano: number): FechamentoRegistrado | null {
-  return lerFechamentos().find((f) => f.empresa === empresa && f.ano === ano) ?? null
+  const f = lerFechamentos().find((x) => x.empresa === empresa && x.ano === ano) ?? null
+  if (!f) return null
+
+  // ------------------------------------------------------------------------
+  // O AVISO "JÁ FECHADO" NÃO PODE SOBREVIVER AO SALDO QUE ELE CRIOU
+  // ------------------------------------------------------------------------
+  // O registro diz "2026 fechado, 487 contas transportadas para 2027". Se o saldo de
+  // 2027 não existe mais (porque ele apagou o exercício), esse registro é MENTIRA:
+  // nada foi transportado. A tela continuava exibindo "2026 já fechado" para sempre,
+  // porque o registro tem o ano 2026 e apagar 2027 não o alcançava.
+  //
+  // Aqui o registro é verificado contra a realidade: só vale se o saldo do ano
+  // seguinte realmente existir. Se não existir, o registro é limpo e a tela volta a
+  // oferecer o fechamento — auto-corrigindo sem precisar de botão.
+  const doAnoSeguinte = Object.keys(saldoDe(empresa, ano + 1)).length
+  if (doAnoSeguinte === 0) {
+    removerFechamento(empresa, ano)
+    return null
+  }
+  return f
 }
 
 export function removerFechamento(empresa: string, ano: number): void {
