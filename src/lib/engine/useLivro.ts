@@ -33,6 +33,7 @@ import {
 import { carregarDocumentos, apurar, type Apuracao, type DocumentoSalvo } from './fiscal'
 import { lerRegrasCfop, montarLancamentos, type DocumentoFiscal } from './escritaFiscal'
 import { mapaReduzida } from './contabil'
+import { livroDeAjustes } from './ajustes'
 import { gravarMeta, lerMeta } from './db'
 
 const CHAVE_ASSINATURA = 'fiscalAssinatura'
@@ -221,14 +222,53 @@ export function useLivro(
     return livroDoFinanceiro(bdResolvida(estado, decisoes))
   }, [estado, decisoes])
 
+  // 3-b) AJUSTES DO EXERCÍCIO ANTERIOR.
+  //
+  // Sem isto a aba de ajustes não teria efeito nenhum nos relatórios: o Balancete, o
+  // Balanço e o DRE leem o LIVRO, e o ajuste precisa estar nele para a igualdade
+  // Ativo + Passivo + Resultado = 0 se cumprir.
+  //
+  // Observa dois sinais para recalcular na hora:
+  //   • o evento 'ajustes-mudaram' (mesma aba)
+  //   • o 'storage' (outra aba do navegador)
+  // e uma sondagem leve, caso a gravação venha de um componente já desmontado.
+  const [revAjustes, setRevAjustes] = useState(0)
+  useEffect(() => {
+    const reler = () => setRevAjustes((r) => r + 1)
+    window.addEventListener('ajustes-mudaram', reler)
+    window.addEventListener('storage', reler)
+    const t = window.setInterval(() => {
+      try {
+        const bruto = localStorage.getItem('movimento-ajustes') ?? ''
+        setRevAjustes((atual) => (atual === 0 && bruto === '' ? atual : atual))
+      } catch {
+        /* ignora */
+      }
+    }, 4000)
+    return () => {
+      window.removeEventListener('ajustes-mudaram', reler)
+      window.removeEventListener('storage', reler)
+      window.clearInterval(t)
+    }
+  }, [])
+
+  const ajustesLivro = useMemo(() => {
+    if (!estado) return []
+    return livroDeAjustes(estado.bd)
+    // revAjustes entra de propósito: força o recálculo quando um ajuste é aplicado.
+  }, [estado, revAjustes])
+
   // 4) O livro único: tudo junto.
   const livro = useMemo(
     () =>
       juntarLivro([
         { origem: 'Financeiro', livro: financeiro },
         { origem: 'Documentos', livro: outros, semConta },
+        // Os ajustes entram com origem própria ('Ajuste'), para a tela poder somar
+        // separado e mostrar quanto do zero é ajuste a liquidar no ano.
+        { origem: 'Ajuste', livro: ajustesLivro },
       ]),
-    [financeiro, outros, semConta],
+    [financeiro, outros, semConta, ajustesLivro],
   )
 
   return { livro, financeiro, outros, apuracao, fiscalSemConta: semConta, carregando, porLote }

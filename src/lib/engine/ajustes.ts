@@ -453,6 +453,74 @@ export function lancamentosDeAjuste(itens: LancamentoIncompleto[]): LancamentoAj
   return out
 }
 
+// ---------------------------------------------------------------------------
+// O AJUSTE ENTRA NO LIVRO
+// ---------------------------------------------------------------------------
+//
+// Sem isto, a aba de ajustes seria só uma lista bonita: aplicar o ajuste não mudaria
+// nada no Balancete, no Balanço nem no DRE, porque esses relatórios leem o LIVRO, e o
+// ajuste não estava nele.
+//
+// Aqui o ajuste aplicado vira um lançamento de verdade no livro, com origem própria
+// ('Ajuste'), para:
+//   • fechar a igualdade Ativo + Passivo + Resultado = 0;
+//   • ficar VISÍVEL na coluna de origem — dá para somar só os ajustes e saber quanto
+//     do resultado é lançamento real e quanto é ajuste a liquidar durante o ano;
+//   • poder ser desfeito (sai do livro na hora em que o ajuste é desfeito).
+//
+// A data vem do próprio lançamento na BD, não de "hoje": o ajuste pertence ao
+// exercício do fato, não ao dia em que foi digitado.
+export function livroDeAjustes(linhas: LinhaBD[]): LancamentoLivro[] {
+  const e = lerAjustes()
+  const out: LancamentoLivro[] = []
+  const porSeq = new Map<string, LinhaBD>()
+  for (const l of linhas) porSeq.set(String(l.seq ?? l.linha), l)
+
+  for (const [seq, a] of Object.entries(e.aplicados)) {
+    if (a.contaExistente === null || a.contaExistente === a.contaAjuste) continue
+    const valor = Math.abs(a.valor)
+    if (valor < 0.005) continue
+    const original = porSeq.get(seq)
+    const hist = `Ajuste exercício anterior — ${a.complemento || 'sem complemento'} (Seq ${seq})`
+
+    // A direção depende de qual lado faltava:
+    //   falta a CONTRA  → o original é a débito; o ajuste credita a conta existente
+    //                     e debita a conta de ajuste.
+    //   falta a PARTIDA → o original é a crédito; o ajuste debita a conta existente
+    //                     e credita a conta de ajuste.
+    if (a.falta === 'Contra (AE)') {
+      out.push({
+        origem: 'Ajuste',
+        linha: a.linha,
+        seq,
+        data: original?.dt ?? null,
+        debito: a.contaAjuste,
+        credito: a.contaExistente,
+        valor,
+        historico: hist,
+        complemento: a.complemento || null,
+        empresa: original?.emp ?? null,
+      })
+    } else if (a.falta === 'Partida (AD)') {
+      out.push({
+        origem: 'Ajuste',
+        linha: a.linha,
+        seq,
+        data: original?.dt ?? null,
+        debito: a.contaExistente,
+        credito: a.contaAjuste,
+        valor,
+        historico: hist,
+        complemento: a.complemento || null,
+        empresa: original?.emp ?? null,
+      })
+    }
+    // 'Ambos': sem nenhum dos dois lados não há como deduzir a direção. Fica fora do
+    // livro DE PROPÓSITO — lançar em conta escolhida por mim seria inventar dado.
+  }
+  return out
+}
+
 // Campos que a aba pode gravar, para reutilizar a tipagem do resto do sistema.
 export type CampoAjuste = Extract<Campo, 'Registro cc'>
 

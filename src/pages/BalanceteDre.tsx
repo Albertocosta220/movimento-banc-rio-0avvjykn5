@@ -269,21 +269,24 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
         nome: 'DRE',
         titulo: 'DRE — Demonstração do Resultado',
         subtitulo: `${periodoTexto}${busca ? ` · filtro "${busca}"` : ''}`,
+        // ORDEM IGUAL À DA TELA: Código, REDUZIDA, Descrição — a reduzida vem logo
+        // depois do código, como ele pediu ("inserir as contas reduzidas depois do
+        // código"). A linha de total acompanha a mesma ordem das colunas.
         colunas: [
           { titulo: 'Código', largura: 18 },
-          { titulo: 'Descrição', largura: 46 },
           { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Descrição', largura: 46 },
           { titulo: 'Valor', largura: 18, tipo: 'moeda' },
           { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
         ],
         linhas: linhasDre.map((l) => [
           l.codigo,
-          l.descricao,
           l.reduzida ?? null,
+          l.descricao,
           num(l.valor),
           l.movimentos ?? null,
         ]),
-        total: ['', 'TOTAL', '', num(dre.total.credito - dre.total.debito), dre.lancamentos],
+        total: ['', '', 'TOTAL', num(dre.total.credito - dre.total.debito), dre.lancamentos],
       })
     } else if (modo === 'mensal' && mensal) {
       const colunas: ColunaExcel[] = [

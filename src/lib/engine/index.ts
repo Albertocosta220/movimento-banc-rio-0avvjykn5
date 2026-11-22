@@ -158,6 +158,7 @@ export {
   limparAjustes,
   resumoAjustes,
   lancamentosDeAjuste,
+  livroDeAjustes,
   descreverFalta,
 } from './ajustes'
 export type {
