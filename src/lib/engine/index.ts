@@ -130,6 +130,7 @@ export {
   definirEscolhaTodos,
   limparAlteracoes,
   valorVigente,
+  aplicarEscolhasNoBanco,
 } from './alteracoes'
 export type { Alteracao } from './alteracoes'
 export { useTotaisPorOrigem, totaisPorOrigem, resumoOrigem, origensCSV } from './totaisOrigem'

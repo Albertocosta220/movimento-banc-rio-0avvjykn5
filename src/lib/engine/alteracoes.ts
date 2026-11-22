@@ -128,3 +128,48 @@ export function limparAlteracoes(): void {
 export function valorVigente(a: Alteracao): string {
   return a.escolha === 'sistema' ? a.valorSistema : (a.valorPlanilha ?? '')
 }
+
+// APLICA A ESCOLHA NO BANCO DE VERDADE.
+//
+// Por que isto existe: guardar a escolha só na lista não mudaria nada no lançamento —
+// a tela mostraria "vale a planilha" e o razão continuaria com o valor do sistema.
+// Aqui a escolha vira uma decisão gravada (ou a remoção dela):
+//
+//   • escolha = SISTEMA  → grava/regrava a decisão com o valor do sistema, que é a
+//                          regra normal: decisão do sistema não é sobrescrita.
+//   • escolha = PLANILHA → APAGA a decisão daquele campo. Sem decisão, o valor que
+//                          vale é o da planilha, porque é ele que está na linha.
+//
+// Assim os dois lados são alcançáveis sem backup, e a troca é reversível quantas
+// vezes forem necessárias.
+import { gravarDecisao, apagarDecisao } from './db'
+
+function chaveDaDecisao(seq: string, campo: string): string {
+  return `SEQ:${seq}|${campo}`
+}
+
+export async function aplicarEscolhasNoBanco(
+  lista: Alteracao[],
+): Promise<{ sistema: number; planilha: number }> {
+  let sistema = 0
+  let planilha = 0
+  const quando = new Date().toISOString()
+
+  for (const a of lista) {
+    if (a.escolha === 'sistema') {
+      await gravarDecisao({
+        chave: chaveDaDecisao(a.seq, a.campo),
+        seq: a.seq,
+        campo: a.campo,
+        valor: a.valorSistema,
+        quando,
+      })
+      sistema++
+    } else {
+      await apagarDecisao(chaveDaDecisao(a.seq, a.campo))
+      planilha++
+    }
+  }
+
+  return { sistema, planilha }
+}

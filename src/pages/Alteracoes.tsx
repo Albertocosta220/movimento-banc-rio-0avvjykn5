@@ -25,6 +25,7 @@ import {
   definirEscolha,
   definirEscolhaTodos,
   limparAlteracoes,
+  aplicarEscolhasNoBanco,
   type Alteracao,
 } from '@/lib/engine/alteracoes'
 import { baixarExcel, nomeComData, type AbaExcel } from '@/lib/excel'
@@ -67,21 +68,27 @@ export default function Alteracoes() {
   const arquivo = lista[0]?.arquivo ?? ''
   const quando = lista[0]?.detectadaEm ?? ''
 
-  function escolher(a: Alteracao, lado: 'sistema' | 'planilha'): void {
-    setLista(definirEscolha(lista, a.seq, a.campo, lado))
+  async function escolher(a: Alteracao, lado: 'sistema' | 'planilha'): Promise<void> {
+    const nova = definirEscolha(lista, a.seq, a.campo, lado)
+    setLista(nova)
+    // GRAVA NO BANCO: sem isto a tela diria "vale a planilha" e o razão continuaria
+    // mostrando o valor do sistema. Aqui a escolha vira (ou deixa de ser) decisão.
+    await aplicarEscolhasNoBanco(nova.filter((x) => x.seq === a.seq && x.campo === a.campo))
     toast.success(
-      `Lançamento ${a.seq} · ${a.campo}: vale o valor ${
+      `Lançamento ${a.seq} · ${a.campo}: passou a valer o valor ${
         lado === 'sistema' ? 'do SISTEMA' : 'da PLANILHA'
       }`,
     )
   }
 
-  function todos(lado: 'sistema' | 'planilha'): void {
-    setLista(definirEscolhaTodos(lista, lado))
+  async function todos(lado: 'sistema' | 'planilha'): Promise<void> {
+    const nova = definirEscolhaTodos(lista, lado)
+    setLista(nova)
+    await aplicarEscolhasNoBanco(nova)
     toast.success(
       lado === 'sistema'
-        ? 'Todos os lançamentos ficaram com o valor do SISTEMA'
-        : 'Todos os lançamentos ficaram com o valor da PLANILHA',
+        ? `Todos os ${nova.length} lançamentos ficaram com o valor do SISTEMA`
+        : `Todos os ${nova.length} lançamentos ficaram com o valor da PLANILHA`,
     )
   }
 
@@ -337,8 +344,8 @@ export default function Alteracoes() {
 
           <p className="mt-2 flex items-center justify-center gap-1 text-center text-[9px] text-slate-400">
             <Check className="h-2.5 w-2.5" />
-            A escolha fica gravada. Ao abrir este lançamento em Pendentes ou Lançamento, vale o lado
-            escolhido aqui.
+            A escolha é gravada na hora e vale em Pendentes, Lançamento, Balancete, DRE e Razão.
+            Pode trocar de lado quantas vezes quiser — os dois valores ficam guardados.
           </p>
         </>
       )}
