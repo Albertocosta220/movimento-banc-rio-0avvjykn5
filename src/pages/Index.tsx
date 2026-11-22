@@ -734,13 +734,11 @@ export default function Index() {
   const resumo = resumoTratamento(estado, decisoes, liberados)
   const somaConferencia = estado.bd.reduce((a, l) => a + (typeof l.ac === 'number' ? l.ac : 0), 0)
 
+  // LARGURA TOTAL e densidade compacta.
+  // Antes: max-w-3xl (768px) centralizado com py-12 (48px em cima e embaixo). Na foto
+  // isso dava uma coluna estreita com muito vazio em volta e três cartões empilhados.
+  // Agora: largura total, padding mínimo e os cartões em GRADE nos monitores largos.
   return (
-    {/* LARGURA TOTAL e densidade compacta.
-        Antes: max-w-3xl (768px) centralizado com py-12 (48px em cima e embaixo).
-        Resultado na foto: uma coluna estreita com muito vazio em volta, e três
-        cartões empilhados ocupando a tela inteira.
-        Agora: largura total, padding mínimo, e os cartões em GRADE nos monitores
-        largos — cabe tudo sem rolar. */}
     <div className="w-full px-2 py-2">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -809,144 +807,146 @@ export default function Index() {
       {/* GRADE DE CARTÕES: em monitor largo, os dois cartões ficam LADO A LADO em
           vez de empilhados. Era o maior desperdício de tela na versão anterior. */}
       <div className="grid gap-2 lg:grid-cols-2">
-      {/* Lançamentos e exportação — consolidado na tela principal */}
-      <Card>
-        <CardHeader className="pb-1">
-          <CardTitle className="flex items-center gap-1.5 text-[13px]">
-            <LayoutDashboard className="h-3.5 w-3.5" /> Lançamentos e exportação
-          </CardTitle>
-          <CardDescription className="text-[10.5px] leading-snug">
-            {r.resumo.deduzidos.toLocaleString('pt-BR')} valores deduzidos pelas rotinas ·{' '}
-            {resumo.pendentes.toLocaleString('pt-BR')} lançamentos ainda esperando · soma da
-            conferência R$ {somaConferencia.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-1.5">
-          <Button asChild size="sm" className="h-7 text-[11px]">
-            <Link to="/lancamentos">
-              <ListChecks className="mr-1 h-3.5 w-3.5" /> Ver todos os lançamentos
-            </Link>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => {
-              const apps = montarAplicacoes(estado!, decisoes, true)
-              if (apps.length === 0) {
-                toast.info('Nada para aplicar na planilha.')
-                return
-              }
-              baixar('AplicarBD.bas', gerarVBA(apps), 'text/plain')
-              setTimeout(() => baixar('movimento_dados.txt', gerarDados(apps), 'text/plain'), 400)
-              toast.success(`${apps.length} valores para aplicar na planilha`)
-            }}
-          >
-            <FileCode2 className="mr-1 h-3.5 w-3.5" /> Aplicar na planilha (macro)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => {
-              const apps = montarAplicacoes(estado!, decisoes, true)
-              baixar('valores_gravados.csv', gerarCSV(apps), 'text/csv')
-              toast.success(`${apps.length} registros no CSV de conferência`)
-            }}
-          >
-            <FileText className="mr-1 h-3.5 w-3.5" /> CSV dos valores gravados
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="h-7 text-[11px]">
-            <Link to="/revisao">
-              <Download className="mr-1 h-3.5 w-3.5" /> Revisar o que foi gravado
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Backup automático */}
-      <Card className="border-emerald-200 bg-emerald-50/40">
-        <CardHeader className="pb-1">
-          <CardTitle className="flex items-center gap-1.5 text-[13px]">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" /> Backup automático
-          </CardTitle>
-          <CardDescription className="text-[10.5px] leading-snug">
-            {backup
-              ? `Último backup: ${new Date(backup.quando).toLocaleString('pt-BR')} · ${backup.decisoes} decisões e ${backup.liberadas} linhas gravadas salvas`
-              : 'Nenhum backup ainda — ele é feito a cada gravação e antes de cada importação.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => {
-              void (async () => {
-                const b = await salvarBackup(estado!.nomeArquivo, true)
-                setBackup(infoBackup())
-                toast.success(b ? 'Backup salvo agora' : 'Backup feito, mas não coube no navegador')
-              })()
-            }}
-          >
-            Fazer backup agora
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => {
-              void (async () => {
-                const b = await salvarBackup(estado!.nomeArquivo, true)
-                if (!b) {
-                  toast.error('Não foi possível montar o backup')
+        {/* Lançamentos e exportação — consolidado na tela principal */}
+        <Card>
+          <CardHeader className="pb-1">
+            <CardTitle className="flex items-center gap-1.5 text-[13px]">
+              <LayoutDashboard className="h-3.5 w-3.5" /> Lançamentos e exportação
+            </CardTitle>
+            <CardDescription className="text-[10.5px] leading-snug">
+              {r.resumo.deduzidos.toLocaleString('pt-BR')} valores deduzidos pelas rotinas ·{' '}
+              {resumo.pendentes.toLocaleString('pt-BR')} lançamentos ainda esperando · soma da
+              conferência R$ {somaConferencia.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-1.5">
+            <Button asChild size="sm" className="h-7 text-[11px]">
+              <Link to="/lancamentos">
+                <ListChecks className="mr-1 h-3.5 w-3.5" /> Ver todos os lançamentos
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                const apps = montarAplicacoes(estado!, decisoes, true)
+                if (apps.length === 0) {
+                  toast.info('Nada para aplicar na planilha.')
                   return
                 }
-                baixarBackup(estado!.nomeArquivo, b)
-                toast.success('Arquivo de backup baixado')
-              })()
-            }}
-          >
-            Baixar backup (.json)
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-[11px]"
-            onClick={() => backupRef.current?.click()}
-          >
-            Restaurar de um arquivo
-          </Button>
-          <input
-            ref={backupRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (!f) return
-              void (async () => {
-                try {
-                  const texto = await f.text()
-                  const b = lerBackupDeTexto(texto)
-                  if (!b) {
-                    toast.error('Esse arquivo não é um backup do Movimento Bancário.')
-                    return
-                  }
-                  const r = await restaurarBackup(b)
+                baixar('AplicarBD.bas', gerarVBA(apps), 'text/plain')
+                setTimeout(() => baixar('movimento_dados.txt', gerarDados(apps), 'text/plain'), 400)
+                toast.success(`${apps.length} valores para aplicar na planilha`)
+              }}
+            >
+              <FileCode2 className="mr-1 h-3.5 w-3.5" /> Aplicar na planilha (macro)
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                const apps = montarAplicacoes(estado!, decisoes, true)
+                baixar('valores_gravados.csv', gerarCSV(apps), 'text/csv')
+                toast.success(`${apps.length} registros no CSV de conferência`)
+              }}
+            >
+              <FileText className="mr-1 h-3.5 w-3.5" /> CSV dos valores gravados
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="h-7 text-[11px]">
+              <Link to="/revisao">
+                <Download className="mr-1 h-3.5 w-3.5" /> Revisar o que foi gravado
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Backup automático */}
+        <Card className="border-emerald-200 bg-emerald-50/40">
+          <CardHeader className="pb-1">
+            <CardTitle className="flex items-center gap-1.5 text-[13px]">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" /> Backup automático
+            </CardTitle>
+            <CardDescription className="text-[10.5px] leading-snug">
+              {backup
+                ? `Último backup: ${new Date(backup.quando).toLocaleString('pt-BR')} · ${backup.decisoes} decisões e ${backup.liberadas} linhas gravadas salvas`
+                : 'Nenhum backup ainda — ele é feito a cada gravação e antes de cada importação.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                void (async () => {
+                  const b = await salvarBackup(estado!.nomeArquivo, true)
                   setBackup(infoBackup())
                   toast.success(
-                    `Restaurado: ${r.decisoes} decisões e ${r.liberadas} linhas. Reimporte a planilha para aplicar.`,
+                    b ? 'Backup salvo agora' : 'Backup feito, mas não coube no navegador',
                   )
-                } catch {
-                  toast.error('Não foi possível ler o arquivo de backup.')
-                }
-              })()
-            }}
-          />
-        </CardContent>
-      </Card>
+                })()
+              }}
+            >
+              Fazer backup agora
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                void (async () => {
+                  const b = await salvarBackup(estado!.nomeArquivo, true)
+                  if (!b) {
+                    toast.error('Não foi possível montar o backup')
+                    return
+                  }
+                  baixarBackup(estado!.nomeArquivo, b)
+                  toast.success('Arquivo de backup baixado')
+                })()
+              }}
+            >
+              Baixar backup (.json)
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => backupRef.current?.click()}
+            >
+              Restaurar de um arquivo
+            </Button>
+            <input
+              ref={backupRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                void (async () => {
+                  try {
+                    const texto = await f.text()
+                    const b = lerBackupDeTexto(texto)
+                    if (!b) {
+                      toast.error('Esse arquivo não é um backup do Movimento Bancário.')
+                      return
+                    }
+                    const r = await restaurarBackup(b)
+                    setBackup(infoBackup())
+                    toast.success(
+                      `Restaurado: ${r.decisoes} decisões e ${r.liberadas} linhas. Reimporte a planilha para aplicar.`,
+                    )
+                  } catch {
+                    toast.error('Não foi possível ler o arquivo de backup.')
+                  }
+                })()
+              }}
+            />
+          </CardContent>
+        </Card>
       </div>
 
       {restaurado && (
