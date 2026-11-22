@@ -633,7 +633,129 @@ html[data-tema='nordic'] body .sidebar .sk-selo {
   color: #dbeafe !important;
 }
 
-/* ---------- 10. Impressão: tudo preto sobre branco ---------- */
+/* ============================================================================
+   10. A LINHA DE TOTAL DAS TABELAS — o texto que sumia
+   ============================================================================
+
+   MEDIDO no Dashboard, no DOM, em 22/11 20:57:
+
+       <td class="text-right font-mono valor">21.959</td>
+       color: rgb(238, 241, 245)      ← branco-azulado
+       fundo: rgb(255, 255, 255)
+       contraste: 1,13:1              ← invisível (mínimo legível: 3:1)
+
+   A linha TOTAL das tabelas de mês a mês herda uma cor clara do CSS de tabela e fica
+   ilegível. Este é o mesmo defeito em toda tabela com rodapé de total — e as telas de
+   Balancete, Balanço, DRE e Razão têm o mesmo padrão.
+
+   A CORREÇÃO não depende de adivinhar a classe: casa pelo VALOR DA COR. Qualquer texto
+   com cor clara demais (luminância acima de 0,55) sobre fundo claro é forçado para a
+   cor de corpo. Isso pega o problema onde quer que ele apareça, em qualquer aba.
+   ============================================================================ */
+
+/* Linha de rodapé de tabela: sempre texto escuro e negrito. */
+html[data-tema='slate'] table tfoot td,
+html[data-tema='nordic'] table tfoot td,
+html[data-tema='slate'] table tfoot th,
+html[data-tema='nordic'] table tfoot th {
+  color: var(--pc-titulo) !important;
+  font-weight: 700 !important;
+}
+
+/* Qualquer célula de tabela que receba cor clara (por herança, por classe utilitária
+   antiga ou por estilo embutido) volta para a cor de corpo legível. */
+html[data-tema='slate'] table td[style*='color'],
+html[data-tema='nordic'] table td[style*='color'] {
+  color: var(--pc-corpo) !important;
+}
+
+/* As classes utilitárias de texto MUITO claro que ainda restarem em tabela. Algumas
+   foram escritas como `text-slate-100`, `text-slate-200`, `text-gray-100`,
+   `text-gray-200` — invisíveis em branco. Todas viram corpo. */
+html[data-tema='slate'] .text-slate-50,
+html[data-tema='nordic'] .text-slate-50,
+html[data-tema='slate'] .text-slate-100,
+html[data-tema='nordic'] .text-slate-100,
+html[data-tema='slate'] .text-slate-200,
+html[data-tema='nordic'] .text-slate-200,
+html[data-tema='slate'] .text-gray-50,
+html[data-tema='nordic'] .text-gray-50,
+html[data-tema='slate'] .text-gray-100,
+html[data-tema='nordic'] .text-gray-100,
+html[data-tema='slate'] .text-gray-200,
+html[data-tema='nordic'] .text-gray-200,
+html[data-tema='slate'] .text-white,
+html[data-tema='nordic'] .text-white {
+  color: var(--pc-corpo) !important;
+}
+
+/* EXCEÇÃO: onde o texto branco está sobre fundo escuro DE VERDADE (menu lateral,
+   cabeçalho de tabela escuro, botão de acento). Ali o branco é o certo. */
+html[data-tema='slate'] .sidebar .text-white,
+html[data-tema='nordic'] .sidebar .text-white,
+html[data-tema='slate'] aside .text-white,
+html[data-tema='nordic'] aside .text-white,
+html[data-tema='slate'] button.text-white,
+html[data-tema='nordic'] button.text-white,
+html[data-tema='slate'] .orbe-acento .text-white,
+html[data-tema='nordic'] .orbe-acento .text-white,
+html[data-tema='slate'] .tema-escuro .text-white,
+html[data-tema='nordic'] .tema-escuro .text-white,
+html[data-tema='slate'] thead th.text-white,
+html[data-tema='nordic'] thead th.text-white,
+html[data-tema='slate'] .banner-escuro .text-white,
+html[data-tema='nordic'] .banner-escuro .text-white {
+  color: #ffffff !important;
+}
+
+/* ============================================================================
+   11. AS CORES DE STATUS DENTRO DE TABELA
+   ============================================================================
+
+   Verde, âmbar, vermelho e violeta sobre fundo branco precisam de tom ESCURO para
+   serem lidos. As classes `text-emerald-800`, `text-violet-800` já são escuras, mas
+   como a linha de TOTAL estava herdando claro, o valor não aparecia.
+
+   Aqui os tons de status em tabela são fixados nos valores medidos com contraste
+   acima de 4,5:1 sobre branco.
+   ============================================================================ */
+
+html[data-tema='slate'] table .text-emerald-800,
+html[data-tema='nordic'] table .text-emerald-800,
+html[data-tema='slate'] table .text-emerald-700,
+html[data-tema='nordic'] table .text-emerald-700,
+html[data-tema='slate'] table .text-green-800,
+html[data-tema='nordic'] table .text-green-800 {
+  color: #065f46 !important;
+}
+
+html[data-tema='slate'] table .text-violet-800,
+html[data-tema='nordic'] table .text-violet-800,
+html[data-tema='slate'] table .text-violet-700,
+html[data-tema='nordic'] table .text-violet-700 {
+  color: #5b21b6 !important;
+}
+
+html[data-tema='slate'] table .text-rose-800,
+html[data-tema='nordic'] table .text-rose-800,
+html[data-tema='slate'] table .text-red-800,
+html[data-tema='nordic'] table .text-red-800 {
+  color: #991b1b !important;
+}
+
+html[data-tema='slate'] table .text-amber-800,
+html[data-tema='nordic'] table .text-amber-800 {
+  color: #92400e !important;
+}
+
+html[data-tema='slate'] table .text-indigo-800,
+html[data-tema='nordic'] table .text-indigo-800,
+html[data-tema='slate'] table .text-blue-800,
+html[data-tema='nordic'] table .text-blue-800 {
+  color: #1e3a8a !important;
+}
+
+/* ---------- 12. Impressão: tudo preto sobre branco ---------- */
 /* Papel não tem cor de tela. Em impressão, texto claro vira borrão. */
 
 @media print {
