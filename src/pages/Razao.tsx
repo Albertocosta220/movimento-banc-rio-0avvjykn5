@@ -604,7 +604,20 @@ export default function Razao() {
           </header>
 
           <div className="max-h-[52vh] overflow-auto">
-            <table className="tabela-sistema w-full min-w-[1180px] text-[10px]">
+            <table className="tabela-sistema folha-razao w-full min-w-[1180px] text-[10px]">
+              {/* COLUNAS COM LARGURA PROPORCIONAL NO PAPEL.
+                  Com table-layout fixed (ver impressão no CSS), estas larguras são
+                  respeitadas: data e valores recebem exatamente o espaço do conteúdo e
+                  o histórico fica com o resto. É o que impede um campo de invadir o
+                  outro e o valor de "estourar" para a linha de baixo. */}
+              <colgroup>
+                <col className="col-data" />
+                <col className="col-contra" />
+                <col className="col-historico" />
+                <col className="col-valor" />
+                <col className="col-valor" />
+                <col className="col-valor" />
+              </colgroup>
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="text-left">Data</th>

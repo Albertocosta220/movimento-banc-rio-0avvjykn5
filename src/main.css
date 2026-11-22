@@ -783,7 +783,13 @@
      Horizontal. Uma regra @page fixa aqui venceria a escolha do usuário e é
      exatamente por isso que o botão "não funcionava". */
 
-  /* Zera cor de fundo em tudo: sem tarja, sem degradê, sem sombra. */
+  /* ===== LEGIBILIDADE: PRETO FORTE SOBRE BRANCO PURO =====
+     Regra do Alberto: "as fontes sempre pretas e forte a cor, o fundo sempre
+     adequado com as fontes para visualizar melhor, nunca transparentes ou claras de
+     mais que não saiam no PDF".
+     Aqui não existe cinza-claro, transparência nem cor de marca: tudo preto sobre
+     branco, com contraste máximo. O cinza aparece só na hierarquia fina (linhas e
+     secundários), e nunca abaixo de #333 — que imprime bem em qualquer impressora. */
   *,
   *::before,
   *::after {
@@ -792,8 +798,11 @@
     box-shadow: none !important;
     text-shadow: none !important;
     color: #000 !important;
-    -webkit-print-color-adjust: economy;
-    print-color-adjust: economy;
+    opacity: 1 !important;
+    filter: none !important;
+    /* Força a impressão das cores de fundo que restarem, para não sair "lavado". */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   html,
@@ -891,6 +900,48 @@
     letter-spacing: 0 !important;
     font-size: 6pt !important;
     padding: 1.2pt 1.6pt !important;
+    color: #000 !important;
+  }
+
+  /* ===== NADA SE SOBREPÕE =====
+     O "uma fonte não sobre a outra" é resolvido por layout de tabela real: sem
+     position absoluto, sem altura fixa, sem overflow escondido. A linha cresce
+     conforme o conteúdo mais alto — e as colunas numéricas, travadas em uma linha,
+     empurram o histórico em vez de invadir a célula vizinha. */
+  table {
+    table-layout: fixed !important;
+  }
+
+  /* Larguras proporcionais, fixas no papel: data e valores recebem o que precisam e
+     o histórico fica com o resto. Com table-layout fixed, o navegador respeita estas
+     larguras e não deixa uma coluna invadir a outra. */
+  .folha-razao table col.col-data {
+    width: 8% !important;
+  }
+  .folha-razao table col.col-contra {
+    width: 11% !important;
+  }
+  .folha-razao table col.col-historico {
+    width: 51% !important;
+  }
+  .folha-razao table col.col-valor {
+    width: 10% !important;
+  }
+
+  /* Célula nunca com posição absoluta nem altura travada. */
+  td,
+  th {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    vertical-align: top !important;
+  }
+
+  /* Quebra de texto controlada: palavra longa é partida, nunca ultrapassa a célula. */
+  .folha-razao td {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    hyphens: auto !important;
   }
 
   /* Cabeçalhos de grupo da tela (h1, h2) como títulos de papel. */
