@@ -244,6 +244,20 @@ export async function lerPlanilha(
   const linhasBD = abaBD as unknown as Array<Array<Celula | undefined> | undefined>
   let ignoradosTeste = 0
   let ignoradosOutraEmpresa = 0
+  // CONTAGEM PARA PEGAR ARQUIVO SEM VALORES CALCULADOS.
+  //
+  // Descoberto em 22/11 com o COM_BASE: se o arquivo for salvo por uma biblioteca
+  // (openpyxl, SheetJS) em vez do Excel, as fórmulas ficam SEM o valor calculado e o
+  // navegador lê tudo vazio. O app então mostrava 757 pendentes e 467 conflitos
+  // falsos, e o Alberto perdia a confiança — com razão.
+  //
+  // Não dá para o navegador recalcular 150 mil fórmulas. Então o certo é DETECTAR e
+  // avisar com clareza, em vez de seguir com dado incompleto em silêncio:
+  //   linhasComDados  → linhas que claramente são lançamento (têm Seq e Data)
+  //   semValorAC      → dessas, quantas vieram sem o valor em AC
+  // Se a maioria veio sem valor, o arquivo não foi calculado pelo Excel.
+  let linhasComDados = 0
+  let semValorAC = 0
 
   for (let row = 32; row <= 21990; row++) {
     const l = linhasBD[row - 1]
@@ -269,6 +283,12 @@ export async function lerPlanilha(
     if (!incluirTeste && ehLancamentoDeTeste(dtLinha, tLinha)) {
       ignoradosTeste++
       continue
+    }
+
+    // CONTA a linha com Seq e Data: é lançamento de verdade, tenha valor ou não.
+    if (texto(g('A')) !== null && texto(g('H')) !== null) {
+      linhasComDados++
+      if (numero(g('AC')) === null) semValorAC++
     }
 
     const linha: LinhaBD = {
@@ -345,6 +365,22 @@ export async function lerPlanilha(
   }
 
   if (bd.length === 0) throw new Error('Não encontrei lançamentos na aba BD (linha 32 em diante).')
+
+  // ARQUIVO SEM VALORES CALCULADOS — o erro que gerou 757 pendentes falsos.
+  //
+  // Quando o arquivo é salvo por biblioteca (não pelo Excel), as fórmulas vêm sem o
+  // valor em cache e o navegador lê vazio. Melhor PARAR e explicar do que processar
+  // dado incompleto e entregar número errado.
+  if (linhasComDados > 100 && semValorAC > linhasComDados * 0.5) {
+    throw new Error(
+      `O arquivo tem ${linhasComDados.toLocaleString('pt-BR')} lançamentos, mas ` +
+        `${semValorAC.toLocaleString('pt-BR')} vieram SEM o valor calculado. ` +
+        'Isso acontece quando a planilha é salva por um programa em vez do Excel: as fórmulas ' +
+        'ficam sem resultado e o navegador lê em branco. Abra a planilha no Excel, deixe ' +
+        'recalcular (Ctrl+Alt+F9), salve e importe de novo.',
+    )
+  }
+
   return {
     bd,
     cliFor,
