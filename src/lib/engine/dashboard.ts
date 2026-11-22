@@ -104,6 +104,16 @@ export interface DadosDashboard {
   }>
   // mês -> valor total (para o gráfico de evolução)
   valorPorMes: number[]
+  // ---- POR MÊS, para a tabela mensal completa ----
+  // Quantos lançamentos houve no mês.
+  lancamentosPorMes: number[]
+  // Recebimentos (débito/partida) e pagamentos (crédito/contra) somados no mês.
+  recebimentosPorMes: number[]
+  pagamentosPorMes: number[]
+  // Saldo do mês = recebimentos − pagamentos.
+  saldoPorMes: number[]
+  // Mês corrente do relógio (0..11), para abrir destacando o mês de hoje.
+  mesAtual: number
   // mês -> empresa -> valor
   empresaPorMes: Array<Record<string, number>>
   empresas: string[]
@@ -191,6 +201,10 @@ export function calcularDashboard(
     Outro: { d: 0, c: 0 },
   }))
   const valorPorMes = Array(12).fill(0)
+  // Acumuladores mensais completos: contagem, recebimentos, pagamentos e saldo.
+  const lancamentosPorMes = Array(12).fill(0)
+  const recebimentosPorMes = Array(12).fill(0)
+  const pagamentosPorMes = Array(12).fill(0)
   const empresaPorMes = Array.from({ length: 12 }, () => ({}) as Record<string, number>)
   const empresas = new Set<string>()
   const mesesComDados = new Set<number>()
@@ -254,6 +268,10 @@ export function calcularDashboard(
       if (ad) classePorMes[mi][classeD].d += valor
       if (ae) classePorMes[mi][classeC].c += valor
       valorPorMes[mi] += valor
+      // Acumula as colunas mensais: contagem e os dois lados do lançamento.
+      lancamentosPorMes[mi] += 1
+      if (ad) recebimentosPorMes[mi] += valor
+      if (ae) pagamentosPorMes[mi] += valor
       const emp = String(l.emp ?? '—').toUpperCase()
       empresas.add(emp)
       empresaPorMes[mi][emp] = (empresaPorMes[mi][emp] ?? 0) + valor
@@ -366,6 +384,11 @@ export function calcularDashboard(
       }))
       .sort((a, b) => b.valor - a.valor),
     valorPorMes,
+    lancamentosPorMes,
+    recebimentosPorMes,
+    pagamentosPorMes,
+    saldoPorMes: recebimentosPorMes.map((r, i) => r - pagamentosPorMes[i]),
+    mesAtual: new Date().getMonth(),
     empresaPorMes,
     empresas: [...empresas].sort(),
     situacao: { completa, pendente, camposVazios },

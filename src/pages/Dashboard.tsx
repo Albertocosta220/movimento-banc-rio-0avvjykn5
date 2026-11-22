@@ -45,6 +45,7 @@ import {
 } from '@/lib/engine/dashboard'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
+import { baixarExcel, nomeComData, num } from '@/lib/excel'
 
 const COR_CLASSE: Record<Classe, { barra: string; texto: string; bg: string }> = {
   Ativo: { barra: 'bg-indigo-500', texto: 'text-indigo-700', bg: 'bg-indigo-50' },
@@ -115,6 +116,91 @@ export default function Dashboard() {
     ]),
     1,
   )
+
+  // EXCEL DO MÊS (ou do ano inteiro).
+  //
+  // Pedido: "atualizar o dashboard todos os meses, colunas e informações".
+  // Sai uma linha por mês com TODAS as colunas da tela, mais o total — e, quando há
+  // um mês selecionado, só aquele mês. Assim ele pode fechar o mês e mandar a planilha
+  // para a contabilidade sem recortar nada.
+  function exportarMes(d: typeof dados, mes: number | null): void {
+    if (!d) return
+    const idx = mes === null ? MESES.map((_, i) => i) : [mes]
+    const linhas = idx
+      .filter((i) => d.mesesComDados.includes(i))
+      .map((i) => {
+        const cl = d.classePorMes[i]
+        return [
+          MESES[i],
+          d.lancamentosPorMes[i],
+          num(d.recebimentosPorMes[i]),
+          num(d.pagamentosPorMes[i]),
+          num(d.saldoPorMes[i]),
+          num(d.valorPorMes[i]),
+          // Ativo e Passivo em débito/crédito, como na tela.
+          num(cl.Ativo.d),
+          num(cl.Ativo.c),
+          num(cl.Passivo.d),
+          num(cl.Passivo.c),
+          num(cl.Resultado.c - cl.Resultado.d),
+          // Primeira empresa da lista (VB, por ordem alfabética) — a coluna existe para
+          // ele comparar a empresa principal mês a mês sem abrir outra tela.
+          d.empresas.length > 0 ? num(d.empresaPorMes[i][d.empresas[0]] ?? 0) : 0,
+        ]
+      })
+
+    const soma = (pos: number) => linhas.reduce((a, l) => a + (Number(l[pos]) || 0), 0)
+
+    baixarExcel(
+      [
+        {
+          nome: mes === null ? 'Meses' : `Mes ${MESES_CURTO[mes]}`,
+          titulo: 'Dashboard mensal do movimento bancário',
+          subtitulo:
+            mes === null
+              ? `Exercício ${ANO_EXERCICIO} · ${linhas.length} meses com movimento`
+              : `${MESES[mes]} de ${ANO_EXERCICIO}`,
+          colunas: [
+            { titulo: 'Mês', largura: 16 },
+            { titulo: 'Lançamentos', largura: 12, tipo: 'inteiro' },
+            { titulo: 'Recebimentos', largura: 18, tipo: 'moeda' },
+            { titulo: 'Pagamentos', largura: 18, tipo: 'moeda' },
+            { titulo: 'Saldo (R−P)', largura: 18, tipo: 'moeda' },
+            { titulo: 'Movimentado', largura: 18, tipo: 'moeda' },
+            { titulo: 'Ativo Débito', largura: 18, tipo: 'moeda' },
+            { titulo: 'Ativo Crédito', largura: 18, tipo: 'moeda' },
+            { titulo: 'Passivo Débito', largura: 18, tipo: 'moeda' },
+            { titulo: 'Passivo Crédito', largura: 18, tipo: 'moeda' },
+            { titulo: 'Resultado', largura: 18, tipo: 'moeda' },
+            { titulo: d.empresas[0] ?? 'Empresa', largura: 18, tipo: 'moeda' },
+          ],
+          linhas,
+          total: [
+            'TOTAL',
+            soma(1),
+            soma(2),
+            soma(3),
+            soma(4),
+            soma(5),
+            soma(6),
+            soma(7),
+            soma(8),
+            soma(9),
+            soma(10),
+            soma(11),
+          ],
+        },
+      ],
+      nomeComData(
+        mes === null
+          ? `Dashboard mensal ${ANO_EXERCICIO}`
+          : `Dashboard ${MESES[mes]} ${ANO_EXERCICIO}`,
+      ),
+    )
+    toast.success(
+      mes === null ? 'Dashboard anual exportado' : `Dashboard de ${MESES[mes]} exportado`,
+    )
+  }
 
   function exportarCSV(): void {
     const cab = [
@@ -276,23 +362,81 @@ export default function Dashboard() {
             </div>
           </section>
 
+          {/* SELETOR DE MÊS — clique para filtrar todo o painel. */}
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMesFiltro(null)}
+              className={`rounded-md px-2 py-1 text-[11px] transition ${
+                mesFiltro === null
+                  ? 'bg-slate-800 font-semibold text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Ano inteiro
+            </button>
+            {MESES_CURTO.map((m, i) => {
+              const tem = dados.mesesComDados.includes(i)
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMesFiltro(mesFiltro === i ? null : i)}
+                  disabled={!tem}
+                  className={`rounded-md px-2 py-1 text-[11px] transition ${
+                    mesFiltro === i
+                      ? 'bg-indigo-600 font-semibold text-white'
+                      : tem
+                        ? 'bg-white text-slate-600 hover:bg-slate-100'
+                        : 'cursor-not-allowed bg-slate-50 text-slate-300'
+                  }`}
+                  title={
+                    tem ? `${m}: ${moedaCompacta(dados.valorPorMes[i])}` : `${m}: sem movimento`
+                  }
+                >
+                  {m}
+                </button>
+              )
+            })}
+          </div>
+
           <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
-            <header className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
+            <header className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">
               <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                 Movimento mês a mês
+                {mesFiltro !== null && (
+                  <span className="ml-1.5 rounded bg-indigo-100 px-1 font-mono text-[10px] text-indigo-800">
+                    {MESES[mesFiltro]}
+                  </span>
+                )}
               </h2>
-              <span className="text-[10px] text-slate-500">clique num mês para destacar</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-500">
+                  {mesFiltro === null ? 'todos os meses com movimento' : 'mês selecionado'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => exportarMes(dados, mesFiltro === null ? null : mesFiltro)}
+                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-600 transition hover:bg-slate-100 no-print"
+                >
+                  Excel
+                </button>
+              </span>
             </header>
             <div className="overflow-x-auto p-2.5">
-              <table className="w-full min-w-[820px] text-[11px]">
+              <table className="tabela-sistema w-full min-w-[900px] text-[11px]">
                 <thead>
                   <tr className="text-left text-[10px] uppercase text-slate-500">
-                    <th className="py-1">Mês</th>
-                    <th className="py-1">Valor</th>
-                    <th className="w-[34%] py-1"> </th>
-                    <th className="py-1 text-right">Ativo (D/C)</th>
-                    <th className="py-1 text-right">Passivo (D/C)</th>
-                    <th className="py-1 text-right">Resultado</th>
+                    <th>Mês</th>
+                    <th className="text-right">Lanç.</th>
+                    <th className="text-right">Recebimentos</th>
+                    <th className="text-right">Pagamentos</th>
+                    <th className="text-right">Saldo (R − P)</th>
+                    <th className="text-right">Movimentado</th>
+                    <th className="w-[16%]"> </th>
+                    <th className="text-right">Ativo D / C</th>
+                    <th className="text-right">Passivo D / C</th>
+                    <th className="text-right">Resultado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -302,32 +446,52 @@ export default function Dashboard() {
                     const cl = dados.classePorMes[i]
                     const res = cl.Resultado.c - cl.Resultado.d
                     const ativo = i === mesFiltro
+                    // Com um mês selecionado, os outros saem do corpo — é o filtro.
+                    if (mesFiltro !== null && !ativo) return null
                     return (
                       <tr
                         key={nomeMes}
                         data-ativo={ativo ? 'true' : 'false'}
                         onClick={() => setMesFiltro(ativo ? null : i)}
-                        className={`cursor-pointer border-t border-slate-100 ${tem ? '' : 'opacity-40'}`}
+                        className={`cursor-pointer ${tem ? '' : 'opacity-40'}`}
                       >
-                        <td className="py-1 font-medium text-slate-800">{nomeMes}</td>
-                        <td className="py-1 font-mono text-slate-900">
+                        <td className="valor-nowrap whitespace-nowrap font-medium text-slate-800">
+                          {nomeMes}
+                        </td>
+                        <td className="valor-nowrap text-right font-mono text-slate-600">
+                          {tem ? dados.lancamentosPorMes[i].toLocaleString('pt-BR') : '—'}
+                        </td>
+                        <td className="valor-nowrap text-right font-mono text-emerald-700">
+                          {tem ? moedaCompacta(dados.recebimentosPorMes[i]) : '—'}
+                        </td>
+                        <td className="valor-nowrap text-right font-mono text-violet-700">
+                          {tem ? moedaCompacta(dados.pagamentosPorMes[i]) : '—'}
+                        </td>
+                        <td
+                          className={`valor-nowrap text-right font-mono font-semibold ${
+                            dados.saldoPorMes[i] < 0 ? 'text-rose-700' : 'text-slate-900'
+                          }`}
+                        >
+                          {tem ? moedaCompacta(dados.saldoPorMes[i]) : '—'}
+                        </td>
+                        <td className="valor-nowrap text-right font-mono text-slate-900">
                           {tem ? moedaCompacta(v) : '—'}
                         </td>
-                        <td className="py-1 pr-2">
+                        <td className="pr-2">
                           <Barra valor={v} max={maxMes} cor="bg-indigo-400" />
                         </td>
-                        <td className="py-1 text-right font-mono text-[10px] text-slate-600">
+                        <td className="valor-nowrap text-right font-mono text-[10px] text-slate-600">
                           {tem
                             ? `${moedaCompacta(cl.Ativo.d)} / ${moedaCompacta(cl.Ativo.c)}`
                             : '—'}
                         </td>
-                        <td className="py-1 text-right font-mono text-[10px] text-slate-600">
+                        <td className="valor-nowrap text-right font-mono text-[10px] text-slate-600">
                           {tem
                             ? `${moedaCompacta(cl.Passivo.d)} / ${moedaCompacta(cl.Passivo.c)}`
                             : '—'}
                         </td>
                         <td
-                          className={`py-1 text-right font-mono text-[10px] ${
+                          className={`valor-nowrap text-right font-mono text-[10px] ${
                             res < 0 ? 'text-rose-700' : 'text-emerald-700'
                           }`}
                         >
@@ -337,6 +501,30 @@ export default function Dashboard() {
                     )
                   })}
                 </tbody>
+                <tfoot className="font-bold">
+                  <tr>
+                    <td>TOTAL</td>
+                    <td className="text-right font-mono">
+                      {dados.lancamentosPorMes.reduce((a, b) => a + b, 0).toLocaleString('pt-BR')}
+                    </td>
+                    <td className="text-right font-mono text-emerald-800">
+                      {moedaCompacta(dados.recebimentosPorMes.reduce((a, b) => a + b, 0))}
+                    </td>
+                    <td className="text-right font-mono text-violet-800">
+                      {moedaCompacta(dados.pagamentosPorMes.reduce((a, b) => a + b, 0))}
+                    </td>
+                    <td className="text-right font-mono">
+                      {moedaCompacta(dados.saldoPorMes.reduce((a, b) => a + b, 0))}
+                    </td>
+                    <td className="text-right font-mono">
+                      {moedaCompacta(dados.valorPorMes.reduce((a, b) => a + b, 0))}
+                    </td>
+                    <td />
+                    <td colSpan={3} className="text-right text-[10px] text-slate-500">
+                      exercício 2026
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </section>
