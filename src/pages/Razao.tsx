@@ -46,6 +46,9 @@ import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
 import BotaoPdf from '@/components/BotaoPdf'
 import BotaoExcel from '@/components/BotaoExcel'
+import CabecalhoRelatorio from '@/components/CabecalhoRelatorio'
+import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
+import { imprimirRelatorio } from '@/lib/imprimir'
 import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 
 type Periodo = { de: string; ate: string }
@@ -66,6 +69,8 @@ export default function Razao() {
   const contaParam = params.get('conta') ?? ''
   const deParam = params.get('de') ?? ''
   const ateParam = params.get('ate') ?? ''
+  // pdf=1 → veio do clique na reduzida pedindo o relatório impresso.
+  const pdfParam = params.get('pdf') === '1'
 
   const contasIniciais = useMemo(() => {
     return contaParam
@@ -96,6 +101,21 @@ export default function Razao() {
         : `Razão de ${contasIniciais.length} contas carregado`,
     )
   }, [contasIniciais, deParam, ateParam])
+
+  // PEDIDO DE PDF VINDO DO CLIQUE NA REDUZIDA.
+  //
+  // A URL chega com pdf=1 quando ele clicou na conta e escolheu "abrir a impressão".
+  // Esperamos o relatório estar calculado (e um quadro a mais para o React pintar a
+  // tabela) antes de chamar a impressão — senão o papel sairia com a tabela vazia.
+  const pediuPdf = useRef(false)
+  useEffect(() => {
+    if (!pdfParam || pediuPdf.current) return
+    pediuPdf.current = true
+    const t = window.setTimeout(() => {
+      imprimirRelatorio('Razao Contabil')
+    }, 900)
+    return () => window.clearTimeout(t)
+  }, [pdfParam])
   const [saldos, setSaldos] = useState<SaldosIniciais>(() => lerSaldosIniciais())
   const [editandoSaldo, setEditandoSaldo] = useState<number | null>(null)
   const [valorSaldo, setValorSaldo] = useState('')
@@ -303,6 +323,15 @@ export default function Razao() {
 
   return (
     <div className="w-full px-3 py-3">
+      {/* CABEÇALHO DO PAPEL: logo + identificação + período.
+          Só aparece na impressão (classe so-papel). Na tela o nome já está no menu,
+          então não ocupa espaço. */}
+      <CabecalhoRelatorio
+        contexto={`RAZÃO CONTÁBIL · ${de ? dataBR(de) : 'início'} a ${
+          ate ? dataBR(ate) : 'fim'
+        }${selecionadas.length ? ` · conta(s) ${selecionadas.join(', ')}` : ''}`}
+      />
+
       <Cabecalho
         titulo="Razão Contábil"
         descricao="Por conta: data · contrapartida · histórico · recebimentos · pagamentos · saldo final"
@@ -783,6 +812,12 @@ export default function Razao() {
         A conta entra no razão tanto na Partida (recebimento) quanto no Contra (pagamentos). Saldo
         final = saldo inicial + recebimentos − pagamentos, linha a linha.
       </p>
+
+      {/* Barra de seleção múltipla e o modal de período.
+          Ficam aqui para qualquer clique de reduzida, dentro do Razão, também abrir
+          o mesmo fluxo: pergunta o período e abre. */}
+      <BarraSelecao />
+      <PeriodoRazaoHost />
     </div>
   )
 }

@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './main.css'
+import './cabecalho-relatorio.css'
 import { aplicarModoInicial } from './lib/skins'
 
 // SKIN ANTES DA PRIMEIRA PINTURA.

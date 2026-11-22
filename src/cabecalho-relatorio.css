@@ -1,0 +1,120 @@
+/* ============================================================================
+   CABEÇALHO DO RELATÓRIO IMPRESSO — logo e identificação
+   ----------------------------------------------------------------------------
+   O Alberto pediu o logo da VB Metais no papel. Este bloco cuida de:
+     • esconder o cabeçalho na TELA (classe .so-papel) — na tela o nome já está no
+       menu lateral e o espaço é escasso;
+     • mostrá-lo na IMPRESSÃO, em cima de todos os relatórios;
+     • alinhar logo à esquerda e contexto à direita, com uma linha firme embaixo.
+
+   O logo é um <img src="/logo-vb.png">. Se o arquivo não existir, o componente cai
+   no marcador vetorial embutido — nunca fica um quadrado quebrado no papel.
+   ============================================================================ */
+
+/* Na tela: não aparece. */
+.so-papel {
+  display: none;
+}
+
+@media print {
+  .so-papel {
+    display: block !important;
+  }
+
+  .cabecalho-relatorio {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10pt !important;
+    padding: 0 0 4pt 0 !important;
+    margin: 0 0 6pt 0 !important;
+    border-bottom: 1.2pt solid #000 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .cabecalho-relatorio-logo {
+    flex: 0 0 auto !important;
+  }
+
+  /* O logo sai em preto e branco no papel, para ficar nítido em qualquer impressora. */
+  .cabecalho-relatorio-img {
+    height: 34pt !important;
+    width: auto !important;
+    max-width: 150pt !important;
+    object-fit: contain !important;
+    filter: grayscale(1) contrast(1.15) !important;
+  }
+
+  .cabecalho-relatorio-texto {
+    flex: 1 1 auto !important;
+    text-align: right !important;
+  }
+
+  .cabecalho-relatorio-contexto {
+    margin: 0 !important;
+    font-size: 8pt !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.02em !important;
+    color: #000 !important;
+    text-transform: uppercase !important;
+  }
+
+  /* Rodapé de página com o número — útil quando o razão passa de 50 folhas. */
+  .rodape-relatorio {
+    display: block !important;
+    margin-top: 6pt !important;
+    padding-top: 3pt !important;
+    border-top: 0.5pt solid #999 !important;
+    font-size: 7pt !important;
+    color: #333 !important;
+    text-align: center !important;
+  }
+
+  /* ---- FORMATAÇÃO "BEM EXIBIDA" DO RAZÃO IMPRESSO ----
+     O pedido é PDF formatado, justificado, com os campos de data, recebimento,
+     pagamento e saldo sem estourar, e o histórico usando até 4 linhas. */
+  .folha-razao table {
+    font-size: 7pt !important;
+  }
+
+  /* Data, valores e saldo: uma linha, alinhados à direita, nunca quebram. */
+  .folha-razao td.valor-nowrap,
+  .folha-razao th.valor-nowrap {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow-wrap: normal !important;
+  }
+
+  /* Histórico: até 4 linhas, justificado — texto de relatório. */
+  .folha-razao .historico-completo {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 4 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    white-space: normal !important;
+    text-align: justify !important;
+    text-justify: inter-word !important;
+    hyphens: auto !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Cabeçalho de cada bloco de conta: faixa grossa, como título de seção. */
+  .folha-razao .titulo-conta {
+    font-size: 8.5pt !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.03em !important;
+    border-bottom: 0.7pt solid #000 !important;
+    padding-bottom: 1.5pt !important;
+    margin: 6pt 0 3pt 0 !important;
+    page-break-after: avoid !important;
+  }
+
+  /* Saldo inicial e total da conta: levemente destacados por peso, não por cor. */
+  .folha-razao .linha-abertura td,
+  .folha-razao .linha-total td {
+    font-weight: 700 !important;
+    border-top: 0.5pt solid #000 !important;
+    border-bottom: 0.5pt solid #000 !important;
+  }
+}

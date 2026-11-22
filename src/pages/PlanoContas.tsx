@@ -19,6 +19,8 @@ import { Cabecalho, Indicador } from '@/components/Padrao'
 import ContaLink from '@/components/ContaLink'
 import BotaoPdf from '@/components/BotaoPdf'
 import BotaoExcel from '@/components/BotaoExcel'
+import CabecalhoRelatorio from '@/components/CabecalhoRelatorio'
+import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 import { useApp, useLivro, useTotaisPorOrigem, somarDoLivro, baixarBlob } from '@/lib/engine'
 
