@@ -104,6 +104,7 @@ export {
   marcarSaldosAlterados,
   resumoSaldos,
   empresasComSaldoGravado,
+  resolverSaldoInicial,
 } from './saldosIniciais'
 export type { SaldosPorEmpresa, FechamentoRegistrado, LinhaSaldo } from './saldosIniciais'
 export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'
@@ -214,13 +215,9 @@ export type {
   SaldoInicial,
   ColunaMes,
 } from './contabil'
-export {
-  resolverSaldoInicial,
-  resumoSaldos,
-  empresasComSaldoGravado,
-  revisaoSaldos,
-  marcarSaldosAlterados,
-} from './saldosIniciais'
+// `saldosIniciais` já é reexportado acima, com resolverSaldoInicial, resumoSaldos,
+// empresasComSaldoGravado, revisaoSaldos e marcarSaldosAlterados. Repetir aqui quebrava
+// o build com "Duplicated export". Só o TIPO que faltava entra nesta linha.
 export type { SaldoResolvido } from './saldosIniciais'
 export {
   rotinaEncerramento,

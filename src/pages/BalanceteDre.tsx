@@ -59,6 +59,7 @@ import {
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
+import ComposicaoFechamento from '@/components/ComposicaoFechamento'
 import BotaoPdf from '@/components/BotaoPdf'
 import BotaoExcel from '@/components/BotaoExcel'
 import ContaLink from '@/components/ContaLink'
@@ -896,13 +897,33 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
               </tbody>
             </table>
           </div>
+
+          {/* ================= COMPOSIÇÃO DE FECHAMENTO =================
+              Pedido do Alberto: "no final faça a composição do total do Ativo em
+              31/12/2026, na linha de baixo total do Passivo, na linha de baixo
+              (Ativo − Passivo) Resultado, e aí pegue o Resultado final da conta de
+              Resultado e totalize, e faça na linha de baixo
+              (Ativo − Passivo) − (Resultado do DRE) tem que ser igual a zero."
+
+              POR QUE ESSA CONTA FECHA (partida dobrada):
+                Ativo + Despesas = Passivo + Receitas
+                ⇒ Ativo − Passivo = Receitas − Despesas = Resultado
+              Ou seja: a diferença entre o que a empresa TEM (Ativo) e o que ela DEVE
+              (Passivo) é exatamente o resultado do exercício. Se não der zero na última
+              linha, há lançamento sem os dois lados — e aí o número aponta o problema,
+              em vez de escondê-lo.
+
+              SINAL: uso as MAGNITUDES. `saldoFinal` é credor-positivo, então o Ativo
+              (devedor) chega negativo e é exibido pelo seu valor absoluto. Assim as
+              quatro linhas ficam legíveis para quem confere no papel. */}
+          <ComposicaoFechamento balancete={balancete} dre={dre} casas={casas} dataFecho={ate} />
         </Card>
       )}
 
       <p className="mt-1.5 text-center text-[9px] text-slate-400">
         Somas pela hierarquia do plano: conta sintética (código .00000) recebe a soma das
         analíticas. Reduzida de conta sintética é desprezada, porque sintética não recebe
-        lançamento.
+        lançamento. No DRE o saldo de abertura não entra: resultado é fluxo do exercício.
       </p>
     </div>
   )
