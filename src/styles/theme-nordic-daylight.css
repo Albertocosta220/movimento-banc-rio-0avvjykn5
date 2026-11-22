@@ -1,0 +1,250 @@
+/* ============================================================================
+   MODELO 2 — "NORDIC DAYLIGHT" (Claro minimalista e arejado)
+   ----------------------------------------------------------------------------
+   Visual leve em off-white e cinza acetinado, com destaque em verde petróleo
+   (#0D9488). O menu é CLARO: o peso vem da tipografia e do espaço, não da cor.
+
+   VARIÁVEIS: exatamente as do modelo enviado pelo Alberto.
+   ESCOPO: html[data-tema='nordic'].
+   IMPRESSÃO: cores só em @media screen; no papel vale o CSS de impressão.
+   ============================================================================ */
+
+html[data-tema='nordic'] {
+  --bg-app: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f4f4f5;
+  --sidebar-bg: #f3f4f6;
+  --sidebar-hover: #e5e7eb;
+  --sidebar-active: #ccfbf1;
+  --sidebar-active-text: #0f766e;
+  --sidebar-text: #374151;
+  --sidebar-muted: #6b7280;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --border-color: #d4d4d8;
+  --border-subtle: #e4e4e7;
+  --primary: #0d9488;
+  --primary-hover: #0f766e;
+  --table-zebra: #fafafa;
+  --table-hover: #f0fdfa;
+  --radius: 8px;
+
+  /* Ponte para as variáveis internas do sistema. */
+  --sk-acento: #0d9488;
+  --sk-acento-2: #0f766e;
+  --sk-acento-claro: #5eead4;
+  --sk-acento-texto: #0f766e;
+  --sk-rgb: 13, 148, 136;
+  --sk-fundo: #fafafa;
+  --sk-painel: #ffffff;
+}
+
+@media screen {
+  html[data-tema='nordic'] body {
+    background-color: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* ---------- MENU LATERAL CLARO ---------- */
+  html[data-tema='nordic'] .sidebar,
+  html[data-tema='nordic'] aside,
+  html[data-tema='nordic'] nav.menu-lateral {
+    background-color: var(--sidebar-bg) !important;
+    color: var(--sidebar-text) !important;
+    border-right: 1px solid var(--border-subtle) !important;
+  }
+
+  html[data-tema='nordic'] .sidebar .section-title,
+  html[data-tema='nordic'] .section-title {
+    color: var(--sidebar-muted) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    margin: 16px 12px 6px !important;
+  }
+
+  html[data-tema='nordic'] .sidebar .menu-item,
+  html[data-tema='nordic'] .sidebar a,
+  html[data-tema='nordic'] .menu-item {
+    color: var(--sidebar-text) !important;
+    border-radius: 6px !important;
+    padding: 8px 12px !important;
+    margin: 2px 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    justify-content: flex-start !important;
+    transition: background-color 0.15s ease !important;
+  }
+
+  html[data-tema='nordic'] .sidebar .menu-item:hover,
+  html[data-tema='nordic'] .sidebar a:hover,
+  html[data-tema='nordic'] .menu-item:hover {
+    background-color: var(--sidebar-hover) !important;
+    color: var(--text-primary) !important;
+  }
+
+  /* Item ativo: fundo verde-muito-claro e TEXTO verde — o acento sem bloco forte. */
+  html[data-tema='nordic'] .sidebar .menu-item.active,
+  html[data-tema='nordic'] .sidebar a.active,
+  html[data-tema='nordic'] .menu-item.active {
+    background-color: var(--sidebar-active) !important;
+    color: var(--sidebar-active-text) !important;
+    font-weight: 600 !important;
+  }
+
+  /* ---------- CARTÕES ---------- */
+  html[data-tema='nordic'] .card,
+  html[data-tema='nordic'] .panel,
+  html[data-tema='nordic'] .box {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+    padding: 16px 20px !important;
+    margin-bottom: 16px !important;
+  }
+
+  /* ---------- BOTÕES ---------- */
+  html[data-tema='nordic'] .btn-primary {
+    background: var(--primary) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 8px 14px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='nordic'] .btn-primary:hover {
+    background: var(--primary-hover) !important;
+  }
+  html[data-tema='nordic'] .btn-secondary {
+    background: #ffffff !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 6px !important;
+    padding: 7px 13px !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='nordic'] .btn-secondary:hover {
+    background: var(--bg-surface-hover) !important;
+  }
+
+  /* ---------- TABELAS COMPACTAS ---------- */
+  html[data-tema='nordic'] table {
+    width: 100%;
+    border-collapse: collapse !important;
+    background: var(--bg-surface) !important;
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  html[data-tema='nordic'] thead th {
+    background: #f4f4f5 !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    padding: 8px 10px !important;
+    border-bottom: 2px solid var(--border-subtle) !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 2 !important;
+  }
+
+  html[data-tema='nordic'] tbody td {
+    padding: 6px 10px !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='nordic'] tbody tr:nth-child(even) {
+    background-color: var(--table-zebra) !important;
+  }
+  html[data-tema='nordic'] tbody tr:hover {
+    background-color: var(--table-hover) !important;
+  }
+
+  html[data-tema='nordic'] td.valor,
+  html[data-tema='nordic'] .valor-nowrap,
+  html[data-tema='nordic'] th.text-right {
+    text-align: right !important;
+    font-weight: 500;
+  }
+
+  /* ---------- ADAPTAÇÃO DAS TELAS EXISTENTES ---------- */
+  html[data-tema='nordic'] .tema-orbe {
+    --background: 0 0% 98%;
+    --foreground: 240 6% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 6% 10%;
+    --primary: 175 84% 32%;
+    --primary-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 175 84% 32%;
+    background: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='nordic'] .tema-orbe .bg-white {
+    background-color: var(--bg-surface) !important;
+  }
+  html[data-tema='nordic'] .tema-orbe .bg-slate-50,
+  html[data-tema='nordic'] .tema-orbe .bg-slate-100 {
+    background-color: var(--bg-surface-hover) !important;
+  }
+  html[data-tema='nordic'] .tema-orbe .text-slate-900,
+  html[data-tema='nordic'] .tema-orbe .text-slate-800,
+  html[data-tema='nordic'] .tema-orbe .text-slate-700 {
+    color: var(--text-primary) !important;
+  }
+  html[data-tema='nordic'] .tema-orbe .text-slate-600,
+  html[data-tema='nordic'] .tema-orbe .text-slate-500 {
+    color: var(--text-secondary) !important;
+  }
+  html[data-tema='nordic'] .tema-orbe .border-slate-200,
+  html[data-tema='nordic'] .tema-orbe .border-slate-300 {
+    border-color: var(--border-subtle) !important;
+  }
+  html[data-tema='nordic'] .tema-orbe input,
+  html[data-tema='nordic'] .tema-orbe select,
+  html[data-tema='nordic'] .tema-orbe textarea {
+    background-color: #ffffff !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+  }
+
+  html[data-tema='nordic'] .orbe-acento {
+    background: var(--primary) !important;
+    background-image: none !important;
+    color: #ffffff !important;
+  }
+  html[data-tema='nordic'] .orbe-nav-ativo {
+    background: var(--sidebar-active) !important;
+    color: var(--sidebar-active-text) !important;
+    box-shadow: none !important;
+  }
+  html[data-tema='nordic'] .sk-texto {
+    color: var(--sidebar-active-text) !important;
+  }
+  html[data-tema='nordic'] .sk-selo {
+    background: rgba(13, 148, 136, 0.16) !important;
+    color: #0f766e !important;
+  }
+  html[data-tema='nordic'] .sk-ponto {
+    background: var(--primary) !important;
+  }
+}

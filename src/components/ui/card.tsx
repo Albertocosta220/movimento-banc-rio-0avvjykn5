@@ -5,9 +5,11 @@ import { cn } from '@/lib/utils'
 
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
+    // A classe .card é o gancho que os três temas usam (fundo, borda, raio, sombra e
+    // espaçamento). Assim TODO bloco que usa <Card> já nasce no padrão do tema.
     <div
       ref={ref}
-      className={cn('rounded-lg border bg-card text-card-foreground shadow-sm', className)}
+      className={cn('card rounded-lg border bg-card text-card-foreground shadow-sm', className)}
       {...props}
     />
   ),

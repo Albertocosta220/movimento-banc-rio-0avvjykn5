@@ -1,0 +1,358 @@
+/* ============================================================================
+   MODELO 3 — "MIDNIGHT COMFORT" (Escuro grafite suave)
+   ----------------------------------------------------------------------------
+   Azul-grafite médio (#1E293B, #26334D) SEM preto absoluto, pensado para ambiente
+   com pouca luz. O preto puro em tela grande vira espelho; o grafite médio não.
+
+   VARIÁVEIS: exatamente as do modelo enviado pelo Alberto.
+   ESCOPO: html[data-tema='midnight'].
+   IMPRESSÃO: cores só em @media screen — o papel continua branco com tinta preta,
+   porque imprimir relatório contábil em fundo escuro é ilegível e gastaria tinta.
+   ============================================================================ */
+
+html[data-tema='midnight'] {
+  --bg-app: #1e293b;
+  --bg-surface: #26334d;
+  --bg-surface-hover: #2e3d5c;
+  --sidebar-bg: #172033;
+  --sidebar-hover: #23304a;
+  --sidebar-active: #0284c7;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-color: #3b4c6e;
+  --border-subtle: #334155;
+  --primary: #38bdf8;
+  --primary-text: #0f172a;
+  --primary-hover: #7dd3fc;
+  --table-zebra: #222e46;
+  --table-hover: #2e3f61;
+  --radius: 8px;
+
+  /* Ponte para as variáveis internas do sistema. */
+  --sk-acento: #38bdf8;
+  --sk-acento-2: #0284c7;
+  --sk-acento-claro: #7dd3fc;
+  --sk-acento-texto: #7dd3fc;
+  --sk-rgb: 56, 189, 248;
+  --sk-fundo: #1e293b;
+  --sk-painel: #26334d;
+}
+
+@media screen {
+  html[data-tema='midnight'] body {
+    background-color: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* ---------- MENU LATERAL ---------- */
+  html[data-tema='midnight'] .sidebar,
+  html[data-tema='midnight'] aside,
+  html[data-tema='midnight'] nav.menu-lateral {
+    background-color: var(--sidebar-bg) !important;
+    color: var(--sidebar-text) !important;
+    border-right: 1px solid var(--border-subtle) !important;
+  }
+
+  html[data-tema='midnight'] .sidebar .section-title,
+  html[data-tema='midnight'] .section-title {
+    color: var(--sidebar-muted) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    margin: 16px 12px 6px !important;
+  }
+
+  html[data-tema='midnight'] .sidebar .menu-item,
+  html[data-tema='midnight'] .sidebar a,
+  html[data-tema='midnight'] .menu-item {
+    color: var(--sidebar-text) !important;
+    border-radius: 6px !important;
+    padding: 8px 12px !important;
+    margin: 2px 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    justify-content: flex-start !important;
+    transition: background-color 0.15s ease !important;
+  }
+
+  html[data-tema='midnight'] .sidebar .menu-item:hover,
+  html[data-tema='midnight'] .sidebar a:hover,
+  html[data-tema='midnight'] .menu-item:hover {
+    background-color: var(--sidebar-hover) !important;
+    color: #ffffff !important;
+  }
+
+  html[data-tema='midnight'] .sidebar .menu-item.active,
+  html[data-tema='midnight'] .sidebar a.active,
+  html[data-tema='midnight'] .menu-item.active {
+    background-color: var(--sidebar-active) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+  }
+
+  /* ---------- CARTÕES ---------- */
+  html[data-tema='midnight'] .card,
+  html[data-tema='midnight'] .panel,
+  html[data-tema='midnight'] .box {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+    padding: 16px 20px !important;
+    margin-bottom: 16px !important;
+  }
+
+  /* ---------- BOTÕES ---------- */
+  html[data-tema='midnight'] .btn-primary {
+    background: var(--primary) !important;
+    color: var(--primary-text) !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 8px 14px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='midnight'] .btn-primary:hover {
+    background: var(--primary-hover) !important;
+  }
+  html[data-tema='midnight'] .btn-secondary {
+    background: transparent !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 6px !important;
+    padding: 7px 13px !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='midnight'] .btn-secondary:hover {
+    background: var(--bg-surface-hover) !important;
+  }
+
+  /* ---------- INPUTS NO ESCURO ---------- */
+  html[data-tema='midnight'] input,
+  html[data-tema='midnight'] select,
+  html[data-tema='midnight'] textarea {
+    background-color: #172033 !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 4px !important;
+    padding: 5px 8px !important;
+  }
+  html[data-tema='midnight'] input::placeholder,
+  html[data-tema='midnight'] textarea::placeholder {
+    color: var(--sidebar-muted) !important;
+  }
+
+  /* ---------- TABELAS COMPACTAS ---------- */
+  html[data-tema='midnight'] table {
+    width: 100%;
+    border-collapse: collapse !important;
+    background: var(--bg-surface) !important;
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  html[data-tema='midnight'] thead th {
+    background: #1b253b !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    padding: 8px 10px !important;
+    border-bottom: 2px solid var(--border-subtle) !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 2 !important;
+  }
+
+  html[data-tema='midnight'] tbody td {
+    padding: 6px 10px !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='midnight'] tbody tr:nth-child(even) {
+    background-color: var(--table-zebra) !important;
+  }
+  html[data-tema='midnight'] tbody tr:hover {
+    background-color: var(--table-hover) !important;
+  }
+
+  html[data-tema='midnight'] td.valor,
+  html[data-tema='midnight'] .valor-nowrap,
+  html[data-tema='midnight'] th.text-right {
+    text-align: right !important;
+    font-weight: 500;
+  }
+
+  /* ---------- ADAPTAÇÃO DAS TELAS EXISTENTES ----------
+     Aqui o trabalho é o inverso dos claros: as telas usam fundo branco e texto
+     escuro, então cada utilitário claro precisa ser remapeado para o grafite. */
+  html[data-tema='midnight'] .tema-orbe {
+    --background: 217 33% 17%;
+    --foreground: 210 40% 96%;
+    --card: 217 30% 23%;
+    --card-foreground: 210 40% 96%;
+    --popover: 217 30% 23%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 199 89% 60%;
+    --primary-foreground: 217 33% 17%;
+    --border: 215 25% 27%;
+    --input: 215 25% 33%;
+    --ring: 199 89% 60%;
+    background: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='midnight'] .tema-orbe .bg-white,
+  html[data-tema='midnight'] .tema-orbe .bg-white\/50,
+  html[data-tema='midnight'] .tema-orbe .bg-white\/60,
+  html[data-tema='midnight'] .tema-orbe .bg-white\/85 {
+    background-color: var(--bg-surface) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-slate-50,
+  html[data-tema='midnight'] .tema-orbe .bg-slate-50\/80,
+  html[data-tema='midnight'] .tema-orbe .bg-slate-100 {
+    background-color: var(--bg-surface-hover) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-slate-200 {
+    background-color: var(--border-subtle) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-slate-900,
+  html[data-tema='midnight'] .tema-orbe .text-slate-800,
+  html[data-tema='midnight'] .tema-orbe .text-slate-700 {
+    color: var(--text-primary) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-slate-600,
+  html[data-tema='midnight'] .tema-orbe .text-slate-500 {
+    color: var(--text-secondary) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-slate-400 {
+    color: #7c8ba3 !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .border-slate-200,
+  html[data-tema='midnight'] .tema-orbe .border-slate-300,
+  html[data-tema='midnight'] .tema-orbe .border-slate-100 {
+    border-color: var(--border-subtle) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .divide-slate-200 > * {
+    border-color: var(--border-subtle) !important;
+  }
+
+  /* Tabela do sistema no escuro. */
+  html[data-tema='midnight'] .tema-orbe .tabela-sistema thead th {
+    background-color: #1b253b !important;
+    color: var(--text-secondary) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .tabela-sistema td {
+    color: var(--text-primary) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .tabela-sistema tbody tr:hover {
+    background-color: var(--table-hover) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .tabela-sistema tfoot,
+  html[data-tema='midnight'] .tema-orbe .tabela-sistema tfoot td {
+    background-color: var(--bg-surface-hover) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='midnight'] .tema-orbe input,
+  html[data-tema='midnight'] .tema-orbe select,
+  html[data-tema='midnight'] .tema-orbe textarea {
+    background-color: #172033 !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe option {
+    background-color: #172033 !important;
+    color: var(--text-primary) !important;
+  }
+
+  /* Cores de status: tons mais claros, para ler sobre o grafite. */
+  html[data-tema='midnight'] .tema-orbe .text-emerald-700 {
+    color: #6ee7b7 !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-rose-700 {
+    color: #fda4af !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-amber-700,
+  html[data-tema='midnight'] .tema-orbe .text-amber-800 {
+    color: #fcd34d !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-violet-700,
+  html[data-tema='midnight'] .tema-orbe .text-indigo-700,
+  html[data-tema='midnight'] .tema-orbe .text-indigo-800 {
+    color: #c4b5fd !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .text-sky-700 {
+    color: #7dd3fc !important;
+  }
+
+  /* Fundos pastel de aviso precisam escurecer, senão o texto some. */
+  html[data-tema='midnight'] .tema-orbe .bg-amber-50,
+  html[data-tema='midnight'] .tema-orbe .bg-amber-50\/60,
+  html[data-tema='midnight'] .tema-orbe .bg-amber-50\/80 {
+    background-color: rgba(217, 119, 6, 0.16) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-emerald-50,
+  html[data-tema='midnight'] .tema-orbe .bg-emerald-50\/70 {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-rose-50,
+  html[data-tema='midnight'] .tema-orbe .bg-rose-50\/70 {
+    background-color: rgba(244, 63, 94, 0.16) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-sky-50,
+  html[data-tema='midnight'] .tema-orbe .bg-sky-100 {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+  }
+  html[data-tema='midnight'] .tema-orbe .bg-indigo-50,
+  html[data-tema='midnight'] .tema-orbe .bg-indigo-50\/60 {
+    background-color: rgba(99, 102, 241, 0.18) !important;
+  }
+
+  html[data-tema='midnight'] .orbe-acento {
+    background: var(--primary) !important;
+    background-image: none !important;
+    color: var(--primary-text) !important;
+  }
+  html[data-tema='midnight'] .orbe-nav-ativo {
+    background: var(--sidebar-active) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+  }
+  html[data-tema='midnight'] .sk-texto {
+    color: var(--sidebar-text) !important;
+  }
+  html[data-tema='midnight'] .sk-selo {
+    background: rgba(56, 189, 248, 0.2) !important;
+    color: #bae6fd !important;
+  }
+  html[data-tema='midnight'] .sk-ponto {
+    background: #7dd3fc !important;
+  }
+
+  /* Rolagem e foco seguem o tema. */
+  html[data-tema='midnight'] ::-webkit-scrollbar-track {
+    background: #172033;
+  }
+  html[data-tema='midnight'] ::-webkit-scrollbar-thumb {
+    background: #3b4c6e;
+    border-color: #172033;
+  }
+  html[data-tema='midnight'] :focus-visible {
+    outline-color: var(--primary) !important;
+  }
+}

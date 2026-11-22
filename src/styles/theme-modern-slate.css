@@ -1,0 +1,260 @@
+/* ============================================================================
+   MODELO 1 — "MODERN SLATE" (Menu escuro + fundo suave)
+   ----------------------------------------------------------------------------
+   Moldura escura na navegação, área de trabalho clara e suave. Feito para uso
+   prolongado: o contraste fica onde precisa (menu × conteúdo) e o branco da mesa é
+   rebaixado para #F1F5F9, que cansa menos que o branco puro.
+
+   VARIÁVEIS: exatamente as do modelo enviado pelo Alberto.
+   ESCOPO: html[data-tema='slate'] — assim os três modelos convivem no projeto e a
+   troca é só um atributo, sem recarregar a página.
+   IMPRESSÃO: toda regra de cor fica dentro de @media screen; no papel o CSS de
+   impressão do sistema manda (preto sobre branco, sem tarjas).
+   ============================================================================ */
+
+html[data-tema='slate'] {
+  --bg-app: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f8fafc;
+  --sidebar-bg: #0f172a;
+  --sidebar-hover: #1e293b;
+  --sidebar-active: #2563eb;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --border-color: #cbd5e1;
+  --border-subtle: #e2e8f0;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --table-zebra: #fafbfd;
+  --table-hover: #eff6ff;
+  --radius: 8px;
+
+  /* Ponte para as variáveis internas do sistema: o que já lê --sk-* passa a ler
+     deste modelo, então botão, menu ativo e gráficos acompanham sem eu reescrever
+     cada tela. */
+  --sk-acento: #2563eb;
+  --sk-acento-2: #1d4ed8;
+  --sk-acento-claro: #60a5fa;
+  --sk-acento-texto: #1d4ed8;
+  --sk-rgb: 37, 99, 235;
+  --sk-fundo: #f1f5f9;
+  --sk-painel: #ffffff;
+}
+
+@media screen {
+  html[data-tema='slate'] body {
+    background-color: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* ---------- MENU LATERAL: a moldura escura ---------- */
+  html[data-tema='slate'] .sidebar,
+  html[data-tema='slate'] aside,
+  html[data-tema='slate'] nav.menu-lateral {
+    background-color: var(--sidebar-bg) !important;
+    color: var(--sidebar-text) !important;
+    border-right: 1px solid #1e293b !important;
+  }
+
+  /* Título de grupo: pequeno, espaçado, apagado — hierarquia sem peso visual. */
+  html[data-tema='slate'] .sidebar .section-title,
+  html[data-tema='slate'] .section-title {
+    color: var(--sidebar-muted) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    margin: 16px 12px 6px !important;
+  }
+
+  /* Item de menu */
+  html[data-tema='slate'] .sidebar .menu-item,
+  html[data-tema='slate'] .sidebar a,
+  html[data-tema='slate'] .menu-item {
+    color: var(--sidebar-text) !important;
+    border-radius: 6px !important;
+    padding: 8px 12px !important;
+    margin: 2px 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    justify-content: flex-start !important;
+    transition: background-color 0.15s ease !important;
+  }
+
+  html[data-tema='slate'] .sidebar .menu-item:hover,
+  html[data-tema='slate'] .sidebar a:hover,
+  html[data-tema='slate'] .menu-item:hover {
+    background-color: var(--sidebar-hover) !important;
+    color: #ffffff !important;
+  }
+
+  html[data-tema='slate'] .sidebar .menu-item.active,
+  html[data-tema='slate'] .sidebar a.active,
+  html[data-tema='slate'] .menu-item.active {
+    background-color: var(--sidebar-active) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+  }
+
+  /* ---------- CARTÕES DE CONTEÚDO ---------- */
+  html[data-tema='slate'] .card,
+  html[data-tema='slate'] .panel,
+  html[data-tema='slate'] .box {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    padding: 16px 20px !important;
+    margin-bottom: 16px !important;
+  }
+
+  /* ---------- BOTÕES ---------- */
+  html[data-tema='slate'] .btn-primary {
+    background: var(--primary) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 8px 14px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='slate'] .btn-primary:hover {
+    background: var(--primary-hover) !important;
+  }
+  html[data-tema='slate'] .btn-secondary {
+    background: #ffffff !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 6px !important;
+    padding: 7px 13px !important;
+    cursor: pointer !important;
+  }
+  html[data-tema='slate'] .btn-secondary:hover {
+    background: var(--bg-surface-hover) !important;
+  }
+
+  /* ---------- TABELAS COMPACTAS ---------- */
+  html[data-tema='slate'] table {
+    width: 100%;
+    border-collapse: collapse !important;
+    background: var(--bg-surface) !important;
+    font-size: 13px !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  html[data-tema='slate'] thead th {
+    background: #f8fafc !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    padding: 8px 10px !important;
+    border-bottom: 2px solid var(--border-subtle) !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 2 !important;
+  }
+
+  html[data-tema='slate'] tbody td {
+    padding: 6px 10px !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    color: var(--text-primary) !important;
+  }
+
+  /* Zebra suave: quase imperceptível, só para guiar o olho na horizontal. */
+  html[data-tema='slate'] tbody tr:nth-child(even) {
+    background-color: var(--table-zebra) !important;
+  }
+  html[data-tema='slate'] tbody tr:hover {
+    background-color: var(--table-hover) !important;
+  }
+
+  /* Valores monetários: sempre à direita e em peso médio. */
+  html[data-tema='slate'] td.valor,
+  html[data-tema='slate'] .valor-nowrap,
+  html[data-tema='slate'] th.text-right {
+    text-align: right !important;
+    font-weight: 500;
+  }
+
+  /* ---------- ADAPTAÇÃO DAS TELAS EXISTENTES ----------
+     As telas usam classes utilitárias (bg-white, text-slate-900…). Aqui elas são
+     remapeadas para as variáveis do modelo, para o visual valer em TODAS as telas
+     sem eu tocar em cada arquivo. */
+  html[data-tema='slate'] .tema-orbe {
+    --background: 210 40% 96%;
+    --foreground: 217 33% 17%;
+    --card: 0 0% 100%;
+    --card-foreground: 217 33% 17%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 217 33% 17%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
+    background: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+  }
+
+  html[data-tema='slate'] .tema-orbe .bg-white {
+    background-color: var(--bg-surface) !important;
+  }
+  html[data-tema='slate'] .tema-orbe .bg-slate-50,
+  html[data-tema='slate'] .tema-orbe .bg-slate-100 {
+    background-color: var(--bg-surface-hover) !important;
+  }
+  html[data-tema='slate'] .tema-orbe .text-slate-900,
+  html[data-tema='slate'] .tema-orbe .text-slate-800,
+  html[data-tema='slate'] .tema-orbe .text-slate-700 {
+    color: var(--text-primary) !important;
+  }
+  html[data-tema='slate'] .tema-orbe .text-slate-600,
+  html[data-tema='slate'] .tema-orbe .text-slate-500 {
+    color: var(--text-secondary) !important;
+  }
+  html[data-tema='slate'] .tema-orbe .border-slate-200,
+  html[data-tema='slate'] .tema-orbe .border-slate-300 {
+    border-color: var(--border-subtle) !important;
+  }
+  html[data-tema='slate'] .tema-orbe input,
+  html[data-tema='slate'] .tema-orbe select,
+  html[data-tema='slate'] .tema-orbe textarea {
+    background-color: #ffffff !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+  }
+
+  /* O acento do sistema (logo MB, item ativo, selos) passa a ser o azul do modelo. */
+  html[data-tema='slate'] .orbe-acento {
+    background: var(--primary) !important;
+    background-image: none !important;
+    color: #ffffff !important;
+  }
+  html[data-tema='slate'] .orbe-nav-ativo {
+    background: var(--sidebar-active) !important;
+    color: #ffffff !important;
+  }
+  html[data-tema='slate'] .sk-texto {
+    color: var(--sidebar-text) !important;
+  }
+  html[data-tema='slate'] .sk-selo {
+    background: rgba(37, 99, 235, 0.22) !important;
+    color: #dbeafe !important;
+  }
+  html[data-tema='slate'] .sk-ponto {
+    background: #93c5fd !important;
+  }
+}

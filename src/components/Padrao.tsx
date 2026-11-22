@@ -118,7 +118,7 @@ export function Painel({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}
+      className={`card panel overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}
     >
       {titulo && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-2.5 py-1.5">

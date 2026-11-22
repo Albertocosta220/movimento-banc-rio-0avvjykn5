@@ -6,10 +6,11 @@
    Cada grupo tem título próprio; cada item, sua cor. Em tela pequena o menu vira
    faixa no topo, para não roubar largura dos campos. */
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
-import SeletorSkin from '@/components/SeletorSkin'
+import SeletorTema from '@/components/SeletorTema'
 import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
+import { SystemThemeManager } from '@/lib/themeManager'
 import {
   ArrowLeftRight,
   BarChart3,
@@ -130,6 +131,17 @@ export default function Layout() {
   const pendentes = resumo?.pendentes ?? 0
   const aberto = Boolean(estado)
 
+  // REAPLICA OS AJUSTES DO TEMA A CADA TROCA DE TELA.
+  //
+  // O React reescreve os nós de tabela ao navegar, e com eles iriam embora as classes
+  // que o gerenciador adiciona (alinhamento de valor, estilo de botão). Este efeito
+  // roda de novo a cada mudança de rota, então o resultado se mantém em TODAS as
+  // telas e abas — que é o que o Alberto pediu.
+  useEffect(() => {
+    const t = window.setTimeout(() => SystemThemeManager.reaplicar(), 120)
+    return () => window.clearTimeout(t)
+  }, [local.pathname])
+
   // Na RAIZ, sem planilha carregada, a tela de abertura ocupa tudo: ela tem o
   // próprio layout (sidebar e cabeçalho). Sem isto apareceriam dois menus lado a
   // lado. Nas demais rotas o menu continua, porque a Escrita Fiscal funciona sem
@@ -144,9 +156,10 @@ export default function Layout() {
 
   return (
     <div className="tema-orbe flex min-h-screen flex-col lg:flex-row">
-      <aside className="shrink-0 border-b border-white/[0.07] bg-black/25 backdrop-blur-sm lg:w-60 lg:border-b-0 lg:border-r">
+      {/* SIDEBAR: recebe .sidebar (exigido pelo tema) além das classes da tela. */}
+      <aside className="sidebar order-first shrink-0 border-b lg:w-60 lg:border-b-0 lg:border-r">
         {/* Identidade */}
-        <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-2.5">
+        <div className="flex items-center gap-2 border-b px-3 py-2.5">
           <span className="orbe-acento flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white">
             MB
           </span>
@@ -164,7 +177,9 @@ export default function Layout() {
         <nav className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:gap-0 lg:overflow-visible">
           {GRUPOS.map((g) => (
             <div key={g.titulo} className="lg:mb-1.5">
-              <p className="hidden px-2.5 pb-1 pt-2 text-[8.5px] font-bold uppercase tracking-[0.12em] text-slate-600 lg:block">
+              {/* TÍTULO DE GRUPO: .section-title é o gancho que os três temas usam
+  para dar o estilo (tamanho, caixa alta, espaçamento e cor apagada). */}
+              <p className="section-title hidden px-2.5 pb-1 pt-2 text-[8.5px] font-bold uppercase tracking-[0.12em] lg:block">
                 {g.titulo}
               </p>
               <div className="flex gap-1 lg:flex-col">
@@ -184,10 +199,10 @@ export default function Layout() {
                         if (desabilitado) e.preventDefault()
                       }}
                       className={[
-                        'flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12.5px] transition',
-                        ativo
-                          ? ATIVO[item.cor]
-                          : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100',
+                        // .menu-item em todos os itens; .active só no atual — são os dois
+                        // ganchos que os temas usam para hover e estado ativo.
+                        'menu-item flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12.5px] transition',
+                        ativo ? `active ${ATIVO[item.cor]}` : '',
                         desabilitado ? 'cursor-not-allowed opacity-35' : '',
                       ].join(' ')}
                     >
@@ -251,8 +266,8 @@ export default function Layout() {
           </p>
         )}
 
-        {/* SKIN: no rodapé do menu, para não competir com a navegação. */}
-        <SeletorSkin />
+        {/* TEMA: no rodapé do menu, para não competir com a navegação. */}
+        <SeletorTema />
       </aside>
 
       <main className="min-w-0 flex-1">

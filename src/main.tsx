@@ -1,15 +1,28 @@
 /* Main entry point for the application - renders the root React component */
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+
+// ORDEM DE CARREGAMENTO IMPORTA.
+// main.css primeiro (estrutura e impressão), depois os três temas. Como cada tema é
+// escopado em html[data-tema='...'] e vem depois, ele vence as regras antigas sem eu
+// precisar apagar uma por uma.
 import './main.css'
 import './cabecalho-relatorio.css'
-import { aplicarModoInicial } from './lib/skins'
+import './styles/theme-modern-slate.css'
+import './styles/theme-nordic-daylight.css'
+import './styles/theme-midnight-comfort.css'
 
-// SKIN ANTES DA PRIMEIRA PINTURA.
-// Aplicar a skin aqui (e não dentro de um componente) evita o "pisca": o navegador
-// já pinta a primeira tela com a cor certa, sem mostrar a padrão e trocar depois.
-// Também fixa data-modo='claro' — todas as skins são claras.
-aplicarModoInicial()
+import { aplicarTemaInicial, SystemThemeManager } from './lib/themeManager'
+
+// TEMA ANTES DA PRIMEIRA PINTURA.
+// Aplicar o atributo aqui (e não dentro de um componente) evita o "pisca": o navegador
+// já pinta a primeira tela com o tema certo.
+aplicarTemaInicial()
 
 // @skip-protected: Do not remove. Required for React rendering.
 createRoot(document.getElementById('root')!).render(<App />)
+
+// Ajustes pós-render (alinhamento de valores, estilo de botões).
+// Chamado aqui e novamente a cada troca de tela, porque o React reescreve os nós e
+// levaria embora as classes que o gerenciador adiciona.
+SystemThemeManager.init('slate')
