@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +30,7 @@ import type { ResumoSync } from '@/lib/engine/db-bridge'
 import { contarDecisoes } from '@/lib/engine/db'
 import { marcarRevisao } from '@/lib/engine/revisao'
 import { registrarDaImportacao } from '@/lib/engine/alteracoes'
+import { lerAlteracoes, definirEscolhaTodos, aplicarEscolhasNoBanco } from '@/lib/engine/alteracoes'
 import {
   salvarBackup,
   infoBackup,
@@ -49,6 +50,7 @@ import {
   quandoLegivel,
 } from '@/lib/engine'
 import type { DivergenciaProtegida } from '@/lib/engine'
+import ConfirmarConflito from '@/components/ConfirmarConflito'
 import {
   ShieldCheck,
   Download,
@@ -64,6 +66,7 @@ import AberturaOrbe from '@/components/AberturaOrbe'
 import { montarAplicacoes, gerarVBA, gerarDados, baixar, gerarCSV } from '@/lib/engine/exportar'
 
 export default function Index() {
+  const navegar = useNavigate()
   const { estado, decisoes, liberados } = useApp()
   const [etapa, setEtapa] = useState<string>('')
   const [erro, setErro] = useState<string | null>(null)
@@ -89,6 +92,11 @@ export default function Index() {
   // Conflito planilha × sistema: o que foi protegido na última importação.
   const [protegidos, setProtegidos] = useState<DivergenciaProtegida[]>([])
   const [camposBlindados, setCamposBlindados] = useState(0)
+  // Painel de confirmação: aparece ao fim da importação quando a planilha divergiu do
+  // que foi decidido no sistema. É a peça que faltava da regra dele:
+  //   "peça confirmação quando a planilha for diferente do sistema".
+  const [mostrarConflito, setMostrarConflito] = useState(false)
+  const [aplicandoConflito, setAplicandoConflito] = useState(false)
   // Quantas divergências sistema × planilha foram registradas nesta importação.
   const [alteracoesImportacao, setAlteracoesImportacao] = useState<number | null>(null)
   // Pergunta de abertura: importar planilha nova ou abrir o último banco?
@@ -220,6 +228,9 @@ export default function Index() {
       const protecao = await protegerAlteracoesDoSistema(lido.bd, apelidoUsado)
       setProtegidos(protecao.protegidos)
       setCamposBlindados(protecao.camposBlindados)
+      // Painel de confirmação: só aparece se HOUVE divergência real (o sistema tem um
+      // valor e a planilha trouxe outro). Sem divergência, importar é silencioso.
+      setMostrarConflito(protecao.protegidos.length > 0)
       const bd = protecao.bd
 
       // COMPARAÇÃO COM O ARQUIVO ANTERIOR → tela de lançamentos alterados.
@@ -740,6 +751,41 @@ export default function Index() {
   // Agora: largura total, padding mínimo e os cartões em GRADE nos monitores largos.
   return (
     <div className="w-full px-2 py-2">
+      {/* CONFIRMAÇÃO DE CONFLITO — a peça que faltava da regra dele:
+          "peça confirmação quando a planilha for diferente do sistema". */}
+      {mostrarConflito && protegidos.length > 0 && (
+        <ConfirmarConflito
+          divergencias={protegidos}
+          arquivo={estado.nomeArquivo}
+          ocupado={aplicandoConflito}
+          onManterSistema={() => {
+            // Nada a fazer no banco: a decisão do sistema já é a que vale. Só fecha.
+            setMostrarConflito(false)
+            toast.success('Mantido o valor do sistema em todos os campos divergentes')
+          }}
+          onSobreporPlanilha={() => {
+            void (async () => {
+              setAplicandoConflito(true)
+              try {
+                // Marca todos como "vale a planilha" e aplica: apaga a decisão do
+                // sistema naquele campo, e o valor que passa a valer é o da planilha.
+                const lista = definirEscolhaTodos(lerAlteracoes(), 'planilha')
+                const r = await aplicarEscolhasNoBanco(lista)
+                marcarRevisao()
+                setMostrarConflito(false)
+                toast.success(`${r.planilha} campo(s) passaram a valer com o valor da planilha`)
+              } finally {
+                setAplicandoConflito(false)
+              }
+            })()
+          }}
+          onVerUmaAUma={() => {
+            setMostrarConflito(false)
+            navegar('/alteracoes')
+          }}
+        />
+      )}
+
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-base font-bold leading-tight text-slate-900">Movimento Bancário</h1>
