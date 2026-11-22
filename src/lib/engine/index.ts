@@ -142,6 +142,32 @@ export {
   aplicarEscolhasNoBanco,
 } from './alteracoes'
 export type { Alteracao } from './alteracoes'
+export {
+  CONTA_AJUSTE_PADRAO,
+  NOME_CONTA_AJUSTE,
+  lerContaAjuste,
+  gravarContaAjuste,
+  aprenderPropostas,
+  lancamentosIncompletos,
+  lerAjustes,
+  gravarAjustes,
+  aplicarAjuste,
+  aplicarVarios,
+  desfazerAjuste,
+  ignorarLinha,
+  limparAjustes,
+  resumoAjustes,
+  lancamentosDeAjuste,
+  descreverFalta,
+} from './ajustes'
+export type {
+  LancamentoIncompleto,
+  AjusteAplicado,
+  EstadoAjustes,
+  ResumoAjustes,
+  LancamentoAjuste,
+  MapaPropostas,
+} from './ajustes'
 export { useTotaisPorOrigem, totaisPorOrigem, resumoOrigem, origensCSV } from './totaisOrigem'
 export type { TotalOrigem, TotaisPorOrigem } from './totaisOrigem'
 export { conferirLote, resumoConferencia, hashDocumento } from './diffLote'

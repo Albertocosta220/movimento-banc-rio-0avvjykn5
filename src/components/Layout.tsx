@@ -30,6 +30,7 @@ import {
   ListTree,
   Upload,
   Wallet,
+  Wrench,
 } from 'lucide-react'
 
 type Cor =
@@ -99,6 +100,7 @@ const GRUPOS: Grupo[] = [
       },
       { para: '/plano-contas', rotulo: 'Plano de Contas', icone: ListTree, cor: 'azul' },
       { para: '/saldo-inicial', rotulo: 'Saldo Inicial', icone: Wallet, cor: 'laranja' },
+      { para: '/ajustes', rotulo: 'Ajustes Pendentes', icone: Wrench, cor: 'ambar' },
       { para: '/balancete', rotulo: 'Balancete', icone: FileSpreadsheet, cor: 'verde' },
       { para: '/balanco', rotulo: 'Balanço Patrimonial', icone: Landmark, cor: 'indigo' },
       { para: '/dre', rotulo: 'DRE', icone: Calculator, cor: 'esmeralda' },
