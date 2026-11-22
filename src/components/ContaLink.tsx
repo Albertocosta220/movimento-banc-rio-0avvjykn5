@@ -148,7 +148,7 @@ export default function ContaLink({
   title,
   descricao,
 }: Props) {
-  const lista = usarSelecao()
+  const lista = useSelecao()
   const texto = children ?? (reduzida === null || reduzida === undefined ? '—' : reduzida)
 
   // Sintética não recebe lançamento: não abre razão.
