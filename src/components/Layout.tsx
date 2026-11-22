@@ -5,7 +5,7 @@
      SAÍDA       (exportar, histórico)
    Cada grupo tem título próprio; cada item, sua cor. Em tela pequena o menu vira
    faixa no topo, para não roubar largura dos campos. */
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import SeletorTema from '@/components/SeletorTema'
@@ -192,7 +192,14 @@ export default function Layout() {
                   const desabilitado = !aberto && !item.fim
 
                   return (
-                    <NavLink
+                    // Usamos <Link>, e NÃO <NavLink>, de propósito.
+                    //
+                    // O NavLink do React Router adiciona a classe "active" sozinho
+                    // quando o endereço casa com a rota atual. Nos itens desabilitados
+                    // o endereço é "#", que resolve para a rota atual — então TODOS
+                    // ficavam marcados como ativos. Com <Link> quem decide o .active é
+                    // a comparação abaixo, e só o item da tela aberta recebe.
+                    <Link
                       key={item.para}
                       to={desabilitado ? '#' : item.para}
                       onClick={(e) => {
@@ -214,7 +221,7 @@ export default function Layout() {
                         </span>
                       )}
                       {ativo && <span className="sk-ponto h-1.5 w-1.5 shrink-0 rounded-full" />}
-                    </NavLink>
+                    </Link>
                   )
                 })}
               </div>
