@@ -118,6 +118,29 @@ export default function SaldoInicial() {
   const [fechando, setFechando] = useState(false)
   // Botão "Atualizar saldo": enquanto relê e converte.
   const [atualizando, setAtualizando] = useState(false)
+
+  // ---------------------------------------------------------------------
+  // ESTADO DA GRAVAÇÃO — o que faltava para ele saber se salvou
+  // ---------------------------------------------------------------------
+  // Reclamação dele: "precisa uma mensagem, um botão para confirmar que gravou os
+  // saldos no banco de dados; o sistema não está mostrando se gravou, ele permite
+  // apenas importar mas não tem onde salvar."
+  //
+  // O defeito era este: ao importar o arquivo, o saldo ia só para a TELA
+  // (`setSaldos`). Nada era gravado. E nada avisava que faltava gravar — a tela
+  // mostrava os valores como se já estivessem salvos. Quem importasse e saísse
+  // perdia tudo, achando que tinha gravado.
+  //
+  // Agora há três estados explícitos, cada um com a sua faixa na tela:
+  //   'inicial'  → nada importado nesta sessão
+  //   'pendente' → importado, mas AINDA NÃO GRAVADO (faixa âmbar + botão grande)
+  //   'gravado'  → gravado no banco, com hora e quantidade (faixa verde)
+  const [gravacao, setGravacao] = useState<{
+    estado: 'inicial' | 'pendente' | 'gravado'
+    quando?: string
+    contas?: number
+    liquido?: number
+  }>({ estado: 'inicial' })
   // Quantas sintéticas foram descartadas na última leitura (relatório honesto).
   const [descartadas, setDescartadas] = useState(0)
   // Confirmação antes de gravar: o sistema só grava com a concordância dele, e diz
@@ -175,8 +198,18 @@ export default function SaldoInicial() {
     setSaldos(convertido)
     const t = totalSaldo(convertido)
     setConfirmando(null)
+    // Confirmação na tela, com hora: é a prova de que gravou, e não só leu.
+    setGravacao({
+      estado: 'gravado',
+      quando: new Date().toISOString(),
+      contas: t.contas,
+      liquido: t.liquido,
+    })
+    // Avisa o sistema inteiro: Balancete, Balanço, DRE e Razão releem este saldo.
+    marcarSaldosAlterados()
     toast.success(
-      `Saldo de ${empresa} em ${ano} gravado no banco — ${t.contas} contas, líquido ${moeda(t.liquido)}`,
+      `✓ GRAVADO no banco — ${empresa} ${ano} · ${t.contas} contas · líquido ${moeda(t.liquido)}`,
+      { duration: 6000 },
     )
   }
 
@@ -271,12 +304,16 @@ export default function SaldoInicial() {
 
       setSaldos(lidos)
       setDescartadas(sinteticas)
+      // A LEITURA NÃO GRAVA. Marca como PENDENTE, para a tela pedir o clique em
+      // "Gravar no saldo" — antes ela mostrava os valores como se já estivessem salvos.
+      setGravacao({ estado: 'pendente' })
       const t = totalSaldo(lidos)
       const fornecedores = Object.keys(lidos).filter((k) => k.includes('#')).length
-      toast.success(
-        `${Object.keys(lidos).length} contas analíticas lidas` +
+      toast.warning(
+        `${Object.keys(lidos).length} contas lidas` +
           `${fornecedores ? ` (${fornecedores} fornecedores com o mesmo código)` : ''}` +
-          ` · ${sinteticas} sintéticas ignoradas · líquido ${moeda(t.liquido)}`,
+          ` · líquido ${moeda(t.liquido)} — AINDA NÃO GRAVADO. Clique em “Gravar no saldo”.`,
+        { duration: 8000 },
       )
 
       // O total tem de fechar em zero (Ativo = Passivo). Se não fechar, avisa.
@@ -479,6 +516,64 @@ export default function SaldoInicial() {
           </span>
         }
       />
+
+      {/* ================= FAIXA DE ESTADO DA GRAVAÇÃO =================
+          Era isto que não existia: a tela permitia importar e não dizia se gravou.
+          Agora, ao terminar de ler o arquivo, aparece em âmbar "AINDA NÃO GRAVADO"
+          com um botão grande; depois de gravar, vira verde "GRAVADO no banco" com a
+          hora e o número de contas. */}
+      {gravacao.estado === 'pendente' && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-amber-400 bg-amber-50 px-2.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[13px] font-bold text-white">
+              !
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-bold leading-tight text-amber-900">
+                Saldo importado, mas AINDA NÃO GRAVADO no banco
+              </p>
+              <p className="text-[10px] leading-snug text-amber-800">
+                Os {totais.contas} valores estão só na tela. Se você sair agora, eles se perdem.
+                Clique em <strong>Gravar no saldo</strong> para confirmar.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={pedirConfirmacao}
+            className="flex shrink-0 items-center gap-1 rounded-md bg-amber-600 px-3 py-1.5 text-[12px] font-bold text-white shadow-sm transition hover:bg-amber-700"
+          >
+            <Save className="h-3.5 w-3.5" /> Gravar no saldo
+          </button>
+        </div>
+      )}
+
+      {gravacao.estado === 'gravado' && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5">
+          <p className="flex min-w-0 items-center gap-1.5 text-[10.5px] leading-snug text-emerald-900">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+              ✓
+            </span>
+            <span>
+              <strong>Gravado no banco</strong> — {empresa} / {ano} · {gravacao.contas ?? 0} contas
+              · líquido {moeda(gravacao.liquido ?? 0)}
+              {gravacao.quando ? (
+                <span className="text-emerald-700">
+                  {' '}
+                  · {new Date(gravacao.quando).toLocaleString('pt-BR')}
+                </span>
+              ) : null}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={pedirConfirmacao}
+            className="shrink-0 rounded border border-emerald-400 bg-white px-2 py-0.5 text-[9.5px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            gravar de novo
+          </button>
+        </div>
+      )}
 
       {/* CONFIRMAÇÃO ANTES DE GRAVAR.
           Se o líquido é 0,00, confirma que o saldo está correto. Se sobrou

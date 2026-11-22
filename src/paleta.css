@@ -297,7 +297,185 @@ html[data-tema='nordic'] *:focus-visible {
   outline-offset: 1px;
 }
 
-/* ---------- 7. Impressão: tudo preto sobre branco ---------- */
+/* ============================================================================
+   7. BOTÕES INVISÍVEIS — a correção do "está da cor branco"
+   ============================================================================
+
+   PROBLEMA RELATADO (duas vezes)
+     "o botão está na tela mas está invisível, está da cor branco"
+     "fontes e fundo da mesma cor, transparente"
+
+   A CAUSA, medida no componente Button
+     O botão é montado com variantes do shadcn:
+         outline: 'border border-input bg-transparent text-foreground
+                   hover:bg-accent hover:text-accent-foreground'
+         default: 'bg-primary text-primary-foreground'
+         ghost:   'text-foreground hover:bg-accent'
+
+     Essas classes dependem de VARIÁVEIS CSS (--foreground, --primary, --border,
+     --accent…). E essas variáveis estavam definidas SÓ dentro de
+     `html[data-tema='slate'] .tema-orbe`. Fora dessa classe — que é a maioria das
+     telas — elas NÃO EXISTEM.
+
+     Variável inexistente em Tailwind = cor inválida = a propriedade é descartada:
+       • bg-transparent  → fundo transparente (o branco da página aparece)
+       • text-foreground → cor não aplicada: o texto HERDA do elemento pai
+       • border-input    → borda não desenhada
+     Resultado: texto herdado (muitas vezes claro) sobre fundo transparente e sem
+     borda, num fundo branco. O botão existe, funciona, e é invisível.
+
+   A CORREÇÃO, em duas camadas
+     (a) Definir as variáveis do shadcn GLOBALMENTE em cada tema — assim qualquer
+         `bg-primary`, `text-foreground` ou `border-input` passa a ter valor válido.
+     (b) Regras explícitas de segurança para botão, input e select: fundo e borda
+         sempre visíveis, texto sempre escuro. Se alguma variável faltar no futuro,
+         esta camada segura o resultado.
+   ============================================================================ */
+
+/* ---------- (a) variáveis do shadcn em todos os temas claros ---------- */
+/* Formato HSL sem vírgula, que é o que o Tailwind espera em `hsl(var(--x))`. */
+
+html[data-tema='slate'],
+html[data-tema='nordic'],
+html[data-tema='midnight'] {
+  --background: 210 40% 98%;
+  --foreground: 215 28% 17%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 215 28% 17%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 28% 17%;
+
+  --primary: 221 83% 45%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 210 40% 96%;
+  --secondary-foreground: 215 28% 17%;
+
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 19% 35%;
+
+  --accent: 214 95% 93%;
+  --accent-foreground: 221 83% 33%;
+
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 214 20% 80%;
+  --input: 214 20% 76%;
+  --ring: 221 83% 45%;
+
+  --radius: 8px;
+}
+
+/* No tema escuro a escala se inverte: fundo escuro, texto claro. */
+html[data-tema='midnight'] {
+  --background: 217 33% 12%;
+  --foreground: 210 40% 96%;
+  --card: 217 33% 15%;
+  --card-foreground: 210 40% 96%;
+  --popover: 217 33% 15%;
+  --popover-foreground: 210 40% 96%;
+  --secondary: 217 27% 22%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 217 27% 22%;
+  --muted-foreground: 215 20% 70%;
+  --accent: 217 27% 26%;
+  --accent-foreground: 210 40% 98%;
+  --border: 217 20% 30%;
+  --input: 217 20% 34%;
+}
+
+/* ---------- (b) rede de segurança: botão sempre visível ---------- */
+
+/* Botão com borda ou fundo transparente: ganha fundo branco e borda desenhada.
+   É o caso exato do botão invisível da tela de Saldo Inicial. */
+html[data-tema='slate'] button.bg-transparent,
+html[data-tema='nordic'] button.bg-transparent {
+  background-color: #ffffff !important;
+  border: 1px solid var(--pc-borda-forte) !important;
+  color: var(--pc-corpo) !important;
+}
+
+/* Botão com borda declarada: a borda precisa aparecer, com espessura 1px. */
+html[data-tema='slate'] button.border,
+html[data-tema='nordic'] button.border {
+  border-width: 1px !important;
+  border-style: solid !important;
+}
+
+/* Variante "outline" do shadcn: border-input + text-foreground + bg-transparent.
+   Sem as variáveis, ficava vazio. Estas regras garantem o desenho. */
+html[data-tema='slate'] button[class*='border-input'],
+html[data-tema='nordic'] button[class*='border-input'] {
+  background-color: #ffffff !important;
+  border-color: var(--pc-borda-forte) !important;
+  color: var(--pc-corpo) !important;
+}
+
+/* Variante "ghost": só texto, sem fundo — mas o TEXTO tem de ser escuro. */
+html[data-tema='slate'] button[class*='hover:bg-accent'],
+html[data-tema='nordic'] button[class*='hover:bg-accent'] {
+  color: var(--pc-corpo) !important;
+}
+
+/* Variante "primary"/default: fundo azul e texto branco — nunca invisível. */
+html[data-tema='slate'] button.bg-primary,
+html[data-tema='nordic'] button.bg-primary {
+  background-color: var(--pc-azul) !important;
+  color: #ffffff !important;
+}
+
+/* Qualquer botão sem fundo declarado: fundo branco e texto escuro.
+   Cobre o caso de variável ausente que não casou nenhuma regra acima. */
+html[data-tema='slate'] button:not([class*='bg-']),
+html[data-tema='nordic'] button:not([class*='bg-']) {
+  background-color: #ffffff !important;
+  color: var(--pc-corpo) !important;
+  border: 1px solid var(--pc-borda-forte) !important;
+}
+
+/* Botão desabilitado: continua visível, só mais apagado. Não pode sumir. */
+html[data-tema='slate'] button:disabled,
+html[data-tema='nordic'] button:disabled {
+  opacity: 0.55 !important;
+  color: var(--pc-apoio) !important;
+}
+
+/* Botões dentro de cartão de fundo escuro (faixa do menu, cabeçalho escuro):
+   ali o texto claro é o certo. */
+html[data-tema='slate'] .sidebar button,
+html[data-tema='slate'] aside button,
+html[data-tema='nordic'] .sidebar button,
+html[data-tema='nordic'] aside button {
+  color: var(--sidebar-text, #cbd5e1) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+html[data-tema='slate'] .sidebar button:hover,
+html[data-tema='slate'] aside button:hover,
+html[data-tema='nordic'] .sidebar button:hover,
+html[data-tema='nordic'] aside button:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ---------- (c) campos de formulário visíveis ---------- */
+/* Mesmo problema do botão: input com bg-transparent e sem borda desaparece. */
+
+html[data-tema='slate'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html[data-tema='nordic'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html[data-tema='slate'] select,
+html[data-tema='nordic'] select,
+html[data-tema='slate'] textarea,
+html[data-tema='nordic'] textarea {
+  background-color: #ffffff !important;
+  color: var(--pc-corpo) !important;
+  border: 1px solid var(--pc-borda-forte) !important;
+}
+
+/* ---------- 8. Impressão: tudo preto sobre branco ---------- */
 /* Papel não tem cor de tela. Em impressão, texto claro vira borrão. */
 
 @media print {
