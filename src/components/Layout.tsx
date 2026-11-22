@@ -9,6 +9,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import SeletorSkin from '@/components/SeletorSkin'
+import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import {
   ArrowLeftRight,
   BarChart3,
@@ -257,6 +258,14 @@ export default function Layout() {
       <main className="min-w-0 flex-1">
         <Outlet />
       </main>
+
+      {/* MODAL DE PERÍODO + BARRA DE SELEÇÃO, montados UMA vez para o sistema todo.
+          Ficam no Layout (e não em cada tela) porque qualquer reduzida clicada — no
+          Balancete, no DRE, no Balanço, no Plano de Contas ou no próprio Razão — precisa
+          abrir o mesmo fluxo: perguntar o período e depois mostrar o razão em PDF.
+          Montar por tela deixaria telas sem o modal, e o clique não faria nada. */}
+      <BarraSelecao />
+      <PeriodoRazaoHost />
     </div>
   )
 }

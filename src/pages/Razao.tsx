@@ -813,12 +813,6 @@ export default function Razao() {
         A conta entra no razão tanto na Partida (recebimento) quanto no Contra (pagamentos). Saldo
         final = saldo inicial + recebimentos − pagamentos, linha a linha.
       </p>
-
-      {/* Barra de seleção múltipla e o modal de período.
-          Ficam aqui para qualquer clique de reduzida, dentro do Razão, também abrir
-          o mesmo fluxo: pergunta o período e abre. */}
-      <BarraSelecao />
-      <PeriodoRazaoHost />
     </div>
   )
 }
