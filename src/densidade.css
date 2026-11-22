@@ -60,6 +60,27 @@ html[data-tema] .tabela-sistema tfoot td {
   padding: 4px 8px !important;
 }
 
+/* CAMPOS DENTRO DA TABELA.
+   Medido: a linha ficava com 34px porque cada célula carrega um botão "Q escolher"
+   (o CampoBusca) com altura própria. Compactando o campo, a linha cai para ~24px e
+   cabem dez linhas a mais na mesma janela. */
+html[data-tema] .tabela-sistema td input,
+html[data-tema] .tabela-sistema td select,
+html[data-tema] .tabela-sistema td button,
+html[data-tema] .tabela-sistema td textarea {
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 5px !important;
+  font-size: 10.5px !important;
+  line-height: 1.1 !important;
+}
+
+/* Selo e etiqueta dentro da tabela também encolhem, para não empurrar a linha. */
+html[data-tema] .tabela-sistema td .rounded,
+html[data-tema] .tabela-sistema td span[class*='px-'] {
+  line-height: 1.2;
+}
+
 /* ---------- 3. Botões ---------- */
 
 html[data-tema] .btn-compacto {
