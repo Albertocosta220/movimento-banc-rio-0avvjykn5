@@ -288,6 +288,27 @@ export function gravarSaldoDe(empresa: string, ano: number, saldos: Record<strin
   gravarSaldos(todos)
 }
 
+// APAGA o saldo de uma empresa num exercício.
+//
+// Por que é necessário: o botão "Fechar 2026 e abrir 2027" pode ser clicado mais de uma
+// vez, e cada clique transporta o saldo para o ano seguinte — gerando 2027, 2028… em
+// cascata. Quando ele percebe, existem anos que não deviam existir. Apagar o saldo do
+// ano sozinho não bastava: o registro do fechamento também precisa sair, senão a tela
+// continua anunciando "fechado".
+//
+// Devolve quantas contas foram apagadas, para a tela poder confirmar.
+export function apagarAno(empresa: string, ano: number): number {
+  const todos = lerSaldos()
+  const emp = todos[empresa]
+  if (!emp) return 0
+  const contas = Object.keys(emp[String(ano)] ?? {}).length
+  delete emp[String(ano)]
+  // Se a empresa ficou sem nenhum ano, remove a empresa também — não deixa casca vazia.
+  if (Object.keys(emp).length === 0) delete todos[empresa]
+  gravarSaldos(todos)
+  return contas
+}
+
 export function anosComSaldo(empresa: string): number[] {
   const todos = lerSaldos()
   return Object.keys(todos[empresa] ?? {})

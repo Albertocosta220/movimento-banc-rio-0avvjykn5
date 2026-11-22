@@ -36,11 +36,14 @@ import {
   saldoDe,
   gravarSaldoDe,
   anosComSaldo,
+  apagarAno,
   totalSaldo,
   apurarFechamento,
   jaFechado,
   gravarFechamento,
   lerFechamentos,
+  removerFechamento,
+  marcarSaldosAlterados,
   normalizarConta,
   normalizarValor,
   acharColunas,
@@ -335,6 +338,10 @@ export default function SaldoInicial() {
       return a.chave.localeCompare(b.chave, 'pt-BR', { numeric: true })
     })
 
+  // HISTÓRICO: o que tem SALDO gravado por ano (fonte: a própria loja de saldos) e o
+  // que tem registro de fechamento. Antes a lista vinha só dos fechamentos, então um
+  // ano criado em cascata por clique repetido aparecia como se fosse legítimo.
+  const anosGravados = anosComSaldo(empresa)
   const fechamentos = lerFechamentos().filter((f) => f.empresa === empresa)
   const semPlano = plano.length === 0
 
@@ -671,19 +678,69 @@ export default function SaldoInicial() {
               precisa da conta de lucros/prejuízos indicada por você.
             </p>
 
-            {fechamentos.length > 0 && (
+            {anosGravados.length > 0 && (
               <div className="border-t border-slate-200 pt-1.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                  Histórico
+                  Exercícios com saldo gravado — {empresa}
                 </p>
                 <ul className="mt-0.5 space-y-0.5 text-[9.5px] text-slate-600">
-                  {fechamentos.map((f) => (
-                    <li key={`${f.empresa}-${f.ano}`} className="flex justify-between">
-                      <span>{f.ano}</span>
-                      <span className="font-mono">{f.contas} contas</span>
-                    </li>
-                  ))}
+                  {anosGravados.map((a) => {
+                    const contas = Object.keys(saldoDe(empresa, a)).length
+                    const fech = fechamentos.find((f) => f.ano === a)
+                    return (
+                      <li key={a} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => trocarAno(a)}
+                            className={`font-mono text-[10px] ${
+                              a === ano
+                                ? 'font-bold text-indigo-700 underline'
+                                : 'text-slate-700 hover:underline'
+                            }`}
+                            title={`Abrir o exercício ${a}`}
+                          >
+                            {a}
+                          </button>
+                          <span className="text-slate-500">
+                            {contas} contas
+                            {fech ? ' · fechado' : ''}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ok = window.confirm(
+                              `Apagar o saldo de ${empresa} em ${a}?\n\n${contas} contas serão removidas do exercício ${a}.` +
+                                (fech
+                                  ? '\nO registro de fechamento deste ano também será apagado.'
+                                  : '') +
+                                '\n\nOs outros exercícios NÃO são afetados. Esta ação não volta atrás.',
+                            )
+                            if (!ok) return
+                            const apagadas = apagarAno(empresa, a)
+                            removerFechamento(empresa, a)
+                            marcarSaldosAlterados()
+                            toast.success(`${a} apagado — ${apagadas} contas removidas`)
+                            // Se apagou o ano que estava aberto, volta para o mais antigo
+                            // que ainda existe (ou 2026, se não sobrou nenhum).
+                            const restantes = anosComSaldo(empresa)
+                            if (a === ano) trocarAno(restantes[0] ?? 2026)
+                          }}
+                          className="rounded border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 transition hover:bg-rose-100"
+                          title={`Apagar o saldo de ${a}`}
+                        >
+                          <Trash2 className="mr-0.5 inline h-2.5 w-2.5" />
+                          apagar
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
+                <p className="mt-1 text-[9px] leading-snug text-slate-500">
+                  Apagar um exercício não mexe nos outros. Use quando um fechamento foi feito mais
+                  de uma vez e criou anos em cascata.
+                </p>
               </div>
             )}
           </div>

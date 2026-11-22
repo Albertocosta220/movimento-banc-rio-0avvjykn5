@@ -84,6 +84,7 @@ export {
   saldoDe,
   gravarSaldoDe,
   anosComSaldo,
+  apagarAno,
   empresasComSaldo,
   totalSaldo,
   apurarFechamento,
