@@ -38,18 +38,48 @@ export const RGB_ORIGEM: Record<Origem, [number, number, number]> = {
   manual: [217, 119, 6],
 }
 
+// ============================================================================
+// CAMPOS GRAVADOS NA PLANILHA — decisão do Alberto (2026-11-22)
+// ============================================================================
+//
+// O campos "Registro cc" (coluna O) NÃO é gravado na planilha. Motivo, nas palavras
+// dele:
+//
+//   "Deixar com #N/A porque a planilha está sendo atualizada com outros bancos e aí, na
+//    importação e atualização da planilha, estes erros serão sanados."
+//
+// E o raciocínio da coluna O, que ele explicou e que eu não vou contrariar:
+//   O (Registro cc) pega o CPF/CNPJ do Cli-For quando é cliente ou fornecedor;
+//   quando não tem CPF/CNPJ, ele preenche à mão o que é o lançamento no
+//   "Complemento planilha"; e o Registro cc indica o Plano de Contas, que por sua vez
+//   alimenta Partida e Contra — que conferem com o Registro cc.
+//
+// Ou seja: O é o começo de uma cadeia viva (O → R → AD/AE). Gravar um valor fixo ali
+// mata a fórmula que faz a cadeia se recalcular sozinha quando o cadastro for
+// completado. O #N/A que ele vê hoje é a cadeia esperando o dado que ainda vem.
+//
+// ENTÃO: a macro grava só L (TP Movimentos), M (Destino) e N (CNPJ/CPF) — os campos
+// que NÃO têm fórmula. O Registro cc continua decidido no sistema (aparece em todas as
+// telas e relatórios), mas a planilha fica dona dele.
+export const CAMPOS_GRAVADOS: Campo[] = ['TP Movimentos', 'Destino', 'CNPJ/CPF']
+
 // Tudo o que deve ser gravado: as quatro regras + as sugestões de menor confiança
 // + as decisões do Alberto, que sempre prevalecem.
 export function montarAplicacoes(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
   incluirAutomaticas = true,
+  // Quais campos entram na exportação. Sem ele, usa CAMPOS_GRAVADOS (sem Registro cc).
+  somenteCampos?: Campo[],
 ): Aplicacao[] {
   const out: Aplicacao[] = []
+  const campos = somenteCampos ?? CAMPOS_GRAVADOS
   const apps = mapaAplicacoes(estado, decisoes)
   for (const [chave, a] of apps) {
     if (!incluirAutomaticas && a.origem !== 'manual') continue
     const [linha, campo] = chave.split('|')
+    // O Registro cc fica na planilha: aqui ele é só lido, nunca gravado.
+    if (!campos.includes(campo as Campo)) continue
     const valor = a.valor === null || a.valor === undefined ? '' : String(a.valor)
     if (valor.trim() === '') continue
     out.push({
@@ -145,6 +175,13 @@ ${legenda}
 '  - Grava SOMENTE celulas vazias e que NAO tenham formula (nunca quebra vinculo).
 '  - Colore a fonte por origem, conforme a legenda acima.
 '  - Nao altera nenhuma outra celula, formato, aba ou formula.
+'
+'  O QUE ESTA MACRO NAO GRAVA (decisao de 22/11/2026)
+'  - A coluna O (Registro cc) NAO e gravada. Ela continua com a formula que busca o
+'    CPF/CNPJ no Cli-For e alimenta o Plano de Contas (R) e dai Partida/Contra.
+'    Os lancamentos com #N/A em O ficam como estao: a planilha esta sendo completada
+'    com outros bancos e a propria atualizacao resolve esses erros.
+'  - Se mesmo assim um registro de O chegar no arquivo, ele e IGNORADO aqui.
 ' ===========================================================================
 
 Public Sub AplicarDecisoesBD()
@@ -188,12 +225,15 @@ Public Sub AplicarDecisoesBD()
                 If coluna > 0 And linha >= 32 And linha <= 100000 Then
                     Set celula = ws.Cells(linha, coluna)
 
+                    ' TRAVA DO REGISTRO CC: a coluna O nunca e gravada.
+                    ' Ela carrega a formula que busca o CNPJ/CPF no Cli-For e alimenta
+                    ' R -> Partida/Contra. Gravar aqui mataria a cadeia; e o #N/A que
+                    ' aparece hoje e a cadeia esperando o dado que ainda vai chegar.
+                    If coluna = 15 Then
+                        pulados = pulados + 1
                     ' So grava se estiver vazio E sem formula.
-                    If Len(celula.Formula) = 0 And Len(Trim$(celula.Value & "")) = 0 Then
-                        If coluna = 15 Then
-                            celula.Value = CDbl(Replace(valor, ",", "."))
-                            celula.NumberFormat = "0"
-                        ElseIf coluna = 14 Then
+                    ElseIf Len(celula.Formula) = 0 And Len(Trim$(celula.Value & "")) = 0 Then
+                        If coluna = 14 Then
                             celula.NumberFormat = "@"
                             celula.Value = valor
                         Else

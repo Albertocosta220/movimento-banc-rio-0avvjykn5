@@ -837,7 +837,12 @@ export default function Index() {
                 }
                 baixar('AplicarBD.bas', gerarVBA(apps), 'text/plain')
                 setTimeout(() => baixar('movimento_dados.txt', gerarDados(apps), 'text/plain'), 400)
-                toast.success(`${apps.length} valores para aplicar na planilha`)
+                // Deixa claro o que vai e o que não vai — o Registro cc fica na planilha,
+                // porque é ele que alimenta R → Partida/Contra.
+                toast.success(
+                  `${apps.length} valores para aplicar (TP Movimentos, Destino e CNPJ). O Registro cc não é gravado: fica com a fórmula da planilha.`,
+                  { duration: 6000 },
+                )
               }}
             >
               <FileCode2 className="mr-1 h-3.5 w-3.5" /> Aplicar na planilha (macro)
