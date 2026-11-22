@@ -1,4 +1,4 @@
-// BALANCETE DE VERIFICAÇÃO e DRE — a partir do Plano de Contas do Alberto.
+// BALANCETE DE VERIFICAÇÃO, DRE e BALANCETE MENSAL — a partir do Plano de Contas.
 //
 // ESTRUTURA DO PLANO (conferida no arquivo real)
 // O código da conta tem 5 segmentos: 3.1.01.02.00001
@@ -6,15 +6,26 @@
 //   - terminando em .000NN → conta ANALÍTICA (tem reduzida e recebe lançamento)
 // O primeiro dígito é a classe: 1 = Ativo, 2 = Passivo, 3 = Resultado.
 //
-// COMO OS VALORES APARECEM NA SUA PLANILHA
+// COMO OS VALORES APARECEM NA PLANILHA
 //   AD (Partida) = DÉBITO da conta
 //   AE (Contra)  = CRÉDITO da conta
 //   AC (Conferência) = valor do lançamento
 //
-// LIMITE QUE PRECISO DECLARAR: a planilha guarda MOVIMENTO, não saldo de abertura.
-// Portanto o balancete é de MOVIMENTO do período (débito, crédito e saldo do
-// período). Não há saldo anterior a transportar — para isso seria preciso o
-// balanço de encerramento do exercício anterior.
+// SALDO DE ABERTURA — pedido do Alberto (2026-11-22)
+//   "o saldo inicial tem que estar no início dos razões, do balanço patrimonial e do
+//    balancete de verificação, em todas as contas que têm movimento… o DRE não precisa
+//    de saldo de abertura."
+//
+//   Então: o saldo de abertura entra no BALANCETE, no BALANÇO e no RAZÃO. No DRE, não —
+//   porque resultado é fluxo do exercício, não tem saldo anterior a transportar.
+//
+//   Cada linha do balancete carrega três números distintos:
+//     debito/credito  → movimento do PERÍODO escolhido (o que se moveu agora)
+//     saldo           → credito − debito do período
+//     saldoInicial    → abertura da conta (o que já existia antes do período)
+//     saldoFinal      → saldoInicial + saldo (o que existe ao fim do período)
+//   A abertura NÃO é somada ao movimento: somar destruiria a conferência
+//   débito = crédito do período, que é a razão de existir do balancete de verificação.
 import type { EstadoApp, Decisao } from './estado'
 import { bdResolvida } from './aplicar'
 import type { LancamentoLivro } from './livro'
@@ -64,7 +75,13 @@ export interface LinhaBalancete {
   sintetica: boolean
   debito: number
   credito: number
-  saldo: number // credito - debito (positivo = credor)
+  // credito − debito do PERÍODO (positivo = credor)
+  saldo: number
+  // SALDO INICIAL da conta, no mesmo sinal do `saldo`: positivo = credor,
+  // negativo = devedor. Zero quando não há abertura informada.
+  saldoInicial: number
+  // saldoInicial + saldo = saldo acumulado ao fim do período.
+  saldoFinal: number
   natureza: 'Devedora' | 'Credora' | 'Zerada'
   movimentos: number
   classe: 'Ativo' | 'Passivo' | 'Resultado' | 'Outro'
@@ -305,106 +322,14 @@ export function acumular(
   return out
 }
 
-// ---------- BALANCETE DE VERIFICAÇÃO ----------
-
-export function calcularBalancete(
-  estado: EstadoApp,
-  decisoes: Record<string, Decisao>,
-  periodo?: Periodo,
-  incluirSinteticas = true,
-  livro?: LancamentoLivro[],
-): { linhas: LinhaBalancete[]; total: Movimento; lancamentos: number } {
-  const arvore = montarArvore(estado)
-  // Com o livro, soma TODOS os lotes (Financeiro + Fiscal). Sem ele, só o
-  // movimento bancário — comportamento antigo, preservado.
-  const { porCodigo, total, lancamentos } = livro
-    ? somarLivroDe(estado, livro, periodo)
-    : somarMovimento(estado, decisoes, periodo)
-  const acumulado = acumular(arvore, porCodigo)
-
-  const out: LinhaBalancete[] = []
-  if (total.debito === 0 && total.credito === 0) {
-    return { linhas: out, total, lancamentos }
-  }
-
-  for (const [codigo, a] of arvore) {
-    if (!incluirSinteticas && a.sintetica) continue
-    const m = acumulado.get(codigo) ?? { debito: 0, credito: 0, movimentos: 0 }
-    if (m.debito === 0 && m.credito === 0) continue
-    const saldo = m.credito - m.debito
-    out.push({
-      codigo,
-      descricao: a.descricao,
-      nivel: a.nivel,
-      reduzida: a.reduzida,
-      sintetica: a.sintetica,
-      debito: m.debito,
-      credito: m.credito,
-      saldo,
-      natureza: saldo === 0 ? 'Zerada' : saldo > 0 ? 'Credora' : 'Devedora',
-      movimentos: m.movimentos,
-      classe: classeDoCodigo(codigo),
-    })
-  }
-
-  out.sort((x, y) => x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }))
-  return { linhas: out, total, lancamentos }
-}
-
-export function conferenciaBalancete(total: Movimento): { igual: boolean; diferenca: number } {
-  const diferenca = total.debito - total.credito
-  return { igual: Math.abs(diferenca) < 0.005, diferenca }
-}
-
-// ---------- DRE ----------
-
-export function calcularDre(
-  estado: EstadoApp,
-  decisoes: Record<string, Decisao>,
-  periodo?: Periodo,
-  livro?: LancamentoLivro[],
-): { linhas: LinhaDre[]; total: Movimento; lancamentos: number } {
-  const arvore = montarArvore(estado)
-  const { porCodigo, total, lancamentos } = livro
-    ? somarLivroDe(estado, livro, periodo)
-    : somarMovimento(estado, decisoes, periodo)
-  const acumulado = acumular(arvore, porCodigo)
-
-  const out: LinhaDre[] = []
-  const codigos = [...arvore.keys()]
-    .filter((c) => c.startsWith('3.'))
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
-
-  for (const codigo of codigos) {
-    const a = arvore.get(codigo)!
-    const m = acumulado.get(codigo) ?? { debito: 0, credito: 0, movimentos: 0 }
-    const temMovimento = m.debito !== 0 || m.credito !== 0
-    const eLinhaDre = a.sintetica && a.filhos.length > 0
-    if (!temMovimento && !eLinhaDre) continue
-
-    out.push({
-      codigo,
-      descricao: a.descricao,
-      nivel: a.nivel,
-      valor: m.credito - m.debito,
-      movimentos: m.movimentos,
-      sintetica: a.sintetica,
-      calculada: a.sintetica,
-    })
-  }
-
-  return { linhas: out, total, lancamentos }
-}
-
 // ---------- SALDO INICIAL ----------
 
 // Saldo inicial por conta reduzida, informado pelo usuário.
 //
 // A planilha guarda MOVIMENTO, não saldo de abertura. Quando o Alberto tem o saldo
-// anterior (do balanço de encerramento), ele digita aqui e o balancete passa a
-// mostrar: saldo inicial + movimento do período = saldo final. Sem saldo inicial
-// informado, o sistema soma apenas o período — e diz isso na tela, sem fingir que há
-// saldo anterior.
+// anterior (do balanço de encerramento), ele informa e o balancete passa a mostrar:
+// saldo inicial + movimento do período = saldo final. Sem saldo inicial informado, o
+// sistema soma apenas o período — e diz isso na tela, sem fingir que há saldo anterior.
 export type SaldoInicial = Record<string, number> // reduzida (texto) -> saldo devedor positivo
 
 const CHAVE_SALDO = 'movimento-saldo-inicial'
@@ -429,6 +354,11 @@ export function gravarSaldoInicial(s: SaldoInicial): void {
 }
 
 // Aplica o saldo inicial ao acumulado de cada conta analítica e repropaga aos pais.
+//
+// O saldo informado segue a convenção do razão: POSITIVO = DEVEDOR, NEGATIVO = CREDOR.
+// Na estrutura de `Movimento`, devedor entra como débito e credor como crédito. Assim a
+// abertura sobe pela hierarquia pelo mesmo caminho do movimento, e a sintética passa a
+// somar a abertura das filhas — que é o que faz o total do Ativo e do Passivo fecharem.
 export function aplicarSaldoInicial(
   arvore: Map<string, ContaArvore>,
   acumulado: Map<string, Movimento>,
@@ -440,7 +370,6 @@ export function aplicarSaldoInicial(
   const base = new Map<string, Movimento>()
   for (const [k, v] of acumulado) base.set(k, { ...v })
 
-  // saldo positivo = devedor → entra como débito; negativo = credor → crédito
   for (const [reduzidaTxt, saldo] of Object.entries(saldoInicial)) {
     const r = Number(reduzidaTxt)
     if (!Number.isFinite(r) || r === 0 || !saldo) continue
@@ -452,6 +381,115 @@ export function aplicarSaldoInicial(
     base.set(codigo, m)
   }
   return acumular(arvore, base)
+}
+
+// ---------- BALANCETE DE VERIFICAÇÃO ----------
+
+export function calcularBalancete(
+  estado: EstadoApp,
+  decisoes: Record<string, Decisao>,
+  periodo?: Periodo,
+  incluirSinteticas = true,
+  livro?: LancamentoLivro[],
+  // SALDO INICIAL — parâmetro que faltava. Antes só a versão mensal o aceitava, então
+  // o balancete mostrava apenas movimento e a abertura simplesmente não aparecia.
+  saldoInicial?: SaldoInicial,
+): { linhas: LinhaBalancete[]; total: Movimento; lancamentos: number } {
+  const arvore = montarArvore(estado)
+  const mapaRed = mapaReduzida(estado)
+  // Com o livro, soma TODOS os lotes (Financeiro + Fiscal). Sem ele, só o
+  // movimento bancário — comportamento antigo, preservado.
+  const { porCodigo, total, lancamentos } = livro
+    ? somarLivroDe(estado, livro, periodo)
+    : somarMovimento(estado, decisoes, periodo)
+
+  // Movimento do período, propagado para as sintéticas.
+  const acumulado = acumular(arvore, porCodigo)
+
+  // ABERTURA, propagada para as sintéticas do mesmo jeito. Uso `aplicarSaldoInicial`
+  // sobre um mapa vazio: o resultado é, por conta, quanto de abertura entrou como
+  // débito (saldo devedor) e como crédito (saldo credor), já somado nas filhas.
+  const abertura: Map<string, Movimento> =
+    saldoInicial && Object.keys(saldoInicial).length > 0
+      ? aplicarSaldoInicial(arvore, new Map(), saldoInicial, mapaRed)
+      : new Map()
+
+  const out: LinhaBalancete[] = []
+  if (total.debito === 0 && total.credito === 0 && abertura.size === 0) {
+    return { linhas: out, total, lancamentos }
+  }
+
+  for (const [codigo, a] of arvore) {
+    if (!incluirSinteticas && a.sintetica) continue
+    const m = acumulado.get(codigo) ?? { debito: 0, credito: 0, movimentos: 0 }
+    const ab = abertura.get(codigo)
+    // No sinal do `saldo` (credor positivo), a abertura é credito − debito.
+    const aberturaCredor = ab ? ab.credito - ab.debito : 0
+    if (m.debito === 0 && m.credito === 0 && aberturaCredor === 0) continue
+    const saldo = m.credito - m.debito
+    out.push({
+      codigo,
+      descricao: a.descricao,
+      nivel: a.nivel,
+      reduzida: a.reduzida,
+      sintetica: a.sintetica,
+      debito: m.debito,
+      credito: m.credito,
+      saldo,
+      saldoInicial: aberturaCredor,
+      saldoFinal: aberturaCredor + saldo,
+      natureza: saldo === 0 ? 'Zerada' : saldo > 0 ? 'Credora' : 'Devedora',
+      movimentos: m.movimentos,
+      classe: classeDoCodigo(codigo),
+    })
+  }
+
+  out.sort((x, y) => x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }))
+  return { linhas: out, total, lancamentos }
+}
+
+export function conferenciaBalancete(total: Movimento): { igual: boolean; diferenca: number } {
+  const diferenca = total.debito - total.credito
+  return { igual: Math.abs(diferenca) < 0.005, diferenca }
+}
+
+// ---------- DRE ----------
+//
+// O DRE NÃO recebe saldo inicial — decisão do Alberto: "o DRE não precisa de saldo de
+// abertura". Resultado é fluxo do exercício: o que se moveu nas contas 3.x no período.
+// Transportar saldo de resultado de um ano para outro seria erro contábil, porque o
+// resultado é encerrado, não acumulado.
+
+export function calcularDre(
+  estado: EstadoApp,
+  decisoes: Record<string, Decisao>,
+  periodo?: Periodo,
+  livro?: LancamentoLivro[],
+): { linhas: LinhaDre[]; total: Movimento; lancamentos: number } {
+  const arvore = montarArvore(estado)
+  const { porCodigo, total, lancamentos } = livro
+    ? somarLivroDe(estado, livro, periodo)
+    : somarMovimento(estado, decisoes, periodo)
+  const acumulado = acumular(arvore, porCodigo)
+
+  const out: LinhaDre[] = []
+  for (const [codigo, a] of arvore) {
+    if (classeDoCodigo(codigo) !== 'Resultado') continue
+    const m = acumulado.get(codigo) ?? { debito: 0, credito: 0, movimentos: 0 }
+    if (m.debito === 0 && m.credito === 0) continue
+    out.push({
+      codigo,
+      descricao: a.descricao,
+      nivel: a.nivel,
+      valor: m.credito - m.debito,
+      movimentos: m.movimentos,
+      sintetica: a.sintetica,
+      calculada: false,
+    })
+  }
+
+  out.sort((x, y) => x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }))
+  return { linhas: out, total, lancamentos }
 }
 
 // ---------- BALANCETE MENSAL (janeiro a dezembro) ----------
@@ -475,6 +513,8 @@ export interface LinhaBalanceteMensal {
   totalDebito: number
   totalCredito: number
   totalSaldo: number
+  // Saldo inicial da conta (abertura), no sinal credor positivo. Entra em JANEIRO.
+  saldoInicial: number
 }
 
 // Movimento separado por mês — uma passada só pelas linhas.
@@ -483,7 +523,7 @@ export function somarMovimentoPorMes(
   decisoes: Record<string, Decisao>,
   ano?: number,
   livro?: LancamentoLivro[],
-): { porCodigoMes: Map<string, Movimento[]>; totaisMes: Movimento[] } {
+): { porCodigoMes: Map<string, Movimento[]>; totaisMes: Movimento[]; lancamentos: number } {
   const porReduzida = mapaReduzida(estado)
   const porCodigoMes = new Map<string, Movimento[]>()
   const totaisMes: Movimento[] = Array.from({ length: 12 }, () => ({
@@ -491,59 +531,59 @@ export function somarMovimentoPorMes(
     credito: 0,
     movimentos: 0,
   }))
+  let n = 0
 
-  const vazio = (): Movimento[] =>
-    Array.from({ length: 12 }, () => ({ debito: 0, credito: 0, movimentos: 0 }))
+  const anoAlvo = ano ?? new Date().getFullYear()
 
-  const tocar = (codigo: string | undefined, lado: 'd' | 'c', valor: number, mi: number) => {
+  const soma = (codigo: string | undefined, valor: number, mes: number, lado: 'd' | 'c') => {
     if (!codigo) return
     let arr = porCodigoMes.get(codigo)
     if (!arr) {
-      arr = vazio()
+      arr = Array.from({ length: 12 }, () => ({ debito: 0, credito: 0, movimentos: 0 }))
       porCodigoMes.set(codigo, arr)
     }
-    if (lado === 'd') {
-      arr[mi].debito += valor
-      totaisMes[mi].debito += valor
-    } else {
-      arr[mi].credito += valor
-      totaisMes[mi].credito += valor
-    }
-    arr[mi].movimentos++
-    totaisMes[mi].movimentos++
+    if (lado === 'd') arr[mes].debito += valor
+    else arr[mes].credito += valor
+    arr[mes].movimentos++
   }
 
-  // COM LIVRO: soma todos os lotes (Financeiro + Fiscal + futuros).
+  // Uma função só, para os dois caminhos (livro unificado ou só o extrato).
+  const processar = (
+    data: string | null,
+    debito: number | null,
+    credito: number | null,
+    valor: number,
+  ) => {
+    if (!data) return
+    if (Number(data.slice(0, 4)) !== anoAlvo) return
+    const mes = Number(data.slice(5, 7)) - 1
+    if (mes < 0 || mes > 11) return
+    n++
+    totaisMes[mes].movimentos++
+    if (debito !== null && debito > 0) {
+      soma(porReduzida.get(debito), valor, mes, 'd')
+      totaisMes[mes].debito += valor
+    }
+    if (credito !== null && credito > 0) {
+      soma(porReduzida.get(credito), valor, mes, 'c')
+      totaisMes[mes].credito += valor
+    }
+  }
+
   if (livro) {
-    for (const l of livro) {
-      if (!l.data) continue
-      if (ano && Number(l.data.slice(0, 4)) !== ano) continue
-      const mi = Number(l.data.slice(5, 7)) - 1
-      if (!Number.isFinite(mi) || mi < 0 || mi > 11) continue
-      if (l.debito !== null) tocar(porReduzida.get(l.debito), 'd', l.valor, mi)
-      if (l.credito !== null) tocar(porReduzida.get(l.credito), 'c', l.valor, mi)
+    for (const l of livro) processar(l.data, l.debito, l.credito, l.valor)
+  } else {
+    for (const l of bdResolvida(estado, decisoes)) {
+      const valor = typeof l.ac === 'number' ? l.ac : 0
+      const ad = l.ad !== null && l.ad !== undefined ? Math.trunc(Number(l.ad)) : null
+      const ae = l.ae !== null && l.ae !== undefined ? Math.trunc(Number(l.ae)) : null
+      processar(l.dt ?? null, ad, ae, valor)
     }
-    return { porCodigoMes, totaisMes }
   }
 
-  for (const l of bdResolvida(estado, decisoes)) {
-    if (!l.dt) continue
-    if (ano && Number(l.dt.slice(0, 4)) !== ano) continue
-    const mi = Number(l.dt.slice(5, 7)) - 1
-    if (!Number.isFinite(mi) || mi < 0 || mi > 11) continue
-
-    const valor = typeof l.ac === 'number' ? l.ac : 0
-    const ad = l.ad ? Math.trunc(Number(l.ad)) : null
-    const ae = l.ae ? Math.trunc(Number(l.ae)) : null
-
-    if (ad && ad > 0) tocar(porReduzida.get(ad), 'd', valor, mi)
-    if (ae && ae > 0) tocar(porReduzida.get(ae), 'c', valor, mi)
-  }
-
-  return { porCodigoMes, totaisMes }
+  return { porCodigoMes, totaisMes, lancamentos: n }
 }
 
-// Balancete com uma coluna por mês, somando pelas SINTÉTICAS (hierarquia).
 export function calcularBalanceteMensal(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
@@ -554,77 +594,76 @@ export function calcularBalanceteMensal(
 ): { linhas: LinhaBalanceteMensal[]; totaisMes: Movimento[]; lancamentos: number } {
   const arvore = montarArvore(estado)
   const mapaRed = mapaReduzida(estado)
-  const { porCodigoMes, totaisMes } = somarMovimentoPorMes(estado, decisoes, ano, livro)
+  const { porCodigoMes, totaisMes, lancamentos } = somarMovimentoPorMes(
+    estado,
+    decisoes,
+    ano,
+    livro,
+  )
 
-  // acumula por mês, subindo a hierarquia
-  const acumulado = new Map<string, Movimento[]>()
+  // Abertura por código (propagada). Ela entra em JANEIRO, como saldo anterior ao
+  // primeiro mês — é o que faz o saldo de janeiro já começar do saldo de abertura.
+  const abertura: Map<string, Movimento> =
+    saldoInicial && Object.keys(saldoInicial).length > 0
+      ? aplicarSaldoInicial(arvore, new Map(), saldoInicial, mapaRed)
+      : new Map()
+
+  // Sobe o movimento mês a mês para as sintéticas.
+  const acumuladoMes = new Map<string, Movimento[]>()
   for (const [codigo, arr] of porCodigoMes) {
-    acumulado.set(
+    acumuladoMes.set(
       codigo,
       arr.map((m) => ({ ...m })),
     )
   }
-
-  const vazio = (): Movimento[] =>
-    Array.from({ length: 12 }, () => ({ debito: 0, credito: 0, movimentos: 0 }))
-
   const codigos = [...arvore.keys()].sort((a, b) => arvore.get(b)!.nivel - arvore.get(a)!.nivel)
   for (const codigo of codigos) {
     const a = arvore.get(codigo)!
     if (a.filhos.length === 0) continue
-    const soma = acumulado.get(codigo)?.map((m) => ({ ...m })) ?? vazio()
-    for (const f of a.filhos) {
-      const mf = acumulado.get(f)
-      if (!mf) continue
-      for (let i = 0; i < 12; i++) {
-        soma[i].debito += mf[i].debito
-        soma[i].credito += mf[i].credito
-        soma[i].movimentos += mf[i].movimentos
+    const arr: Movimento[] = Array.from({ length: 12 }, () => ({
+      debito: 0,
+      credito: 0,
+      movimentos: 0,
+    }))
+    for (let mes = 0; mes < 12; mes++) {
+      for (const f of a.filhos) {
+        const mf = acumuladoMes.get(f)
+        if (!mf) continue
+        arr[mes].debito += mf[mes].debito
+        arr[mes].credito += mf[mes].credito
+        arr[mes].movimentos += mf[mes].movimentos
+      }
+      const proprio = acumuladoMes.get(codigo)
+      if (proprio) {
+        arr[mes].debito += proprio[mes].debito
+        arr[mes].credito += proprio[mes].credito
+        arr[mes].movimentos += proprio[mes].movimentos
       }
     }
-    acumulado.set(codigo, soma)
-  }
-
-  // saldo inicial entra como movimento do "mês 0" até o mês escolhido; aqui somamos
-  // ao acumulado de cada mês a partir do primeiro mês do ano (visão de exercício).
-  if (saldoInicial && Object.keys(saldoInicial).length > 0) {
-    for (const [reduzidaTxt, saldo] of Object.entries(saldoInicial)) {
-      const r = Number(reduzidaTxt)
-      if (!Number.isFinite(r) || !saldo) continue
-      const codigo = mapaRed.get(Math.trunc(r))
-      if (!codigo) continue
-      const arr = acumulado.get(codigo) ?? vazio()
-      for (let i = 0; i < 12; i++) {
-        if (saldo >= 0) arr[i].debito += saldo
-        else arr[i].credito += -saldo
-      }
-      acumulado.set(codigo, arr)
-      // repropaga aos ancestrais
-      let pai = arvore.get(codigo)?.pai ?? null
-      while (pai) {
-        const p = acumulado.get(pai) ?? vazio()
-        for (let i = 0; i < 12; i++) {
-          if (saldo >= 0) p[i].debito += saldo
-          else p[i].credito += -saldo
-        }
-        acumulado.set(pai, p)
-        pai = arvore.get(pai)?.pai ?? null
-      }
-    }
+    acumuladoMes.set(codigo, arr)
   }
 
   const out: LinhaBalanceteMensal[] = []
-  let lancamentos = 0
+  const zero = () => ({ debito: 0, credito: 0, movimentos: 0 })
 
   for (const [codigo, a] of arvore) {
     if (!incluirSinteticas && a.sintetica) continue
-    const arr = acumulado.get(codigo)
-    if (!arr) continue
-    const td = arr.reduce((s, m) => s + m.debito, 0)
-    const tc = arr.reduce((s, m) => s + m.credito, 0)
-    if (td === 0 && tc === 0) continue
-    lancamentos += arr.reduce((s, m) => s + m.movimentos, 0)
-
+    const arr = acumuladoMes.get(codigo)
+    const ab = abertura.get(codigo)
+    const aberturaCredor = ab ? ab.credito - ab.debito : 0
+    if (!arr && aberturaCredor === 0) continue
+    const meses: ColunaMes[] = []
+    let totalDebito = 0
+    let totalCredito = 0
+    for (let mes = 0; mes < 12; mes++) {
+      const m = arr?.[mes] ?? zero()
+      // Janeiro recebe a abertura como saldo anterior.
+      const deb = m.debito + (mes === 0 && aberturaCredor < 0 ? -aberturaCredor : 0)
+      const cre = m.credito + (mes === 0 && aberturaCredor > 0 ? aberturaCredor : 0)
+      totalDebito += m.debito
+      totalCredito += m.credito
+      meses.push({ mes, debito: deb, credito: cre, saldo: cre - deb })
+    }
     out.push({
       codigo,
       descricao: a.descricao,
@@ -632,15 +671,11 @@ export function calcularBalanceteMensal(
       reduzida: a.reduzida,
       sintetica: a.sintetica,
       classe: classeDoCodigo(codigo),
-      meses: arr.map((m, i) => ({
-        mes: i,
-        debito: m.debito,
-        credito: m.credito,
-        saldo: m.credito - m.debito,
-      })),
-      totalDebito: td,
-      totalCredito: tc,
-      totalSaldo: tc - td,
+      meses,
+      totalDebito,
+      totalCredito,
+      totalSaldo: totalCredito - totalDebito,
+      saldoInicial: aberturaCredor,
     })
   }
 
@@ -648,29 +683,43 @@ export function calcularBalanceteMensal(
   return { linhas: out, totaisMes, lancamentos }
 }
 
-// Busca por reduzida OU por descrição/código.
+// ---------- filtro ----------
+
+// Filtra mantendo a hierarquia: se uma conta analítica casa, os pais dela também
+// entram (senão o total da sintética desaparece e a leitura fica errada).
 export function filtraBalancete<
-  T extends { reduzida: number | null; descricao: string; codigo: string },
->(linhas: T[], termo: string): T[] {
-  const t = termo.trim().toLowerCase()
+  T extends { codigo: string; descricao: string; reduzida: number | null },
+>(linhas: T[], busca: string): T[] {
+  const t = busca.trim().toLowerCase()
   if (!t) return linhas
-  return linhas.filter(
-    (l) =>
-      (l.reduzida !== null && String(l.reduzida) === t) ||
-      String(l.reduzida ?? '').includes(t) ||
-      l.codigo.includes(t) ||
-      l.descricao.toLowerCase().includes(t),
-  )
+
+  const casa = (l: T) =>
+    (l.reduzida !== null && String(l.reduzida).includes(t)) ||
+    l.codigo.toLowerCase().includes(t) ||
+    l.descricao.toLowerCase().includes(t)
+
+  const diretos = new Set(linhas.filter(casa).map((l) => l.codigo))
+  const manter = new Set(diretos)
+  // Sobe: se um filho casa, mantém os ancestrais.
+  for (const l of linhas) {
+    if (!diretos.has(l.codigo)) continue
+    let p = codigoPai(l.codigo)
+    while (p) {
+      manter.add(p)
+      p = codigoPai(p)
+    }
+  }
+  return linhas.filter((l) => manter.has(l.codigo))
 }
 
 // ---------- CSV ----------
 
-function csvDe(linhas: string[][]): string {
-  return '\ufeff' + linhas.map((l) => l.join(';')).join('\r\n')
+function numeroBR(v: number): string {
+  return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function numeroBR(v: number): string {
-  return v.toFixed(2).replace('.', ',')
+function csvDe(linhas: string[][]): string {
+  return '\ufeff' + linhas.map((l) => l.join(';')).join('\r\n')
 }
 
 export function balanceteCSV(linhas: LinhaBalancete[], total: Movimento): string {
@@ -679,12 +728,11 @@ export function balanceteCSV(linhas: LinhaBalancete[], total: Movimento): string
     'Descrição',
     'Nível',
     'Reduzida',
-    'Sintética',
-    'Classe',
     'Débito',
     'Crédito',
-    'Saldo (C-D)',
-    'Natureza',
+    'Saldo do período',
+    'Saldo inicial',
+    'Saldo final',
     'Movimentos',
   ]
   const corpo = linhas.map((l) => [
@@ -692,26 +740,24 @@ export function balanceteCSV(linhas: LinhaBalancete[], total: Movimento): string
     `"${l.descricao.replace(/"/g, '""')}"`,
     String(l.nivel),
     l.reduzida === null ? '' : String(l.reduzida),
-    l.sintetica ? 'SIM' : '',
-    l.classe,
     numeroBR(l.debito),
     numeroBR(l.credito),
     numeroBR(l.saldo),
-    l.natureza,
+    numeroBR(l.saldoInicial),
+    numeroBR(l.saldoFinal),
     String(l.movimentos),
   ])
   const rodape = [
     'TOTAL',
-    '"TOTAL DO PERÍODO"',
-    '',
     '',
     '',
     '',
     numeroBR(total.debito),
     numeroBR(total.credito),
     numeroBR(total.credito - total.debito),
+    '',
+    '',
     Math.abs(total.credito - total.debito) < 0.005 ? 'Zerada' : 'Divergente',
-    String(total.movimentos),
   ]
   return csvDe([cab, ...corpo, rodape])
 }

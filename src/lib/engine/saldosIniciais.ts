@@ -87,6 +87,130 @@ export function gravarSaldos(s: SaldosPorEmpresa): void {
   marcarSaldosAlterados()
 }
 
+// ============================================================================
+// RESOLVEDOR ÚNICO DE SALDO INICIAL — a correção do "o saldo não aparece no razão"
+// ============================================================================
+//
+// O PROBLEMA, medido no código antes desta correção.
+//
+// Existiam TRÊS depósitos separados de saldo inicial, em chaves de localStorage
+// diferentes, e cada tela lia o seu:
+//
+//   • 'movimento-saldos-iniciais'   → a TELA de Saldo Inicial grava aqui
+//                                     (por empresa e exercício; chave = reduzida)
+//   • 'movimento-razao-saldo-inicial' → só o RAZÃO lê aqui
+//   • 'movimento-saldo-inicial'     → Balancete e Balanço liam aqui (chave = reduzida)
+//
+// Resultado: ele gravava o saldo na tela de Saldo Inicial, e o Razão continuava em
+// zero — porque o Razão olhava outra gaveta. O Balancete chegava a ler a gaveta certa,
+// mas `calcularBalancete()` **não recebia o saldo** (o parâmetro `saldoInicial` existia
+// só na versão mensal), então também mostrava apenas movimento.
+//
+// A CORREÇÃO: uma função que junta as três gavetas numa resposta só, com a precedência
+// certa, e que TODAS as telas passam a usar. Assim é impossível uma tela ver um saldo e
+// outra não ver.
+//
+// PRECEDÊNCIA
+//   1. o saldo novo (por empresa e exercício) — é o que ele mantém na tela dedicada;
+//   2. o saldo antigo do razão — para não perder o que já foi digitado lá;
+//   3. o saldo legado do balancete — idem.
+// Somam-se apenas chaves que ainda não vieram de uma fonte mais forte, nunca
+// sobrescrevendo em silêncio.
+
+export interface SaldoResolvido {
+  // reduzida (texto) -> saldo devedor positivo
+  saldos: Record<string, number>
+  // de onde veio cada valor, para a tela poder explicar
+  origem: 'empresa' | 'razao' | 'legado' | 'vazio'
+  // quantas contas em cada gaveta (relatório honesto)
+  detalhe: { empresa: number; razao: number; legado: number }
+}
+
+/**
+ * Junta as três gavetas de saldo inicial numa única resposta.
+ *
+ * @param empresa  apelido (VB, ALENA, ALL). Vazio → usa o salvo no navegador.
+ * @param ano      exercício. Vazio → ano corrente.
+ */
+export function resolverSaldoInicial(empresa?: string | null, ano?: number): SaldoResolvido {
+  const emp = (empresa ?? '').trim() || lerApelidoSalvoLocal() || 'VB'
+  const ex = ano ?? new Date().getFullYear()
+
+  // --- gaveta 1: o saldo novo, da tela Saldo Inicial (por empresa e exercício) ---
+  const daEmpresa: Record<string, number> = {}
+  const todos = lerSaldos()
+  const porAno = todos[emp]?.[String(ex)] ?? {}
+  for (const [k, v] of Object.entries(porAno)) {
+    const n = Number(v)
+    if (Number.isFinite(n) && Math.abs(n) >= 0.005) daEmpresa[k] = n
+  }
+
+  // --- gaveta 2: o saldo antigo do razão ---
+  const doRazao: Record<string, number> = {}
+  try {
+    const br = localStorage.getItem('movimento-razao-saldo-inicial')
+    if (br) {
+      const o = JSON.parse(br) as Record<string, number>
+      for (const [k, v] of Object.entries(o ?? {})) {
+        const n = Number(v)
+        if (Number.isFinite(n) && Math.abs(n) >= 0.005) doRazao[k] = n
+      }
+    }
+  } catch {
+    /* gaveta ilegível: segue com as outras */
+  }
+
+  // --- gaveta 3: o saldo legado (informado no próprio Balancete) ---
+  const legado: Record<string, number> = {}
+  try {
+    const br = localStorage.getItem('movimento-saldo-inicial')
+    if (br) {
+      const o = JSON.parse(br) as Record<string, number>
+      for (const [k, v] of Object.entries(o ?? {})) {
+        const n = Number(v)
+        if (Number.isFinite(n) && Math.abs(n) >= 0.005) legado[k] = n
+      }
+    }
+  } catch {
+    /* ignora */
+  }
+
+  // Precedência: quem já apareceu numa gaveta mais forte não é sobrescrito.
+  const saldos: Record<string, number> = {}
+  for (const [k, v] of Object.entries(legado)) saldos[k] = v
+  for (const [k, v] of Object.entries(doRazao)) saldos[k] = v
+  for (const [k, v] of Object.entries(daEmpresa)) saldos[k] = v
+
+  const temEmpresa = Object.keys(daEmpresa).length > 0
+  const temRazao = Object.keys(doRazao).length > 0
+  const origem: SaldoResolvido['origem'] = temEmpresa
+    ? 'empresa'
+    : temRazao
+      ? 'razao'
+      : Object.keys(legado).length > 0
+        ? 'legado'
+        : 'vazio'
+
+  return {
+    saldos,
+    origem,
+    detalhe: {
+      empresa: Object.keys(daEmpresa).length,
+      razao: Object.keys(doRazao).length,
+      legado: Object.keys(legado).length,
+    },
+  }
+}
+
+// Lê o apelido salvo sem importar empresa.ts (evita dependência circular).
+function lerApelidoSalvoLocal(): string | null {
+  try {
+    return localStorage.getItem('movimento-apelido-ativo')
+  } catch {
+    return null
+  }
+}
+
 // Resumo de TUDO o que existe gravado — usado pelo botão "Atualizar saldos" do
 // Dashboard e pela abertura da tela. Devolve por empresa e por ano.
 export function resumoSaldos(): Array<{

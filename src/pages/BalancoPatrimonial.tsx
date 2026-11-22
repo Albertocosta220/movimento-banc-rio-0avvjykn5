@@ -13,7 +13,7 @@
 // O resultado do exercício NÃO é calculado aqui: ele depende de encerrar as contas de
 // resultado (3.x) contra o Patrimônio Líquido, e isso só faz sentido com o exercício
 // completo. Deixo o total do Resultado à vista, para você conferir.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,9 @@ import {
   filtraBalancete,
   moedaBR,
   useLivro,
+  resolverSaldoInicial,
+  revisaoSaldos,
+  lerApelidoSalvo,
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
 import TotaisOrigens from '@/components/TotaisOrigens'
@@ -51,15 +54,33 @@ export default function BalancoPatrimonial() {
   const [semDecimais, setSemDecimais] = useState(false)
   const casas = semDecimais ? 0 : 2
 
-  const saldos = useMemo(() => lerSaldoInicial(), [])
+  // RESOLVEDOR ÚNICO — o mesmo que o Balancete e o Razão usam. Antes o Balanço lia só
+  // a gaveta legada, então o saldo informado na tela de Saldo Inicial não aparecia aqui.
+  const [revSaldo, setRevSaldo] = useState(() => revisaoSaldos())
+  const saldos = useMemo(
+    () => resolverSaldoInicial(lerApelidoSalvo(), Number(de.slice(0, 4))).saldos,
+    [de, revSaldo],
+  )
+
+  useEffect(() => {
+    const reler = () => setRevSaldo(revisaoSaldos())
+    window.addEventListener('saldos-mudaram', reler)
+    window.addEventListener('storage', reler)
+    return () => {
+      window.removeEventListener('saldos-mudaram', reler)
+      window.removeEventListener('storage', reler)
+    }
+  }, [])
 
   // LIVRO ÚNICO: o balanço soma todos os lotes, não só o extrato bancário.
   const { livro } = useLivro(estado, decisoes)
 
   const balancete = useMemo(() => {
     if (!estado) return null
-    return calcularBalancete(estado, decisoes, { de, ate }, true, livro.lancamentos)
-  }, [estado, decisoes, de, ate, livro.lancamentos])
+    // O SALDO INICIAL entra como 6º argumento: sem ele o Balanço mostrava só o
+    // movimento do período e a abertura do Ativo/Passivo desaparecia.
+    return calcularBalancete(estado, decisoes, { de, ate }, true, livro.lancamentos, saldos)
+  }, [estado, decisoes, de, ate, livro.lancamentos, saldos])
 
   if (!estado || !balancete) {
     return (

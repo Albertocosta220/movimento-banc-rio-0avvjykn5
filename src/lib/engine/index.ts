@@ -215,6 +215,21 @@ export type {
   ColunaMes,
 } from './contabil'
 export {
+  resolverSaldoInicial,
+  resumoSaldos,
+  empresasComSaldoGravado,
+  revisaoSaldos,
+  marcarSaldosAlterados,
+} from './saldosIniciais'
+export type { SaldoResolvido } from './saldosIniciais'
+export {
+  rotinaEncerramento,
+  saldoParaProximoAno,
+  resumoEncerramento,
+  CONTA_RESULTADO_EXERCICIO,
+} from './encerramento'
+export type { PartidaEncerramento, ResultadoEncerramento, ContaDestino } from './encerramento'
+export {
   indiceDe,
   descricaoConta,
   contaFormatada,

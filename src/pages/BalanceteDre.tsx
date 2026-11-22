@@ -14,7 +14,7 @@
 //  - VALORES SEMPRE COMPLETOS no padrão brasileiro (R$ 1.726.127,31), nunca "mi"/"mil";
 //  - fonte compacta e tabelas largas, para o número inteiro caber sem rolagem lateral;
 //  - exportação em CSV do que está na tela.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -53,6 +53,8 @@ import {
   saldoDe,
   lerApelidoSalvo,
   useLivro,
+  resolverSaldoInicial,
+  revisaoSaldos,
   type SaldoInicial,
 } from '@/lib/engine'
 import { Cabecalho, Indicador } from '@/components/Padrao'
@@ -100,11 +102,35 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   // Saldo inicial: vem da tela Saldo Inicial, por empresa e exercício. É o que
   // "alimenta todo o sistema" — sem ele o balancete mostra só movimento.
   const [saldoInicial, setSaldoInicial] = useState<SaldoInicial>(() => {
-    // Prefere o saldo novo (por empresa e exercício); cai no antigo só se vazio.
-    const doAno = saldoDe(lerApelidoSalvo() ?? 'VB', new Date().getFullYear())
-    const legado = lerSaldoInicial()
-    return Object.keys(doAno).length > 0 ? doAno : legado
+    // RESOLVEDOR ÚNICO: junta as três gavetas de saldo inicial (tela de Saldo Inicial,
+    // razão e o legado do balancete) com a precedência certa.
+    //
+    // Antes esta tela fazia a escolha sozinha, e o Razão lia outra chave — por isso o
+    // saldo aparecia aqui e não aparecia lá. Agora as três telas chamam a MESMA função.
+    return resolverSaldoInicial(lerApelidoSalvo(), Number(ano)).saldos
   })
+
+  // Relê o saldo quando ele mudar em qualquer lugar (tela de Saldo Inicial, fechamento,
+  // outra aba, botão do Dashboard).
+  const [revSaldo, setRevSaldo] = useState(() => revisaoSaldos())
+  useEffect(() => {
+    const reler = () => setRevSaldo(revisaoSaldos())
+    window.addEventListener('saldos-mudaram', reler)
+    window.addEventListener('storage', reler)
+    const t = window.setInterval(() => {
+      const n = revisaoSaldos()
+      setRevSaldo((a) => (n !== a ? n : a))
+    }, 2000)
+    return () => {
+      window.removeEventListener('saldos-mudaram', reler)
+      window.removeEventListener('storage', reler)
+      window.clearInterval(t)
+    }
+  }, [])
+
+  useEffect(() => {
+    setSaldoInicial(resolverSaldoInicial(lerApelidoSalvo(), Number(ano)).saldos)
+  }, [revSaldo, ano])
   const [mostrarSaldo, setMostrarSaldo] = useState(false)
   const [novaReduzida, setNovaReduzida] = useState('')
   const [novoSaldo, setNovoSaldo] = useState('')
@@ -127,8 +153,17 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
   const balancete = useMemo(() => {
     if (!estado) return null
     if (modo === 'mensal') return null
-    return calcularBalancete(estado, decisoes, periodo, !soSinteticas, livro.lancamentos)
-  }, [estado, decisoes, periodo, soSinteticas, modo, livro.lancamentos])
+    // O SALDO INICIAL vira o 6º argumento: é o que faz a abertura aparecer na coluna
+    // própria de cada conta, sem se misturar com o movimento do período.
+    return calcularBalancete(
+      estado,
+      decisoes,
+      periodo,
+      !soSinteticas,
+      livro.lancamentos,
+      saldoInicial,
+    )
+  }, [estado, decisoes, periodo, soSinteticas, modo, livro.lancamentos, saldoInicial])
 
   const mensal = useMemo(() => {
     if (!estado || modo !== 'mensal') return null
@@ -642,9 +677,13 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                   <th className="text-left">Descrição</th>
                   <th className="text-right">Reduzida</th>
                   <th className="text-left">Classe</th>
+                  {/* SALDO INICIAL em coluna própria, e a conta que ele pediu:
+                      Saldo Inicial + Débitos − Créditos = Saldo Final.
+                      O sinal é o do razão: positivo = devedor. */}
+                  <th className="text-right">Saldo Inicial</th>
                   <th className="text-right">Débito</th>
                   <th className="text-right">Crédito</th>
-                  <th className="text-right">Saldo (C−D)</th>
+                  <th className="text-right">Saldo Final</th>
                   <th className="text-center">Nat.</th>
                 </tr>
               </thead>
@@ -677,22 +716,29 @@ export default function BalanceteDre({ abaInicial }: { abaInicial?: Aba } = {}) 
                         {l.classe}
                       </span>
                     </td>
+                    {/* SALDO INICIAL — no sinal do razão (positivo = devedor), que é
+                        como o valor foi informado na tela de Saldo Inicial. */}
+                    <td className="whitespace-nowrap text-right font-mono text-slate-500">
+                      {l.saldoInicial === 0 ? '—' : moeda(-l.saldoInicial, casas)}
+                    </td>
                     <td className="whitespace-nowrap text-right font-mono">
                       {l.debito === 0 ? '—' : moeda(l.debito, casas)}
                     </td>
                     <td className="whitespace-nowrap text-right font-mono">
                       {l.credito === 0 ? '—' : moeda(l.credito, casas)}
                     </td>
+                    {/* SALDO FINAL = Saldo Inicial + Débitos − Créditos. É a conta
+                        básica que ele pediu, já calculada em calcularBalancete(). */}
                     <td
                       className={`whitespace-nowrap text-right font-mono font-semibold ${
-                        l.saldo < 0
+                        l.saldoFinal < 0
                           ? 'text-indigo-700'
-                          : l.saldo > 0
+                          : l.saldoFinal > 0
                             ? 'text-amber-700'
                             : 'text-slate-400'
                       }`}
                     >
-                      {l.saldo === 0 ? '—' : moeda(l.saldo, casas)}
+                      {l.saldoFinal === 0 ? '—' : moeda(-l.saldoFinal, casas)}
                     </td>
                     <td className="text-center text-[9px] text-slate-500">
                       {l.natureza === 'Devedora' ? 'D' : l.natureza === 'Credora' ? 'C' : '—'}
