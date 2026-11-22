@@ -265,8 +265,12 @@ export default function BalancoPatrimonial() {
                     {l.descricao}
                   </td>
                   <td className="text-right font-mono text-slate-500">
-                    {/* Clique na reduzida → razão filtrado no período do balanço. */}
-                    <ContaLink reduzida={l.reduzida} sintetica={l.sintetica} de={de} ate={ate} />
+                    {/* Clique na reduzida → abre o Razão, perguntando o período. */}
+                    <ContaLink
+                      reduzida={l.reduzida}
+                      sintetica={l.sintetica}
+                      descricao={l.descricao}
+                    />
                   </td>
                   <td
                     className={`whitespace-nowrap text-right font-mono ${

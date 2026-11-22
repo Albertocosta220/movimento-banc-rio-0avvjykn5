@@ -28,6 +28,8 @@ import { resumoTratamento } from '@/lib/engine/aplicar'
 import { sincronizar, contarLancamentos, ultimaSincronizacao } from '@/lib/engine/db-bridge'
 import type { ResumoSync } from '@/lib/engine/db-bridge'
 import { contarDecisoes } from '@/lib/engine/db'
+import { marcarRevisao } from '@/lib/engine/revisao'
+import { registrarDaImportacao } from '@/lib/engine/alteracoes'
 import {
   salvarBackup,
   infoBackup,
@@ -87,6 +89,8 @@ export default function Index() {
   // Conflito planilha × sistema: o que foi protegido na última importação.
   const [protegidos, setProtegidos] = useState<DivergenciaProtegida[]>([])
   const [camposBlindados, setCamposBlindados] = useState(0)
+  // Quantas divergências sistema × planilha foram registradas nesta importação.
+  const [alteracoesImportacao, setAlteracoesImportacao] = useState<number | null>(null)
   // Pergunta de abertura: importar planilha nova ou abrir o último banco?
   const [snapshot, setSnapshot] = useState<{
     existe: boolean
@@ -200,7 +204,9 @@ export default function Index() {
     try {
       // Backup completo ANTES de mexer em qualquer coisa: se a leitura falhar no
       // meio, o que o Alberto já tinha decidido continua salvo.
-      setEtapa('Fazendo backup das suas decisões…')
+      // CÓPIA AUTOMÁTICA (1/2) — antes de tocar em qualquer coisa.
+      // Se a leitura falhar no meio, o que ele já tinha decidido continua salvo.
+      setEtapa('Fazendo cópia automática dos seus dados…')
       await salvarBackup(file.name, true)
 
       const lido = await lerPlanilha(file, setEtapa, { incluirTeste, apelido: apelidoUsado })
@@ -215,6 +221,24 @@ export default function Index() {
       setProtegidos(protecao.protegidos)
       setCamposBlindados(protecao.camposBlindados)
       const bd = protecao.bd
+
+      // COMPARAÇÃO COM O ARQUIVO ANTERIOR → tela de lançamentos alterados.
+      //
+      // Tudo o que divergiu entre o SISTEMA e a PLANILHA é registrado com os DOIS
+      // valores. Nada é perdido: na tela "Alterados na importação" ele escolhe, linha
+      // por linha, se fica o valor do sistema ou o da planilha — e pode voltar atrás.
+      const quantasAlteracoes = registrarDaImportacao(
+        protecao.protegidos.map((p) => ({
+          seq: p.seq,
+          linha: p.linha,
+          campo: p.campo,
+          valorSistema: p.valorSistema,
+          valorPlanilha: p.valorPlanilha,
+          quandoSistema: p.quandoSistema,
+        })),
+        file.name,
+      )
+      setAlteracoesImportacao(quantasAlteracoes)
 
       setEtapa('Comparando com o banco…')
       await new Promise((r) => setTimeout(r, 30))
@@ -257,6 +281,17 @@ export default function Index() {
       // a planilha, quando ele responder "não" à pergunta da abertura.
       await salvarSnapshot(novoEstado)
       setSnapshot(await resumoSnapshot())
+
+      // CÓPIA AUTOMÁTICA (2/2) — depois de gravar, com o estado novo.
+      // Fica uma cópia com as decisões já reconciliadas com a planilha importada.
+      await salvarBackup(file.name, true)
+
+      // ATUALIZA TODO O SISTEMA.
+      // Este número muda a chave de cache de todas as telas de cálculo (Dashboard,
+      // Balancete, DRE, Razão, Balanço, Origem). Sem ele, uma importação nova podia
+      // devolver o resultado antigo — foi por isso que o mês 10 não apareceu.
+      const novaRevisao = await marcarRevisao()
+      setEtapa(`Atualizando todo o sistema… (revisão ${novaRevisao})`)
       if (apelidoUsado) {
         toast.success(
           `Importado para o apelido ${apelidoUsado}${ignoradosOutraEmpresa > 0 ? ` — ${ignoradosOutraEmpresa} lançamentos de outras empresas ficaram fora` : ''}`,

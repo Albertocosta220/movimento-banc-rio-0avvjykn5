@@ -49,6 +49,7 @@ import BotaoExcel from '@/components/BotaoExcel'
 import CabecalhoRelatorio from '@/components/CabecalhoRelatorio'
 import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import { imprimirRelatorio } from '@/lib/imprimir'
+import { useRevisao } from '@/lib/engine/revisao'
 import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
 
 type Periodo = { de: string; ate: string }

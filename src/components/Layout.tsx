@@ -10,6 +10,7 @@ import { useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import SeletorSkin from '@/components/SeletorSkin'
 import {
+  ArrowLeftRight,
   BarChart3,
   BookOpen,
   Calculator,
@@ -77,6 +78,12 @@ const GRUPOS: Grupo[] = [
       { para: '/cartoes', rotulo: 'Pendentes (cartões)', icone: LayoutGrid, cor: 'ambar' },
       { para: '/lancamento', rotulo: 'Lançamento', icone: FileText, cor: 'indigo' },
       { para: '/revisao', rotulo: 'Revisão', icone: CheckCheck, cor: 'violeta' },
+      {
+        para: '/alteracoes',
+        rotulo: 'Alterados na importação',
+        icone: ArrowLeftRight,
+        cor: 'ambar',
+      },
     ],
   },
   {

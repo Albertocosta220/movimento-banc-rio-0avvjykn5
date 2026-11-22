@@ -13,6 +13,7 @@ import type { EstadoApp } from './estado'
 import type { LinhaBD, ContaPlano } from './types'
 import { bdResolvida } from './aplicar'
 import type { Decisao } from './estado'
+import { revisao } from './revisao'
 
 export type Classe = 'Ativo' | 'Passivo' | 'Resultado' | 'Outro'
 
@@ -143,7 +144,13 @@ export function calcularDashboard(
   estado: EstadoApp,
   decisoes: Record<string, Decisao>,
 ): DadosDashboard {
-  const chaveCache = Object.keys(decisoes).length
+  // A chave do cache junta a CONTAGEM DE DECISÕES com a REVISÃO.
+  //
+  // Antes era só a contagem. Quando uma importação nova chegava sem alterar a
+  // quantidade de decisões, o cache devolvia o resultado velho — foi exatamente por
+  // isso que os lançamentos do mês 10 não apareceram no Dashboard. A revisão muda a
+  // cada importação, então o cache é descartado e o Dashboard recalcula.
+  const chaveCache = Object.keys(decisoes).length * 1_000_000 + (revisao() % 1_000_000)
   let porChave = cache.get(estado)
   if (!porChave) {
     porChave = new Map()

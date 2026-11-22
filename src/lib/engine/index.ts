@@ -121,6 +121,17 @@ export {
 export type { LancamentoLivro, LivroUnificado, SaldoConta, OrigemLote } from './livro'
 export { useLivro, marcarFiscalAlterado, lerAssinaturaFiscal, somarDoLivro } from './useLivro'
 export type { AssinaturaFiscal, ResultadoLivro } from './useLivro'
+export { revisao, marcarRevisao, useRevisao, sincronizarRevisao } from './revisao'
+export {
+  lerAlteracoes,
+  gravarAlteracoes,
+  registrarDaImportacao,
+  definirEscolha,
+  definirEscolhaTodos,
+  limparAlteracoes,
+  valorVigente,
+} from './alteracoes'
+export type { Alteracao } from './alteracoes'
 export { useTotaisPorOrigem, totaisPorOrigem, resumoOrigem, origensCSV } from './totaisOrigem'
 export type { TotalOrigem, TotaisPorOrigem } from './totaisOrigem'
 export { conferirLote, resumoConferencia, hashDocumento } from './diffLote'
