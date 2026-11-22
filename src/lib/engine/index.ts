@@ -122,6 +122,8 @@ export type { LancamentoLivro, LivroUnificado, SaldoConta, OrigemLote } from './
 export { useLivro, marcarFiscalAlterado, lerAssinaturaFiscal, somarDoLivro } from './useLivro'
 export type { AssinaturaFiscal, ResultadoLivro } from './useLivro'
 export { revisao, marcarRevisao, useRevisao, sincronizarRevisao } from './revisao'
+export { resumoContrapartidas } from './razao'
+export type { ResumoContrapartida, ResumoContrapartidas } from './razao'
 export {
   lerAlteracoes,
   gravarAlteracoes,

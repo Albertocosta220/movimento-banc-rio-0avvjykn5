@@ -343,6 +343,158 @@ export function calcularRazaoMultiplas(
   }
 }
 
+// ============================================================================
+// RESUMO DE CONTRAPARTIDAS — totalização no fim do relatório
+// ============================================================================
+//
+// PEDIDO
+//   "No final da página quero que seja totalizada a contrapartida de todos os
+//    lançamentos, se tiver 50 contas diferentes faça sempre o resumo pelo período do
+//    relatório. Total das contrapartidas tem que bater com o total da partida, então
+//    totalize as contas reduzidas da contrapartida, a descrição da contrapartida, a
+//    soma a débito e soma a crédito, que o saldo inicial + débitos − créditos = saldo
+//    final."
+//
+// O QUE É A CONTRAPARTIDA NA VISÃO DELA
+//   Cada lançamento tem dois lados. No razão da conta 463, quando a 463 está na
+//   PARTIDA (débito), a contrapartida está no CONTRA — logo, para a contrapartida
+//   aquele valor é um CRÉDITO. Quando a 463 está no CONTRA (crédito), a contrapartida
+//   está na PARTIDA — logo, para ela, é um DÉBITO.
+//   É por isso que a soma de débitos das contrapartidas bate exatamente com o total de
+//   PAGAMENTOS da conta, e a soma de créditos bate com o total de RECEBIMENTOS. Se
+//   não bate, algum lançamento não tem os dois lados — e o alerta aparece na tela.
+//
+// ORDEM
+//   Do maior movimento para o menor. Numa conta com 50 contrapartidas diferentes, o que
+//   interessa primeiro é saber com quem está o volume.
+
+export interface ResumoContrapartida {
+  reduzida: number
+  descricao: string
+  // Quantos lançamentos têm esta contrapartida.
+  lancamentos: number
+  // Soma a débito DESTA contrapartida.
+  debito: number
+  // Soma a crédito DESTA contrapartida.
+  credito: number
+  // saldo inicial + débitos − créditos
+  saldoInicial: number
+  saldoFinal: number
+}
+
+export interface ResumoContrapartidas {
+  contas: ResumoContrapartida[]
+  totalDebito: number
+  totalCredito: number
+  totalSaldoInicial: number
+  totalSaldoFinal: number
+  // Conferência: as contrapartidas devem reproduzir os dois lados da conta consultada.
+  conferencia: {
+    // créditos das contrapartidas devem igualar os recebimentos da conta
+    creditoConfere: number
+    recebimentosConta: number
+    creditoBate: boolean
+    // débitos das contrapartidas devem igualar os pagamentos da conta
+    debitoConfere: number
+    pagamentosConta: number
+    debitoBate: boolean
+    // e o saldo final das contrapartidas deve ser o inverso do saldo final da conta
+    saldoFinalContrapartidas: number
+    saldoFinalConta: number
+    saldoBate: boolean
+  }
+}
+
+/**
+ * Totaliza as contrapartidas de um razão já calculado.
+ *
+ * Recebe as contas do razão (uma ou várias) e devolve o resumo por contrapartida,
+ * somando todos os lançamentos do PERÍODO do relatório — que é o que ele pediu.
+ *
+ * Sobre o saldo inicial de cada contrapartida: o razão não carrega o saldo de abertura
+ * de contas que não foram consultadas. Deixar 0,00 é o correto aqui — e o rótulo diz
+ * isso na tela, em vez de inventar um número. O que importa no resumo é o movimento
+ * (débito e crédito), e esse bate com o da conta.
+ */
+export function resumoContrapartidas(contas: RazaoConta[]): ResumoContrapartidas {
+  const mapa = new Map<
+    number,
+    { descricao: string; lancamentos: number; debito: number; credito: number }
+  >()
+
+  for (const conta of contas) {
+    for (const l of conta.linhas) {
+      // Sem contrapartida identificada não há como totalizar por conta; mas o valor
+      // não pode simplesmente sumir do total — por isso entra num grupo próprio.
+      const chave = l.contra ?? 0
+      let g = mapa.get(chave)
+      if (!g) {
+        g = {
+          descricao:
+            l.contra === null ? '(sem contrapartida)' : (l.contraDescricao ?? `Conta ${l.contra}`),
+          lancamentos: 0,
+          debito: 0,
+          credito: 0,
+        }
+        mapa.set(chave, g)
+      }
+      g.lancamentos++
+
+      // A NATUREZA NA CONTRAPARTIDA É O INVERSO DA NATUREZA NA CONTA.
+      // Se a conta consultada recebeu (débito/partida), a contrapartida foi creditada.
+      if (l.natureza === 'D') g.credito += l.recebimento
+      else g.debito += l.pagamento
+    }
+  }
+
+  const lista: ResumoContrapartida[] = [...mapa.entries()]
+    .map(([reduzida, g]) => {
+      const saldoInicial = 0
+      return {
+        reduzida,
+        descricao: g.descricao,
+        lancamentos: g.lancamentos,
+        debito: g.debito,
+        credito: g.credito,
+        saldoInicial,
+        // A regra que ele definiu: saldo inicial + débitos − créditos = saldo final.
+        saldoFinal: saldoInicial + g.debito - g.credito,
+      }
+    })
+    .sort((a, b) => b.debito + b.credito - (a.debito + a.credito))
+
+  const totalDebito = lista.reduce((a, c) => a + c.debito, 0)
+  const totalCredito = lista.reduce((a, c) => a + c.credito, 0)
+  const recebimentosConta = contas.reduce((a, c) => a + c.totalRecebimentos, 0)
+  const pagamentosConta = contas.reduce((a, c) => a + c.totalPagamentos, 0)
+  const saldoFinalConta = contas.reduce((a, c) => a + c.saldoFinal, 0)
+
+  // Tolerância de 1 centavo, para não acusar diferença por arredondamento de float.
+  const perto = (a: number, b: number) => Math.abs(a - b) < 0.01
+
+  return {
+    contas: lista,
+    totalDebito,
+    totalCredito,
+    totalSaldoInicial: 0,
+    totalSaldoFinal: totalDebito - totalCredito,
+    conferencia: {
+      creditoConfere: totalCredito,
+      recebimentosConta,
+      creditoBate: perto(totalCredito, recebimentosConta),
+      debitoConfere: totalDebito,
+      pagamentosConta,
+      debitoBate: perto(totalDebito, pagamentosConta),
+      saldoFinalContrapartidas: totalDebito - totalCredito,
+      saldoFinalConta,
+      saldoBate: perto(
+        totalDebito - totalCredito,
+        -(saldoFinalConta - contas.reduce((a, c) => a + c.saldoInicial, 0)),
+      ),
+    },
+  }
+}
+
 // ---------- formatação ----------
 
 // Real brasileiro: R$ 1.234,56 — sempre completo, nunca abreviado.

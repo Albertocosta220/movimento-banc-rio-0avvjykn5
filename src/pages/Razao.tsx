@@ -51,6 +51,8 @@ import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import { imprimirRelatorio } from '@/lib/imprimir'
 import { useRevisao } from '@/lib/engine/revisao'
 import { baixarExcel, nomeComData, num, type AbaExcel } from '@/lib/excel'
+import ResumoContrapartidas from '@/components/ResumoContrapartidas'
+import { resumoContrapartidas } from '@/lib/engine/razao'
 
 type Periodo = { de: string; ate: string }
 
@@ -155,6 +157,16 @@ export default function Razao() {
       usarFiscais ? fiscais : [],
     )
   }, [estado, decisoes, selecionadas, de, ate, saldos, fiscais, usarFiscais])
+
+  // RESUMO DAS CONTRAPARTIDAS do período do relatório.
+  //
+  // Declarado DEPOIS de `resultado` — se ficasse antes, `resultado` ainda estaria na
+  // zona morta temporal e a tela quebraria em runtime (o build não acusa isso).
+  // Calculado sobre o razão já pronto, sem varrer as 21 mil linhas outra vez.
+  const resumoContra = useMemo(
+    () => (resultado ? resumoContrapartidas(resultado.contas) : null),
+    [resultado],
+  )
 
   if (!estado) {
     return (
@@ -310,6 +322,42 @@ export default function Razao() {
         num(resultado.totalSaldoFinal),
       ],
     })
+
+    // ABA DE CONTRAPARTIDAS — o mesmo resumo que fecha a tela, agora em planilha.
+    if (resumoContra && resumoContra.contas.length > 0) {
+      abas.push({
+        nome: 'Contrapartidas',
+        titulo: 'Resumo das contrapartidas do período',
+        subtitulo: `${de ? dataBR(de) : 'início'} a ${ate ? dataBR(ate) : 'fim'} · ${resumoContra.contas.length} contrapartidas · débitos devem bater com pagamentos e créditos com recebimentos`,
+        colunas: [
+          { titulo: 'Reduzida', largura: 11, tipo: 'inteiro' },
+          { titulo: 'Descrição da contrapartida', largura: 52 },
+          { titulo: 'Lançamentos', largura: 13, tipo: 'inteiro' },
+          { titulo: 'Débito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Crédito', largura: 18, tipo: 'moeda' },
+          { titulo: 'Saldo inicial', largura: 16, tipo: 'moeda' },
+          { titulo: 'Saldo final', largura: 18, tipo: 'moeda' },
+        ],
+        linhas: resumoContra.contas.map((r) => [
+          r.reduzida === 0 ? null : r.reduzida,
+          r.descricao,
+          r.lancamentos,
+          num(r.debito),
+          num(r.credito),
+          num(r.saldoInicial),
+          num(r.saldoFinal),
+        ]),
+        total: [
+          null,
+          'TOTAL DAS CONTRAPARTIDAS',
+          resumoContra.contas.reduce((a, r) => a + r.lancamentos, 0),
+          num(resumoContra.totalDebito),
+          num(resumoContra.totalCredito),
+          num(resumoContra.totalSaldoInicial),
+          num(resumoContra.totalSaldoFinal),
+        ],
+      })
+    }
 
     baixarExcel(abas, nomeComData(`Razao Contabil ${selecionadas.join('-')}`))
     toast.success(`Razão exportado em Excel — ${resultado.contas.length} conta(s)`)
@@ -820,6 +868,16 @@ export default function Razao() {
             saldo inicial + recebimentos − pagamentos.
           </p>
         </section>
+      )}
+
+      {/* RESUMO DAS CONTRAPARTIDAS — fecha o relatório.
+          Fica DEPOIS do resumo geral, no fim da página, que é onde ele pediu. */}
+      {resumoContra && resultado && (
+        <ResumoContrapartidas
+          resumo={resumoContra}
+          contas={resultado.contas}
+          periodo={{ de, ate }}
+        />
       )}
 
       <p className="mt-2 text-center text-[10px] text-slate-400">
