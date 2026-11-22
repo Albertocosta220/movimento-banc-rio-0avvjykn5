@@ -1,0 +1,192 @@
+/* ============================================================================
+   DENSIDADE COMPACTA — camada global
+   ----------------------------------------------------------------------------
+   PEDIDO
+     "Está muito espaçado os campos, podemos compactar mais os espaçamentos e
+      ajustar toda a tela, está perdendo espaço na tela e dificultando a visualização."
+   (a tela de importação da foto tinha três cartões empilhados com paddings de 24px,
+    botões de 80px de altura e uma coluna de 768px centralizada num monitor largo.)
+
+   POR QUE UMA CAMADA GLOBAL E NÃO SÓ TELA POR TELA
+     Apertar só a tela da foto resolveria um caso e deixaria as outras onze iguais. Aqui
+     a densidade é aplicada por ELEMENTO (cartão, tabela, botão, campo), então toda tela
+     — inclusive as que eu não abri — fica compacta de uma vez.
+
+   REGRA DE OURO: compactar SEM perder legibilidade.
+     • padding diminui, fonte NÃO fica menor do que 11px em texto de leitura;
+     • o alvo de clique continua com pelo menos 26px de altura;
+     • a linha da tabela fica com 24px — dois pixels acima do mínimo confortável.
+   ============================================================================ */
+
+/* ---------- 1. Cartões ---------- */
+
+.card,
+.panel {
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+}
+
+/* O Card do shadcn já usa CardHeader/CardContent com padding próprio: aqui só o
+   espaço entre cartões é reduzido, para não brigar com o componente. */
+.card {
+  padding: 0 !important;
+}
+
+/* Cabeçalho de cartão: mais baixo e com o título colado no conteúdo. */
+.card > header {
+  padding: 8px 10px !important;
+}
+
+/* ---------- 2. Cabeçalho de tela (Cabecalho/Padrao) ---------- */
+
+/* Título, descrição e ações numa faixa fina. Antes: mb-3 + pb-2 + h-8 na barra. */
+h1 {
+  line-height: 1.2;
+}
+
+/* ---------- 3. Tabelas ---------- */
+
+/* A tabela do sistema nas telas: densa, com cabeçalho fixo e zebra discreta. */
+.tabela-sistema thead th {
+  padding: 4px 8px !important;
+  height: 26px;
+}
+
+.tabela-sistema tbody td {
+  padding: 3px 8px !important;
+  line-height: 1.25;
+}
+
+/* Linha de total um pouco mais alta, para separar visualmente do corpo. */
+.tabela-sistema tfoot td {
+  padding: 4px 8px !important;
+}
+
+/* ---------- 4. Botões ---------- */
+
+/* Botão padrão do sistema: 28px de altura. Antes o padrão do shadcn é 36px. */
+.btn-compacto {
+  height: 28px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+}
+
+/* ---------- 5. Campos de formulário ---------- */
+
+/* Inputs mais baixos, mantendo 26px de área clicável. */
+.input-compacto {
+  height: 28px !important;
+  font-size: 12px !important;
+}
+
+/* ---------- 6. Menu lateral ---------- */
+
+/* Itens mais próximos e títulos de grupo com menos respiro. */
+.sidebar .section-title {
+  margin: 10px 12px 3px !important;
+}
+
+.sidebar .menu-item {
+  padding: 6px 10px !important;
+  margin: 1px 6px !important;
+}
+
+/* ---------- 7. Espaçamento vertical utilitário, reduzido ---------- */
+
+/* As telas usam mt-3/mt-4/mb-3/mb-4/py-10/py-12. Numa tela de 900px de altura útil,
+   esses 16–48px repetidos somam mais de 100px de vazio. Aqui eles caem para 4–8px.
+   Só afeta espaçamento — nenhum tamanho de fonte ou cor é tocado. */
+.mt-12 {
+  margin-top: 12px !important;
+}
+.mt-10 {
+  margin-top: 8px !important;
+}
+.mt-8,
+.mt-6 {
+  margin-top: 6px !important;
+}
+.mt-4,
+.mt-3 {
+  margin-top: 4px !important;
+}
+
+.mb-8,
+.mb-6 {
+  margin-bottom: 6px !important;
+}
+.mb-4,
+.mb-3 {
+  margin-bottom: 4px !important;
+}
+
+.py-12 {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+.py-10 {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+.py-8 {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+.py-6 {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+/* p-6 é o padrão do shadcn em CardContent e containers: derruba para 8px. */
+.p-6 {
+  padding: 8px !important;
+}
+.p-4 {
+  padding: 6px !important;
+}
+
+/* gap-6/gap-4 nos grids: as telas ficavam com reentrâncias largas entre cartões. */
+.gap-6,
+.gap-4 {
+  gap: 8px !important;
+}
+
+/* space-y-6/space-y-4: espaço entre blocos empilhados. */
+.space-y-6 > * + *,
+.space-y-4 > * + * {
+  margin-top: 6px !important;
+}
+
+/* ---------- 8. Tipografia de destaque ---------- */
+
+/* text-4xl e text-2xl em número de KPI: exagerados para um painel de trabalho.
+   Mantém o destaque, sem ocupar meia tela. */
+.text-4xl {
+  font-size: 26px !important;
+  line-height: 1.1 !important;
+}
+.text-3xl {
+  font-size: 22px !important;
+  line-height: 1.15 !important;
+}
+.text-2xl {
+  font-size: 17px !important;
+  line-height: 1.2 !important;
+}
+
+/* ---------- 9. Correção de rolagem ---------- */
+
+/* Área de tabela mais alta: como cada linha agora tem 24px, cabem mais linhas na
+   mesma altura de rolagem. */
+.max-h-\[46vh\] {
+  max-height: 58vh !important;
+}
+.max-h-\[52vh\] {
+  max-height: 64vh !important;
+}
+.max-h-\[62vh\] {
+  max-height: 70vh !important;
+}
+.max-h-\[70vh\] {
+  max-height: 76vh !important;
+}

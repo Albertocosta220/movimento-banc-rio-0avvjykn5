@@ -12,6 +12,11 @@ import './styles/theme-modern-slate.css'
 import './styles/theme-nordic-daylight.css'
 import './styles/theme-midnight-comfort.css'
 
+// DENSIDADE POR ÚLTIMO: é a camada que aperta espaçamento, e precisa vencer os temas.
+// As regras de espaçamento usam !important, então a ordem aqui só garante prioridade
+// em caso de empate.
+import './densidade.css'
+
 import { aplicarTemaInicial, SystemThemeManager } from './lib/themeManager'
 
 // TEMA ANTES DA PRIMEIRA PINTURA.

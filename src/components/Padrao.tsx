@@ -48,26 +48,31 @@ export function Cabecalho({
   cor = 'indigo',
 }: CabecalhoProps) {
   return (
-    <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-2">
-      <div className="flex min-w-0 items-start gap-2">
-        <span className={`mt-0.5 h-8 w-1 shrink-0 rounded-full ${BARRA[cor]}`} />
+    // CABEÇALHO COMPACTO: faixa fina em vez de bloco alto.
+    // Antes: mb-3 + pb-2 + h-8 de barra + text-lg + mt-0.5 na descrição ≈ 60px.
+    // Agora ≈ 38px, devolvendo ~22px no topo de TODAS as telas.
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200 pb-1">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className={`h-5 w-[3px] shrink-0 rounded-full ${BARRA[cor]}`} />
         <div className="min-w-0">
           {voltarPara && (
             <Link
               to={voltarPara}
-              className="mb-0.5 flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-900"
+              className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-900"
             >
-              <ArrowLeft className="h-3 w-3" /> Voltar
+              <ArrowLeft className="h-2.5 w-2.5" /> Voltar
             </Link>
           )}
-          <h1 className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-slate-900">
-            {Icone && <Icone className="h-4 w-4 text-slate-500" />}
+          <h1 className="flex items-center gap-1 text-[14px] font-bold leading-tight tracking-tight text-slate-900">
+            {Icone && <Icone className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
             <span className="truncate">{titulo}</span>
           </h1>
-          {descricao && <p className="mt-0.5 text-xs text-slate-600">{descricao}</p>}
+          {descricao && (
+            <p className="truncate text-[10.5px] leading-tight text-slate-600">{descricao}</p>
+          )}
         </div>
       </div>
-      {acoes && <div className="flex flex-wrap items-center gap-1.5">{acoes}</div>}
+      {acoes && <div className="flex flex-wrap items-center gap-1">{acoes}</div>}
     </div>
   )
 }

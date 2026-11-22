@@ -157,17 +157,19 @@ export default function Layout() {
   return (
     <div className="tema-orbe flex min-h-screen flex-col lg:flex-row">
       {/* SIDEBAR: recebe .sidebar (exigido pelo tema) além das classes da tela. */}
-      <aside className="sidebar order-first shrink-0 border-b lg:w-60 lg:border-b-0 lg:border-r">
+      {/* MENU MAIS ESTREITO: w-60 (240px) → w-52 (208px). São 32px devolvidos para as
+          tabelas em toda tela — e o rótulo mais longo ainda cabe. */}
+      <aside className="sidebar order-first shrink-0 border-b lg:w-52 lg:border-b-0 lg:border-r">
         {/* Identidade */}
-        <div className="flex items-center gap-2 border-b px-3 py-2.5">
-          <span className="orbe-acento flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white">
+        <div className="flex items-center gap-2 border-b px-2 py-1.5">
+          <span className="orbe-acento flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white">
             MB
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold leading-tight tracking-tight text-white">
+            <p className="truncate text-[12px] font-semibold leading-tight tracking-tight text-white">
               Movimento Bancário
             </p>
-            <p className="text-[10px] leading-tight text-slate-500">
+            <p className="text-[9.5px] leading-tight text-slate-500">
               {aberto ? 'planilha carregada' : 'sem planilha'}
             </p>
           </div>

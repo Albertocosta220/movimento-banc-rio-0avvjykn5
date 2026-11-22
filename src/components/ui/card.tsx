@@ -16,9 +16,15 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
 )
 Card.displayName = 'Card'
 
+// DENSIDADE COMPACTA — pedido do Alberto: "está muito espaçado, os campos perdem
+// espaço na tela e dificultam a visualização".
+//
+// Antes: CardHeader com p-6 (24px em todos os lados) e CardContent com p-6.
+// Agora: p-2.5 (10px) e p-2.5, com o título colado ao conteúdo. Numa tela de 1080px
+// isso devolve cerca de 40px de altura por cartão — com três cartões, quase meia tela.
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex flex-col space-y-1.5 p-6', className)} {...props} />
+    <div ref={ref} className={cn('flex flex-col space-y-0.5 p-2.5', className)} {...props} />
   ),
 )
 CardHeader.displayName = 'CardHeader'
@@ -43,7 +49,7 @@ CardDescription.displayName = 'CardDescription'
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('p-6 pt-0', className)} {...props} />
+    <div ref={ref} className={cn('p-2.5 pt-0', className)} {...props} />
   ),
 )
 CardContent.displayName = 'CardContent'

@@ -735,21 +735,28 @@ export default function Index() {
   const somaConferencia = estado.bd.reduce((a, l) => a + (typeof l.ac === 'number' ? l.ac : 0), 0)
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-12">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Movimento Bancário</h1>
-          <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
-            <FileSpreadsheet className="h-4 w-4" /> {estado.nomeArquivo}
+    {/* LARGURA TOTAL e densidade compacta.
+        Antes: max-w-3xl (768px) centralizado com py-12 (48px em cima e embaixo).
+        Resultado na foto: uma coluna estreita com muito vazio em volta, e três
+        cartões empilhados ocupando a tela inteira.
+        Agora: largura total, padding mínimo, e os cartões em GRADE nos monitores
+        largos — cabe tudo sem rolar. */}
+    <div className="w-full px-2 py-2">
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-base font-bold leading-tight text-slate-900">Movimento Bancário</h1>
+          <p className="flex items-center gap-1 truncate text-[11px] text-slate-600">
+            <FileSpreadsheet className="h-3 w-3 shrink-0" /> {estado.nomeArquivo}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button asChild variant="ghost" size="sm">
+        <div className="flex gap-1">
+          <Button asChild variant="ghost" size="sm" className="h-7 text-[11px]">
             <Link to="/historico">Histórico</Link>
           </Button>
           <Button
             variant="ghost"
             size="sm"
+            className="h-7 text-[11px]"
             onClick={() => {
               limparTudo()
               setSync(null)
@@ -764,21 +771,21 @@ export default function Index() {
       </header>
 
       <Card className="border-green-200 bg-green-50/50">
-        <CardHeader className="pb-3">
-          <CardDescription className="flex items-center gap-2 text-green-800">
-            <CheckCircle2 className="h-4 w-4" /> Rotinas 1, 2 e 3 executadas
+        <CardHeader className="pb-1">
+          <CardDescription className="flex items-center gap-1.5 text-[11px] text-green-800">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Rotinas 1, 2 e 3 executadas
           </CardDescription>
-          <CardTitle className="text-4xl">
+          <CardTitle className="text-2xl leading-none">
             {resumo.pendentes.toLocaleString('pt-BR')}
-            <span className="ml-2 text-base font-normal text-slate-600">
+            <span className="ml-1.5 text-[12px] font-normal text-slate-600">
               {resumo.pendentes === 1
                 ? 'lançamento precisa de você'
                 : 'lançamentos precisam de você'}
             </span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-slate-600">
+        <CardContent className="space-y-1.5">
+          <p className="text-[11px] leading-snug text-slate-600">
             {resumo.resolvidas.toLocaleString('pt-BR')} de {resumo.total.toLocaleString('pt-BR')}{' '}
             lançamentos já estão completos. Restam{' '}
             <strong>{resumo.camposPendentes.toLocaleString('pt-BR')}</strong> campos vazios.
@@ -799,26 +806,31 @@ export default function Index() {
 
       {avisoSync}
 
+      {/* GRADE DE CARTÕES: em monitor largo, os dois cartões ficam LADO A LADO em
+          vez de empilhados. Era o maior desperdício de tela na versão anterior. */}
+      <div className="grid gap-2 lg:grid-cols-2">
       {/* Lançamentos e exportação — consolidado na tela principal */}
-      <Card className="mt-4">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <LayoutDashboard className="h-4 w-4" /> Lançamentos e exportação
+      <Card>
+        <CardHeader className="pb-1">
+          <CardTitle className="flex items-center gap-1.5 text-[13px]">
+            <LayoutDashboard className="h-3.5 w-3.5" /> Lançamentos e exportação
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-[10.5px] leading-snug">
             {r.resumo.deduzidos.toLocaleString('pt-BR')} valores deduzidos pelas rotinas ·{' '}
             {resumo.pendentes.toLocaleString('pt-BR')} lançamentos ainda esperando · soma da
             conferência R$ {somaConferencia.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button asChild>
+        <CardContent className="flex flex-wrap gap-1.5">
+          <Button asChild size="sm" className="h-7 text-[11px]">
             <Link to="/lancamentos">
-              <ListChecks className="mr-2 h-4 w-4" /> Ver todos os lançamentos
+              <ListChecks className="mr-1 h-3.5 w-3.5" /> Ver todos os lançamentos
             </Link>
           </Button>
           <Button
             variant="outline"
+            size="sm"
+            className="h-7 text-[11px]"
             onClick={() => {
               const apps = montarAplicacoes(estado!, decisoes, true)
               if (apps.length === 0) {
@@ -830,42 +842,45 @@ export default function Index() {
               toast.success(`${apps.length} valores para aplicar na planilha`)
             }}
           >
-            <FileCode2 className="mr-2 h-4 w-4" /> Aplicar na planilha (macro)
+            <FileCode2 className="mr-1 h-3.5 w-3.5" /> Aplicar na planilha (macro)
           </Button>
           <Button
             variant="outline"
+            size="sm"
+            className="h-7 text-[11px]"
             onClick={() => {
               const apps = montarAplicacoes(estado!, decisoes, true)
               baixar('valores_gravados.csv', gerarCSV(apps), 'text/csv')
               toast.success(`${apps.length} registros no CSV de conferência`)
             }}
           >
-            <FileText className="mr-2 h-4 w-4" /> CSV dos valores gravados
+            <FileText className="mr-1 h-3.5 w-3.5" /> CSV dos valores gravados
           </Button>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" size="sm" className="h-7 text-[11px]">
             <Link to="/revisao">
-              <Download className="mr-2 h-4 w-4" /> Revisar o que foi gravado
+              <Download className="mr-1 h-3.5 w-3.5" /> Revisar o que foi gravado
             </Link>
           </Button>
         </CardContent>
       </Card>
 
       {/* Backup automático */}
-      <Card className="mt-4 border-emerald-200 bg-emerald-50/40">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="h-4 w-4 text-emerald-700" /> Backup automático
+      <Card className="border-emerald-200 bg-emerald-50/40">
+        <CardHeader className="pb-1">
+          <CardTitle className="flex items-center gap-1.5 text-[13px]">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" /> Backup automático
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-[10.5px] leading-snug">
             {backup
               ? `Último backup: ${new Date(backup.quando).toLocaleString('pt-BR')} · ${backup.decisoes} decisões e ${backup.liberadas} linhas gravadas salvas`
               : 'Nenhum backup ainda — ele é feito a cada gravação e antes de cada importação.'}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
+        <CardContent className="flex flex-wrap gap-1.5">
           <Button
             variant="outline"
             size="sm"
+            className="h-7 text-[11px]"
             onClick={() => {
               void (async () => {
                 const b = await salvarBackup(estado!.nomeArquivo, true)
@@ -879,6 +894,7 @@ export default function Index() {
           <Button
             variant="outline"
             size="sm"
+            className="h-7 text-[11px]"
             onClick={() => {
               void (async () => {
                 const b = await salvarBackup(estado!.nomeArquivo, true)
@@ -893,7 +909,12 @@ export default function Index() {
           >
             Baixar backup (.json)
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => backupRef.current?.click()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-[11px]"
+            onClick={() => backupRef.current?.click()}
+          >
             Restaurar de um arquivo
           </Button>
           <input
@@ -926,30 +947,36 @@ export default function Index() {
           />
         </CardContent>
       </Card>
+      </div>
 
       {restaurado && (
-        <p className="mt-3 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">{restaurado}</p>
+        <p className="mt-1.5 rounded-md bg-emerald-50 px-2 py-1.5 text-[11px] text-emerald-900">
+          {restaurado}
+        </p>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Button asChild size="lg" className="h-20 text-base">
+      {/* Botões grandes (h-20 = 80px de altura cada) eram o maior desperdício vertical
+          desta tela. Agora são duas ações compactas na mesma linha do cabeçalho de
+          pendentes, com altura de 28px. */}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Button asChild size="sm" className="h-7 text-[11px]">
           <Link to="/lancamentos">
-            Lançamentos e exportação <ArrowRight className="ml-2 h-5 w-5" />
+            Lançamentos e exportação <ArrowRight className="ml-1 h-3.5 w-3.5" />
           </Link>
         </Button>
-        <Button asChild size="lg" variant="outline" className="h-20 text-base">
+        <Button asChild size="sm" variant="outline" className="h-7 text-[11px]">
           <Link to="/historico">Histórico de alterações</Link>
         </Button>
       </div>
 
       {/* A entrada principal já abre na lista de pendentes: é onde o trabalho acontece. */}
-      <div className="mt-10 border-t pt-6">
+      <div className="mt-2 border-t pt-2">
         <Pendentes embutido />
       </div>
 
       {erro && (
-        <p className="mt-4 flex items-start gap-2 rounded-md bg-red-50 p-3 text-sm text-red-700">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {erro}
+        <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-red-50 px-2 py-1.5 text-[11px] text-red-700">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {erro}
         </p>
       )}
     </div>
