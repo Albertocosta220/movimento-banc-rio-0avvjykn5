@@ -18,7 +18,7 @@
 //   • A chave gravada é o CÓDIGO contábil; ao gravar, ele é convertido para a
 //     REDUZIDA (que é como o plano indexa os lançamentos). Sem correspondência, o
 //     código é mantido — o valor nunca é perdido em silêncio.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
 import { CalendarCheck, Download, Info, Plus, Save, Trash2, Upload, Wallet } from 'lucide-react'
@@ -51,6 +51,8 @@ import {
   partesDaChave,
   baixarBlob,
   filtrarPeriodo,
+  revisaoSaldos,
+  resumoSaldos,
 } from '@/lib/engine'
 
 function moeda(v: number, casas = 2): string {
@@ -70,6 +72,33 @@ export default function SaldoInicial() {
   const [saldos, setSaldos] = useState<Record<string, number>>(() =>
     saldoDe(lerApelidoSalvo() ?? 'VB', 2026),
   )
+  // REVISÃO DOS SALDOS: quando algo grava saldo (esta tela, o fechamento, outra aba,
+  // ou o botão do Dashboard), o número muda e a tela relê. Era o que faltava para o
+  // saldo não "sumir": antes ela lia uma vez só, na abertura.
+  const [revisao, setRevisao] = useState(() => revisaoSaldos())
+  useEffect(() => {
+    const reler = () => setRevisao(revisaoSaldos())
+    window.addEventListener('saldos-mudaram', reler)
+    window.addEventListener('storage', reler)
+    const t = window.setInterval(() => {
+      const n = revisaoSaldos()
+      setRevisao((atual) => (n !== atual ? n : atual))
+    }, 2000)
+    return () => {
+      window.removeEventListener('saldos-mudaram', reler)
+      window.removeEventListener('storage', reler)
+      window.clearInterval(t)
+    }
+  }, [])
+
+  // RELÊ O SALDO QUANDO A REVISÃO MUDA.
+  //
+  // É esta linha que conserta o "o saldo inicial sumiu": qualquer gravação — daqui ou
+  // de outra aba, do fechamento ou do botão do Dashboard — faz a tela buscar de novo
+  // do armazenamento, em vez de continuar mostrando o que leu na abertura.
+  useEffect(() => {
+    setSaldos(saldoDe(empresa, ano))
+  }, [revisao, empresa, ano])
   const [novaConta, setNovaConta] = useState('')
   const [novoValor, setNovoValor] = useState('')
   const [fechando, setFechando] = useState(false)

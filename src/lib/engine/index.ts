@@ -100,6 +100,10 @@ export {
   descricaoDaConta,
   chaveDeSaldo,
   partesDaChave,
+  revisaoSaldos,
+  marcarSaldosAlterados,
+  resumoSaldos,
+  empresasComSaldoGravado,
 } from './saldosIniciais'
 export type { SaldosPorEmpresa, FechamentoRegistrado, LinhaSaldo } from './saldosIniciais'
 export { salvarSnapshot, lerSnapshot, resumoSnapshot, quandoLegivel } from './snapshot'

@@ -28,6 +28,42 @@ export type SaldosPorEmpresa = Record<string, Record<string, Record<string, numb
 
 const CHAVE = 'movimento-saldos-iniciais'
 const CHAVE_FECHAMENTO = 'movimento-fechamentos'
+const CHAVE_REVISAO = 'movimento-saldos-revisao'
+
+// ============================================================================
+// POR QUE EXISTE UMA REVISÃO DOS SALDOS
+// ============================================================================
+// Relato do Alberto: "o saldo inicial sumiu as informações".
+//
+// A tela lia os saldos UMA VEZ, ao montar, e guardava no estado do React. Se o saldo
+// fosse gravado por outro caminho (fechamento, importação, outra aba), a tela
+// continuava mostrando o que leu na abertura — inclusive nada, se abriu antes.
+//
+// Aqui cada gravação incrementa uma revisão. A tela observa essa revisão e relê.
+// É o mesmo mecanismo que corrigiu o Dashboard do mês 10: guardar em cache sem uma
+// chave que mude é o que faz informação "sumir" sem que o dado tenha sido perdido.
+export function revisaoSaldos(): number {
+  try {
+    return Number(localStorage.getItem(CHAVE_REVISAO) ?? '0') || 0
+  } catch {
+    return 0
+  }
+}
+
+export function marcarSaldosAlterados(): number {
+  const n = Date.now()
+  try {
+    localStorage.setItem(CHAVE_REVISAO, String(n))
+  } catch {
+    /* ignora */
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('saldos-mudaram', { detail: n }))
+  } catch {
+    /* ambiente sem window */
+  }
+  return n
+}
 
 // ---------- persistência ----------
 
@@ -48,6 +84,52 @@ export function gravarSaldos(s: SaldosPorEmpresa): void {
   } catch {
     /* cota cheia: não quebra a tela */
   }
+  marcarSaldosAlterados()
+}
+
+// Resumo de TUDO o que existe gravado — usado pelo botão "Atualizar saldos" do
+// Dashboard e pela abertura da tela. Devolve por empresa e por ano.
+export function resumoSaldos(): Array<{
+  empresa: string
+  ano: number
+  contas: number
+  devedor: number
+  credor: number
+  liquido: number
+}> {
+  const todos = lerSaldos()
+  const out: Array<{
+    empresa: string
+    ano: number
+    contas: number
+    devedor: number
+    credor: number
+    liquido: number
+  }> = []
+  for (const [empresa, porAno] of Object.entries(todos)) {
+    for (const [ano, saldos] of Object.entries(porAno ?? {})) {
+      const t = totalSaldo(saldos as Record<string, number>)
+      if (t.contas === 0) continue
+      out.push({
+        empresa,
+        ano: Number(ano),
+        contas: t.contas,
+        devedor: t.devedor,
+        credor: t.credor,
+        liquido: t.liquido,
+      })
+    }
+  }
+  return out.sort((a, b) => a.ano - b.ano || a.empresa.localeCompare(b.empresa))
+}
+
+// Todas as empresas que têm saldo — inclusive uma que não esteja na lista de
+// apelidos padrão. Sem isto, um saldo gravado sob um nome fora da lista ficaria
+// invisível na tela (foi uma das formas de "sumir").
+export function empresasComSaldoGravado(): string[] {
+  return Object.keys(lerSaldos())
+    .filter((e) => Object.values(lerSaldos()[e] ?? {}).some((a) => Object.keys(a ?? {}).length > 0))
+    .sort()
 }
 
 // Saldo de UMA empresa em UM ano, no formato { "463": valor }.

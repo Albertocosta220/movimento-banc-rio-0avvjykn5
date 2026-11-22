@@ -23,8 +23,10 @@ import {
   Landmark,
   ListTree,
   Receipt,
+  RefreshCw,
   Search,
   Users,
+  Wallet,
 } from 'lucide-react'
 import {
   useApp,
@@ -32,6 +34,8 @@ import {
   apurar,
   ANO_EXERCICIO,
   moedaBR,
+  resumoSaldos,
+  marcarSaldosAlterados,
   type Apuracao,
 } from '@/lib/engine'
 import {
@@ -72,6 +76,10 @@ export default function Dashboard() {
   const [busca, setBusca] = useState('')
   const [mesFiltro, setMesFiltro] = useState<number | null>(null)
   const [fiscal, setFiscal] = useState<Apuracao | null>(null)
+  // Saldos iniciais gravados (por empresa e exercício) — mostrados na faixa do topo
+  // para ele saber, sem sair da tela, se o saldo de abertura está carregado.
+  const [saldosGravados, setSaldosGravados] = useState(() => resumoSaldos())
+  const [atualizandoSaldo, setAtualizandoSaldo] = useState(false)
 
   // Apuração fiscal: vem do banco fiscal (exercício fechado por ano).
   useEffect(() => {
@@ -89,6 +97,18 @@ export default function Dashboard() {
     () => (estado ? calcularDashboard(estado, decisoes) : null),
     [estado, decisoes],
   )
+
+  // Mantém a faixa de saldos em dia: se o saldo mudar em qualquer lugar do sistema
+  // (inclusive outra aba), o resumo aqui se atualiza sozinho.
+  useEffect(() => {
+    const reler = () => setSaldosGravados(resumoSaldos())
+    window.addEventListener('saldos-mudaram', reler)
+    window.addEventListener('storage', reler)
+    return () => {
+      window.removeEventListener('saldos-mudaram', reler)
+      window.removeEventListener('storage', reler)
+    }
+  }, [])
 
   if (!estado || !dados) {
     return (
@@ -282,6 +302,56 @@ export default function Dashboard() {
           detalhe={`de ${dados.contas.size.toLocaleString('pt-BR')} no plano`}
           cor="violeta"
         />
+      </div>
+
+      {/* ATUALIZAR SALDOS — pedido do Alberto.
+          Recarrega o Saldo Inicial (todas as empresas e exercícios), força o recálculo
+          de todo o sistema e mostra o que existe gravado. Serve para depois de
+          importar uma planilha nova, fechar um exercício ou abrir o sistema noutro
+          navegador: um clique e os saldos voltam a aparecer nos relatórios. */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-2.5 py-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-[10.5px] text-amber-900">
+          <Wallet className="h-3.5 w-3.5 shrink-0" />
+          <strong>Saldo inicial:</strong>
+          {saldosGravados.length === 0 ? (
+            <span className="text-amber-800">nenhum saldo gravado ainda</span>
+          ) : (
+            <span className="text-amber-900">
+              {saldosGravados
+                .map(
+                  (s) =>
+                    `${s.empresa} ${s.ano}: ${s.contas} contas · líquido ${moedaCompacta(s.liquido)}`,
+                )
+                .join('  ·  ')}
+            </span>
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            void (async () => {
+              // Marca a revisão: outras telas (Balancete, Balanço, Razão) relêem.
+              marcarSaldosAlterados()
+              setSaldosGravados(resumoSaldos())
+              setAtualizandoSaldo(true)
+              await new Promise((r) => setTimeout(r, 350))
+              setAtualizandoSaldo(false)
+              const r = resumoSaldos()
+              if (r.length === 0) {
+                toast.info('Nenhum saldo inicial gravado. Importe em Contábil → Saldo Inicial.')
+              } else {
+                const contas = r.reduce((a, s) => a + s.contas, 0)
+                toast.success(
+                  `Saldos atualizados — ${r.length} conjunto(s), ${contas} contas. Balancete, Balanço, DRE e Razão recalculados.`,
+                )
+              }
+            })()
+          }}
+          className="no-print flex shrink-0 items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[10.5px] font-semibold text-white transition hover:bg-amber-700"
+        >
+          <RefreshCw className={`h-3 w-3 ${atualizandoSaldo ? 'animate-spin' : ''}`} />
+          {atualizandoSaldo ? 'Atualizando…' : 'Atualizar saldos'}
+        </button>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1.5">
