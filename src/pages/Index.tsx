@@ -747,7 +747,46 @@ export default function Index() {
             <FileSpreadsheet className="h-3 w-3 shrink-0" /> {estado.nomeArquivo}
           </p>
         </div>
-        <div className="flex gap-1">
+        {/* EMPRESA (apelido) NA TELA PRINCIPAL — depois que a planilha já está carregada.
+            Antes o seletor existia SÓ na tela de abertura; assim que a planilha carregava
+            ele desaparecia, e não havia como trocar de empresa sem "Trocar planilha" e
+            importar de novo. Agora ele fica aqui, ao lado dos botões. */}
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+            Empresa
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setApelido(null)
+              gravarApelido(null)
+            }}
+            className={`rounded px-1.5 py-0.5 text-[10px] transition ${
+              apelido === null
+                ? 'bg-slate-800 font-semibold text-white'
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300'
+            }`}
+          >
+            Todas
+          </button>
+          {apelidosDisponiveis().map((e) => (
+            <button
+              key={e.apelido}
+              type="button"
+              onClick={() => {
+                setApelido(e.apelido)
+                gravarApelido(e.apelido)
+              }}
+              title={e.nome}
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                apelido === e.apelido
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300'
+              }`}
+            >
+              {e.apelido}
+            </button>
+          ))}
           <Button asChild variant="ghost" size="sm" className="h-7 text-[11px]">
             <Link to="/historico">Histórico</Link>
           </Button>
