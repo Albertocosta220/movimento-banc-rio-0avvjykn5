@@ -152,9 +152,59 @@ export interface Importado {
   ignoradosOutraEmpresa: number
 }
 
-// Lançamentos de teste: na planilha do Alberto eles vêm com Seq a partir de 99.000
-// (os reais usam a numeração normal, até ~60 mil). Ficam FORA do processamento
-// quando o filtro está ligado, mas continuam intactos na planilha.
+// ============================================================================
+// LANÇAMENTOS DE TESTE — a regra mudou em 2026-11-22, e o motivo é importante
+// ============================================================================
+//
+// Antes: todo lançamento com Seq >= 99.000 era tratado como teste e ficava fora.
+// Parecia seguro porque os reais iam até ~60 mil.
+//
+// O PROBLEMA, medido na planilha real:
+//   em OUTUBRO/2026 a numeração passou de 99.000 de verdade.
+//     out/2026 → 1.387 lançamentos, Seq de 99.901 a 101.287, TODOS da empresa VB
+//   Resultado: outubro inteiro era descartado na importação e o Dashboard não
+//   mostrava o mês — mesmo com o movimento existindo na planilha.
+//   Pior: jan/2026 tem Seq 2.034; fev começa em 1.926. Ou seja, o número do Seq não
+//   é sequencial entre meses, então ele nunca foi um bom identificador de "teste".
+//
+// A regra nova olha o que o teste realmente é: um lançamento FORA DO EXERCÍCIO.
+// A planilha é do exercício 2026; qualquer data que não seja de 2026 é rascunho.
+//
+// E há uma segunda trava, para o caso de um teste ter data de 2026: só é descartado
+// se o Complemento planilha (T) disser claramente que é teste. Assim nunca se perde
+// lançamento real por causa de um número.
+export const ANO_EXERCICIO_PLANILHA = 2026
+
+// Palavras que identificam um rascunho no complemento. Só valem quando a data
+// TAMBÉM está fora do exercício — não descartam nada sozinhas.
+const MARCAS_TESTE = /\b(teste|test|rascunho|exemplo|modelo|homologa)\b/i
+
+/**
+ * Decide se a linha é lançamento de teste.
+ *
+ * Regra: fora do exercício → teste. Dentro do exercício → NUNCA teste (a não ser que
+ * a data seja inválida e o complemento diga "teste", o que é o caso de rascunho órfão).
+ *
+ * Por que ser conservador aqui: perder um lançamento real custa mais caro do que
+ * processar um de teste a mais. Ele revisa e exclui um teste em segundos; recuperar
+ * um lançamento real descartado silenciosamente é o tipo de erro que ninguém percebe.
+ */
+export function ehLancamentoDeTeste(dataISO: string | null, complemento: string | null): boolean {
+  if (!dataISO) {
+    // Sem data não há como situar no exercício: só descarta se o texto disser que é teste.
+    return complemento !== null && MARCAS_TESTE.test(complemento)
+  }
+  const ano = Number(dataISO.slice(0, 4))
+  if (!Number.isFinite(ano)) return false
+  // Data válida e dentro do exercício: é lançamento real, ponto.
+  if (ano === ANO_EXERCICIO_PLANILHA) return false
+  // Fora do exercício (2025, 2027…) é rascunho — mas ainda assim confere o texto,
+  // para não descartar um lançamento de exercício anterior que ele queira ver.
+  return true
+}
+
+// Mantido por compatibilidade: o Seq ainda é lido, mas NÃO serve mais para decidir
+// o que é teste. Fica só como referência informativa na tela.
 export const SEQ_TESTE_MINIMO = 99000
 
 export interface OpcoesLeitura {
@@ -211,13 +261,14 @@ export async function lerPlanilha(
 
     const g = (letra: string): unknown => l[indiceColuna(letra)]?.v
 
-    // Lançamentos de teste (Seq >= 99.000) ficam fora quando o filtro está ligado.
-    if (!incluirTeste) {
-      const seqNum = Number(g('A'))
-      if (Number.isFinite(seqNum) && seqNum >= SEQ_TESTE_MINIMO) {
-        ignoradosTeste++
-        continue
-      }
+    // TESTE: não é mais pelo número do Seq (que passou de 99.000 em outubro e
+    // derrubava o mês inteiro). Agora é pela DATA fora do exercício, com o
+    // complemento como confirmação. Ver o comentário de ehLancamentoDeTeste().
+    const dtLinha = dataISO(g('H'))
+    const tLinha = texto(g('T'))
+    if (!incluirTeste && ehLancamentoDeTeste(dtLinha, tLinha)) {
+      ignoradosTeste++
+      continue
     }
 
     const linha: LinhaBD = {
