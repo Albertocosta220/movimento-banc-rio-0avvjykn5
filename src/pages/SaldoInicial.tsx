@@ -367,6 +367,38 @@ export default function SaldoInicial() {
         cor="ambar"
         acoes={
           <span className="flex gap-1.5">
+            {/* IMPORTAR SALDO ANTERIOR — pedido do Alberto:
+                "insere aí um ícone importar saldo anterior para importar a planilha do
+                 saldo inicial se precisar iniciar do zero."
+
+                Por que um botão a mais, se já existe "Importar arquivo" embaixo: aquele
+                fica no rodapé do cartão de abertura, depois da tabela de contas, e quando
+                o saldo já está gravado a pessoa não o encontra. Este fica no CABEÇALHO,
+                onde está a ação de começar — é o caminho para zerar e recomeçar.
+
+                Diferença de comportamento, para não haver dúvida:
+                  • Saldo anterior (aqui)  → LÊ o arquivo e SUBSTITUI o exercício aberto.
+                  • Importar arquivo (embaixo) → o mesmo, mas junto ao seletor de empresa
+                    e exercício, para quem está trabalhando a lista.
+                Os dois chamam a mesma rotina de leitura; só o lugar muda. */}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 border-amber-300 text-[10px] text-amber-800 hover:bg-amber-50"
+              onClick={() => {
+                const ok = window.confirm(
+                  `Importar o saldo inicial anterior para ${empresa} / ${ano}?\n\n` +
+                    'Escolha o arquivo de saldos (RELATORIO DE SALDOS, com Conta Contábil, ' +
+                    'Descrição e Saldo Inicial).\n\n' +
+                    'O que está gravado neste exercício será SUBSTITUÍDO pelo conteúdo do ' +
+                    'arquivo. Os outros exercícios e as outras empresas NÃO são afetados.',
+                )
+                if (ok) inputRef.current?.click()
+              }}
+              title="Importar a planilha do saldo inicial (contas e valores) para começar do zero neste exercício"
+            >
+              <Upload className="mr-1 h-3 w-3" /> Saldo anterior
+            </Button>
             <Button
               size="sm"
               variant="outline"
