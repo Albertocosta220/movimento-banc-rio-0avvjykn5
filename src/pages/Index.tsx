@@ -555,9 +555,11 @@ export default function Index() {
             <Badge variant="secondary" className="bg-amber-100 text-amber-900">
               Pendentes: {r.pendentes.toLocaleString('pt-BR')}
             </Badge>
-            <Badge variant="secondary" className="bg-purple-100 text-purple-800">
-              Aguardando você: {r.resumo.pendentes}
-            </Badge>
+            {r.camposPendentes > 0 && (
+              <Badge variant="secondary" className="bg-purple-100 text-purple-800">
+                Campos a preencher: {r.camposPendentes.toLocaleString('pt-BR')}
+              </Badge>
+            )}
           </CardContent>
         </Card>
       )}
