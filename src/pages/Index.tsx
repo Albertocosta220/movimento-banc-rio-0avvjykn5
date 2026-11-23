@@ -19,6 +19,7 @@ import {
   processar,
   useApp,
   definirEstado,
+  gravarEstadoRemoto as gravarRemoto,
   limparTudo,
   carregarDecisoes,
   carregarLiberadas,
@@ -32,6 +33,9 @@ import { marcarRevisao } from '@/lib/engine/revisao'
 import { registrarDaImportacao } from '@/lib/engine/alteracoes'
 import { lerAlteracoes, definirEscolhaTodos, aplicarEscolhasNoBanco } from '@/lib/engine/alteracoes'
 import {
+  lerEstadoRemoto,
+  temLogin,
+  gravarEstadoRemoto,
   salvarBackup,
   infoBackup,
   baixarBackup,
@@ -68,6 +72,50 @@ import { montarAplicacoes, gerarVBA, gerarDados, baixar, gerarCSV } from '@/lib/
 export default function Index() {
   const navegar = useNavigate()
   const { estado, decisoes, liberados } = useApp()
+
+  // ======================================================================
+  // ABRIR AUTOMATICAMENTE O ESTADO QUE ESTÁ NA CONTA
+  // ======================================================================
+  //
+  // Antes, toda visita começava vazia: ele tinha de reimportar a planilha para ver
+  // qualquer coisa. Com o estado no servidor, o sistema abre já no último retrato
+  // gravado — e o botão "Importar" passa a ser para trocar de base, não para trabalhar.
+  //
+  // Regras:
+  //   • só tenta quando NÃO há planilha na sessão (não sobrescreve o que ele acabou de
+  //     importar);
+  //   • não faz nada sem login;
+  //   • silencioso: se não há nada gravado, a abertura normal aparece como sempre.
+  const [abrindoConta, setAbrindoConta] = useState(false)
+  const [semBaseNaConta, setSemBaseNaConta] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    if (estado) return
+    if (!temLogin()) return
+    setAbrindoConta(true)
+    void (async () => {
+      try {
+        const remoto = await lerEstadoRemoto(2026)
+        if (!vivo) return
+        if (!remoto || !remoto.estado) {
+          setSemBaseNaConta(true)
+          return
+        }
+        definirEstado(remoto.estado)
+        setEtapa('')
+        toast.success(
+          `Base aberta da sua conta · ${remoto.total_linhas.toLocaleString('pt-BR')} lançamentos` +
+            (remoto.apelido ? ` de ${remoto.apelido}` : ''),
+        )
+      } finally {
+        if (vivo) setAbrindoConta(false)
+      }
+    })()
+    return () => {
+      vivo = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [etapa, setEtapa] = useState<string>('')
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -292,6 +340,34 @@ export default function Index() {
       // a planilha, quando ele responder "não" à pergunta da abertura.
       await salvarSnapshot(novoEstado)
       setSnapshot(await resumoSnapshot())
+
+      // ------------------------------------------------------------------
+      // GRAVA NO SERVIDOR — é isto que acaba com "cada acesso mostra diferente".
+      //
+      // O estado local (snapshot) continua sendo a cópia rápida do computador; esta
+      // gravação é a que acompanha o USUÁRIO. Depois dela, abrir pelo preview, pela
+      // produção, pelo app Skip ou por outro computador mostra os mesmos números —
+      // porque o dado está na conta, não na gaveta do navegador.
+      //
+      // Falha aqui NÃO interrompe a importação: o trabalho local já está salvo. A tela
+      // apenas avisa que a sincronização não foi feita, e ele pode repetir no botão.
+      // ------------------------------------------------------------------
+      setEtapa('Gravando na sua conta (sincroniza entre aparelhos)…')
+      const remoto = await gravarEstadoRemoto(
+        novoEstado,
+        Number((linhas[0]?.dt ?? new Date().toISOString()).slice(0, 4)) || 2026,
+        apelidoUsado ?? null,
+      )
+      if (remoto.ok) {
+        toast.success(
+          `Gravado na sua conta — abra em qualquer aparelho com o mesmo e-mail (${Math.round((remoto.bytes ?? 0) / 1024).toLocaleString('pt-BR')} KB)`,
+        )
+      } else {
+        toast.warning(
+          `Importação salva neste computador, mas NÃO sincronizou: ${remoto.erro ?? 'sem login'}. Use “Sincronizar” para tentar de novo.`,
+          { duration: 9000 },
+        )
+      }
 
       // CÓPIA AUTOMÁTICA (2/2) — depois de gravar, com o estado novo.
       // Fica uma cópia com as decisões já reconciliadas com a planilha importada.
