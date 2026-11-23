@@ -43,6 +43,7 @@ import {
   lerAjustes,
   lerContaAjuste,
   gravarContaAjuste,
+  fixarContaAjuste2539,
   NOME_CONTA_AJUSTE,
   descreverFalta,
   type LancamentoIncompleto,

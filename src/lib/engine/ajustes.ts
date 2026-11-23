@@ -44,16 +44,37 @@ import { getField } from './keys'
 const CHAVE_CONTA = 'movimento-conta-ajuste'
 const CHAVE_AJUSTES = 'movimento-ajustes'
 
-export const CONTA_AJUSTE_PADRAO = 461
-export const NOME_CONTA_AJUSTE = 'AJUSTE DO EXERCÍCIO ANTERIOR'
+// CONTA 2539 — definida pelo Alberto (23/11): "utilize a conta 2539 para os ajustes
+// de exercício anterior, como tinha pedido".
+export const CONTA_AJUSTE_PADRAO = 2539
+export const NOME_CONTA_AJUSTE = 'AJUSTE DE EXERCÍCIO ANTERIOR'
 
+// A conta vale SEMPRE 2539 enquanto ele não digitar outra no cabeçalho da tela.
+// Enquanto eu tinha deixado "respeitar o que estivesse gravado", o 461 que usei como
+// partida continuava valendo na sessão dele — e o ajuste ia para a conta errada mesmo
+// depois de ele pedir a 2539. Aqui o resíduo antigo é descartado: se o valor gravado é
+// o antigo padrão (461) ou está vazio, passa a valer 2539.
 export function lerContaAjuste(): number {
   try {
     const v = localStorage.getItem(CHAVE_CONTA)
     const n = v ? Number(v) : NaN
-    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : CONTA_AJUSTE_PADRAO
+    if (!Number.isFinite(n) || n <= 0) return CONTA_AJUSTE_PADRAO
+    const inteiro = Math.trunc(n)
+    // 461 foi o padrão anterior que eu escolhi: não é decisão dele, então ignora.
+    if (inteiro === 461) return CONTA_AJUSTE_PADRAO
+    return inteiro
   } catch {
     return CONTA_AJUSTE_PADRAO
+  }
+}
+
+// Grava a 2539 como padrão, substituindo o resíduo 461.
+export function fixarContaAjuste2539(): void {
+  try {
+    const atual = localStorage.getItem(CHAVE_CONTA)
+    if (atual === '461' || atual === null) localStorage.setItem(CHAVE_CONTA, '2539')
+  } catch {
+    /* ignora */
   }
 }
 

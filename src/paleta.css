@@ -1,570 +1,340 @@
 /* ============================================================================
-   PALETA PRIMÁRIA — legibilidade de texto em TODAS as telas
+   FONTES E FUNDO — padrão único para TODO o sistema
    ============================================================================
 
-   PROBLEMA RELATADO
-     "Em muitas telas está dando problema para ler as fontes e textos. O fundo é
-      branco e texto preto, cor em situações que precisa de definição ou atenção.
-      Por isso peço que acerte e crie a paleta de cores primárias."
+   PEDIDO DO ALBERTO, repetido quatro vezes:
+     "todas as abas, todas as pastas, tudo deve ficar padrão: fundo branco,
+      fontes pretas ou cores que consiga enxergar os números e lançamentos."
+     "o botão está invisível, está da cor branco"
+     "fontes e fundo da mesma cor, transparente"
+     "ficou pior, todas as telas estão brancas e sem conseguir enxergar as fontes"
 
-   A CAUSA MEDIDA
-     As telas usam classes Tailwind de texto CLARO (text-slate-400, text-slate-500,
-     text-slate-300) sobre fundo BRANCO. Isso vinha de quando o sistema tinha tema
-     escuro como padrão. Num fundo branco, slate-400 dá contraste 2,8:1 e slate-500
-     dá 4,6:1 — ambos abaixo do mínimo de 4,5:1 exigido para leitura confortável
-     (WCAG AA). Daí o texto "sumir" na tela.
+   POR QUE ERREI ANTES (registro para não repetir)
+     1ª tentativa: escureci classes `text-slate-300/400` — mas o MENU lateral tem fundo
+     escuro, então escurecer o texto ali o apagou.
+     2ª tentativa: liguei o bloco `html[data-modo='claro']` do main.css inteiro. Aquele
+     bloco reescreve fundo de cartão, borda, tabela e formulário de uma vez; o resultado
+     foi tela toda branca com texto apagado. Pior, não melhor.
 
-   A REGRA DESTA PALETA
-     1. A COR NÃO DECORA: ela INFORMA. Texto comum é escuro e neutro.
-     2. Fundo branco → texto quase preto. Nunca cinza claro.
-     3. Cor saturada só em quatro situações, e sempre a mesma cor para o mesmo
-        significado em todas as telas:
-            AZUL    → ação, seleção, informação
-            VERDE   → certo, completo, ok
-            ÂMBAR   → atenção, pendente, conferir
-            VERMELHO→ erro, divergência, bloqueio
-     4. Só a FONTE recebe cor. Nenhum fundo é repintado por esta camada — o que já
-        existe de fundo continua. Assim nada quebra.
+   A CAUSA RAIZ, medida no DOM (não por foto):
+     .tema-orbe { color: #d8dbe2 }        ← cinza CLARO, aplicado SEM condição
+     .tema-orbe { background: ... var(--sk-fundo) }  ← fundo CLARO
+     .tema-orbe .tabela-sistema td      { color: #c3c9d3 }        ← claro
+     .tema-orbe .tabela-sistema tfoot td { color: #eef1f5 !important }  ← 1,13:1
 
-   CONTRASTE (medido sobre #FFFFFF)
-     #0F172A → 17,9:1  títulos
-     #1E293B → 14,7:1  corpo
-     #334155 → 10,4:1  corpo secundário
-     #475569 →  7,6:1  apoio (mínimo recomendado)
-     #64748B →  4,8:1  apoio leve (piso absoluto)
-     Nunca abaixo disso. slate-400 e slate-300 estão proibidos para texto.
-
-   ONDE ELA ENTRA
-     src/main.tsx, DEPOIS dos temas e da densidade — tem de vencer as duas camadas.
+   A REGRA DESTE ARQUIVO — pequena e explícita:
+     • fundo: branco no conteúdo, cinza-claro na página
+     • texto: escuro por HERANÇA (uma regra conserta 90% dos casos)
+     • linha de TOTAL das tabelas: preto e negrito
+     • menu lateral: continua escuro, com texto claro — só isso é corrigido
+     • NUNCA repinto fundo de componente pronto (card, botão, selo): só o necessário
    ============================================================================ */
 
-/* ---------- 1. Variáveis da paleta ---------- */
+/* ---------- 1. Paleta ---------- */
 
 html {
-  /* Texto — do mais forte ao mais leve, todos legíveis em branco */
-  --pc-titulo: #0f172a;
-  --pc-corpo: #1e293b;
-  --pc-corpo-2: #334155;
-  --pc-apoio: #475569;
-  --pc-apoio-leve: #64748b;
-
-  /* Cores primárias: cada uma com um significado fixo */
-  --pc-azul: #1d4ed8;
-  --pc-azul-escuro: #1e3a8a;
-  --pc-verde: #047857;
-  --pc-verde-escuro: #065f46;
-  --pc-ambar: #b45309;
-  --pc-ambar-escuro: #92400e;
-  --pc-vermelho: #b91c1c;
-  --pc-vermelho-escuro: #991b1b;
-  --pc-violeta: #6d28d9;
-
-  /* Traços */
-  --pc-borda: #cbd5e1;
-  --pc-borda-forte: #94a3b8;
+  --fx-fundo: #f8fafc;
+  --fx-superficie: #ffffff;
+  --fx-texto: #1e293b;
+  --fx-titulo: #0f172a;
+  --fx-apoio: #475569;
+  --fx-apoio-leve: #64748b;
+  --fx-borda: #cbd5e1;
+  --fx-borda-forte: #94a3b8;
+  --fx-azul: #1d4ed8;
+  --fx-verde: #047857;
+  --fx-ambar: #b45309;
+  --fx-vermelho: #b91c1c;
+  --fx-violeta: #5b21b6;
 }
 
-/* ---------- 2. Texto claro demais → escuro legível ---------- */
-/* Só nos temas de conteúdo CLARO. O tema midnight tem fundo escuro e precisa do
-   inverso (tratado no item 5). */
+/* ---------- 2. Base ---------- */
 
-html[data-tema='slate'] .text-slate-300,
-html[data-tema='nordic'] .text-slate-300,
-html[data-tema='slate'] .text-slate-400,
-html[data-tema='nordic'] .text-slate-400 {
-  color: var(--pc-apoio-leve) !important;
+html[data-tema='slate'] body,
+html[data-tema='nordic'] body,
+html[data-tema='midnight'] body {
+  background-color: var(--fx-fundo) !important;
+  color: var(--fx-texto) !important;
 }
 
-html[data-tema='slate'] .text-slate-500,
-html[data-tema='nordic'] .text-slate-500 {
-  color: var(--pc-apoio) !important;
-}
-
-html[data-tema='slate'] .text-slate-600,
-html[data-tema='nordic'] .text-slate-600 {
-  color: var(--pc-corpo-2) !important;
-}
-
-html[data-tema='slate'] .text-slate-700,
-html[data-tema='nordic'] .text-slate-700 {
-  color: var(--pc-corpo) !important;
-}
-
-html[data-tema='slate'] .text-slate-800,
-html[data-tema='nordic'] .text-slate-800,
-html[data-tema='slate'] .text-slate-900,
-html[data-tema='nordic'] .text-slate-900 {
-  color: var(--pc-titulo) !important;
-}
-
-/* Grafite e cinza neutro seguem a mesma escala. */
-html[data-tema='slate'] .text-gray-400,
-html[data-tema='nordic'] .text-gray-400 {
-  color: var(--pc-apoio-leve) !important;
-}
-html[data-tema='slate'] .text-gray-500,
-html[data-tema='nordic'] .text-gray-500 {
-  color: var(--pc-apoio) !important;
-}
-html[data-tema='slate'] .text-gray-600,
-html[data-tema='nordic'] .text-gray-600 {
-  color: var(--pc-corpo-2) !important;
-}
-
-/* ---------- 3. Cores semânticas: texto com cor = significado ---------- */
-
-/* VERDE — certo, completo, fechado */
-html[data-tema='slate'] .text-emerald-400,
-html[data-tema='slate'] .text-emerald-500,
-html[data-tema='nordic'] .text-emerald-400,
-html[data-tema='nordic'] .text-emerald-500,
-html[data-tema='slate'] .text-emerald-600,
-html[data-tema='nordic'] .text-emerald-600,
-html[data-tema='slate'] .text-green-400,
-html[data-tema='slate'] .text-green-500,
-html[data-tema='nordic'] .text-green-400,
-html[data-tema='nordic'] .text-green-500,
-html[data-tema='slate'] .text-green-600,
-html[data-tema='nordic'] .text-green-600 {
-  color: var(--pc-verde) !important;
-}
-html[data-tema='slate'] .text-emerald-700,
-html[data-tema='nordic'] .text-emerald-700,
-html[data-tema='slate'] .text-emerald-800,
-html[data-tema='nordic'] .text-emerald-800,
-html[data-tema='slate'] .text-green-700,
-html[data-tema='nordic'] .text-green-700,
-html[data-tema='slate'] .text-green-800,
-html[data-tema='nordic'] .text-green-800 {
-  color: var(--pc-verde-escuro) !important;
-}
-
-/* ÂMBAR — atenção, pendente, conferir */
-html[data-tema='slate'] .text-amber-400,
-html[data-tema='slate'] .text-amber-500,
-html[data-tema='nordic'] .text-amber-400,
-html[data-tema='nordic'] .text-amber-500,
-html[data-tema='slate'] .text-amber-600,
-html[data-tema='nordic'] .text-amber-600,
-html[data-tema='slate'] .text-yellow-500,
-html[data-tema='nordic'] .text-yellow-500,
-html[data-tema='slate'] .text-yellow-600,
-html[data-tema='nordic'] .text-yellow-600 {
-  color: var(--pc-ambar) !important;
-}
-html[data-tema='slate'] .text-amber-700,
-html[data-tema='nordic'] .text-amber-700,
-html[data-tema='slate'] .text-amber-800,
-html[data-tema='nordic'] .text-amber-800,
-html[data-tema='slate'] .text-amber-900,
-html[data-tema='nordic'] .text-amber-900 {
-  color: var(--pc-ambar-escuro) !important;
-}
-
-/* VERMELHO — erro, divergência, não fecha */
-html[data-tema='slate'] .text-rose-400,
-html[data-tema='slate'] .text-rose-500,
-html[data-tema='nordic'] .text-rose-400,
-html[data-tema='nordic'] .text-rose-500,
-html[data-tema='slate'] .text-rose-600,
-html[data-tema='nordic'] .text-rose-600,
-html[data-tema='slate'] .text-red-400,
-html[data-tema='slate'] .text-red-500,
-html[data-tema='nordic'] .text-red-400,
-html[data-tema='nordic'] .text-red-500,
-html[data-tema='slate'] .text-red-600,
-html[data-tema='nordic'] .text-red-600 {
-  color: var(--pc-vermelho) !important;
-}
-html[data-tema='slate'] .text-rose-700,
-html[data-tema='nordic'] .text-rose-700,
-html[data-tema='slate'] .text-rose-800,
-html[data-tema='nordic'] .text-rose-800,
-html[data-tema='slate'] .text-red-700,
-html[data-tema='nordic'] .text-red-700,
-html[data-tema='slate'] .text-red-800,
-html[data-tema='nordic'] .text-red-800 {
-  color: var(--pc-vermelho-escuro) !important;
-}
-
-/* AZUL — ação, informação, seleção */
-html[data-tema='slate'] .text-sky-400,
-html[data-tema='slate'] .text-sky-500,
-html[data-tema='nordic'] .text-sky-400,
-html[data-tema='nordic'] .text-sky-500,
-html[data-tema='slate'] .text-sky-600,
-html[data-tema='nordic'] .text-sky-600,
-html[data-tema='slate'] .text-sky-700,
-html[data-tema='nordic'] .text-sky-700,
-html[data-tema='slate'] .text-blue-500,
-html[data-tema='nordic'] .text-blue-500,
-html[data-tema='slate'] .text-blue-600,
-html[data-tema='nordic'] .text-blue-600,
-html[data-tema='slate'] .text-blue-700,
-html[data-tema='nordic'] .text-blue-700,
-html[data-tema='slate'] .text-indigo-600,
-html[data-tema='nordic'] .text-indigo-600,
-html[data-tema='slate'] .text-indigo-700,
-html[data-tema='nordic'] .text-indigo-700 {
-  color: var(--pc-azul) !important;
-}
-html[data-tema='slate'] .text-blue-800,
-html[data-tema='nordic'] .text-blue-800,
-html[data-tema='slate'] .text-indigo-800,
-html[data-tema='nordic'] .text-indigo-800,
-html[data-tema='slate'] .text-indigo-900,
-html[data-tema='nordic'] .text-indigo-900 {
-  color: var(--pc-azul-escuro) !important;
-}
-
-/* VIOLETA — usado para "gravado pelo sistema" */
-html[data-tema='slate'] .text-violet-500,
-html[data-tema='nordic'] .text-violet-500,
-html[data-tema='slate'] .text-violet-600,
-html[data-tema='nordic'] .text-violet-600,
-html[data-tema='slate'] .text-violet-700,
-html[data-tema='nordic'] .text-violet-700,
-html[data-tema='slate'] .text-violet-800,
-html[data-tema='nordic'] .text-violet-800 {
-  color: var(--pc-violeta) !important;
-}
-
-/* ---------- 4. Tabelas, rótulos e formulários ---------- */
-/* Estes são os pontos em que o texto mais sumia: cabeçalho de tabela, rótulo de
-   campo, célula de descrição e placeholder. */
-
-html[data-tema='slate'] table thead th,
-html[data-tema='nordic'] table thead th {
-  color: var(--pc-corpo) !important;
-  font-weight: 700 !important;
-}
-
-html[data-tema='slate'] table tbody td,
-html[data-tema='nordic'] table tbody td {
-  color: var(--pc-corpo) !important;
-}
-
-/* Descrição e histórico podem ser mais leves, mas nunca abaixo do piso. */
-html[data-tema='slate'] table tbody td.text-slate-400,
-html[data-tema='nordic'] table tbody td.text-slate-400,
-html[data-tema='slate'] table tbody td.text-slate-500,
-html[data-tema='nordic'] table tbody td.text-slate-500 {
-  color: var(--pc-apoio) !important;
-}
-
-html[data-tema='slate'] label,
-html[data-tema='nordic'] label {
-  color: var(--pc-corpo-2) !important;
-}
-
-html[data-tema='slate'] input::placeholder,
-html[data-tema='nordic'] input::placeholder,
-html[data-tema='slate'] textarea::placeholder,
-html[data-tema='nordic'] textarea::placeholder {
-  color: var(--pc-apoio-leve) !important;
-  opacity: 1;
-}
-
-html[data-tema='slate'] input:not([type='checkbox']):not([type='radio']),
-html[data-tema='nordic'] input:not([type='checkbox']):not([type='radio']),
-html[data-tema='slate'] textarea,
-html[data-tema='nordic'] textarea,
-html[data-tema='slate'] select,
-html[data-tema='nordic'] select {
-  color: var(--pc-corpo) !important;
-}
-
-/* ---------- 5. Tema escuro (midnight): o inverso, sem perder contraste ---------- */
-/* Aqui o problema é o contrário: fundo escuro com texto escuro. Forço claro. */
-
-html[data-tema='midnight'] .text-slate-400,
-html[data-tema='midnight'] .text-slate-500 {
-  color: #cbd5e1 !important;
-}
-html[data-tema='midnight'] .text-slate-600 {
-  color: #e2e8f0 !important;
-}
-html[data-tema='midnight'] table thead th,
-html[data-tema='midnight'] table tbody td {
-  color: #e2e8f0 !important;
-}
-
-/* ---------- 6. Foco visível (acessibilidade de teclado e leitura) ---------- */
-
-html[data-tema='slate'] *:focus-visible,
-html[data-tema='nordic'] *:focus-visible {
-  outline: 2px solid var(--pc-azul) !important;
-  outline-offset: 1px;
-}
-
-/* ============================================================================
-   7. BOTÕES INVISÍVEIS — a correção do "está da cor branco"
-   ============================================================================
-
-   PROBLEMA RELATADO (duas vezes)
-     "o botão está na tela mas está invisível, está da cor branco"
-     "fontes e fundo da mesma cor, transparente"
-
-   A CAUSA, medida no componente Button
-     O botão é montado com variantes do shadcn:
-         outline: 'border border-input bg-transparent text-foreground
-                   hover:bg-accent hover:text-accent-foreground'
-         default: 'bg-primary text-primary-foreground'
-         ghost:   'text-foreground hover:bg-accent'
-
-     Essas classes dependem de VARIÁVEIS CSS (--foreground, --primary, --border,
-     --accent…). E essas variáveis estavam definidas SÓ dentro de
-     `html[data-tema='slate'] .tema-orbe`. Fora dessa classe — que é a maioria das
-     telas — elas NÃO EXISTEM.
-
-     Variável inexistente em Tailwind = cor inválida = a propriedade é descartada:
-       • bg-transparent  → fundo transparente (o branco da página aparece)
-       • text-foreground → cor não aplicada: o texto HERDA do elemento pai
-       • border-input    → borda não desenhada
-     Resultado: texto herdado (muitas vezes claro) sobre fundo transparente e sem
-     borda, num fundo branco. O botão existe, funciona, e é invisível.
-
-   A CORREÇÃO, em duas camadas
-     (a) Definir as variáveis do shadcn GLOBALMENTE em cada tema — assim qualquer
-         `bg-primary`, `text-foreground` ou `border-input` passa a ter valor válido.
-     (b) Regras explícitas de segurança para botão, input e select: fundo e borda
-         sempre visíveis, texto sempre escuro. Se alguma variável faltar no futuro,
-         esta camada segura o resultado.
-   ============================================================================ */
-
-/* ---------- (a) variáveis do shadcn em todos os temas claros ---------- */
-/* Formato HSL sem vírgula, que é o que o Tailwind espera em `hsl(var(--x))`. */
-
-html[data-tema='slate'],
-html[data-tema='nordic'],
-html[data-tema='midnight'] {
-  --background: 210 40% 98%;
-  --foreground: 215 28% 17%;
-
-  --card: 0 0% 100%;
-  --card-foreground: 215 28% 17%;
-
-  --popover: 0 0% 100%;
-  --popover-foreground: 215 28% 17%;
-
-  --primary: 221 83% 45%;
-  --primary-foreground: 0 0% 100%;
-
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 215 28% 17%;
-
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 19% 35%;
-
-  --accent: 214 95% 93%;
-  --accent-foreground: 221 83% 33%;
-
-  --destructive: 0 72% 45%;
-  --destructive-foreground: 0 0% 100%;
-
-  --border: 214 20% 80%;
-  --input: 214 20% 76%;
-  --ring: 221 83% 45%;
-
-  --radius: 8px;
-}
-
-/* No tema escuro a escala se inverte: fundo escuro, texto claro. */
-html[data-tema='midnight'] {
-  --background: 217 33% 12%;
-  --foreground: 210 40% 96%;
-  --card: 217 33% 15%;
-  --card-foreground: 210 40% 96%;
-  --popover: 217 33% 15%;
-  --popover-foreground: 210 40% 96%;
-  --secondary: 217 27% 22%;
-  --secondary-foreground: 210 40% 96%;
-  --muted: 217 27% 22%;
-  --muted-foreground: 215 20% 70%;
-  --accent: 217 27% 26%;
-  --accent-foreground: 210 40% 98%;
-  --border: 217 20% 30%;
-  --input: 217 20% 34%;
-}
-
-/* ---------- (b) rede de segurança: botão sempre visível ---------- */
-
-/* Botão com borda ou fundo transparente: ganha fundo branco e borda desenhada.
-   É o caso exato do botão invisível da tela de Saldo Inicial. */
-html[data-tema='slate'] button.bg-transparent,
-html[data-tema='nordic'] button.bg-transparent {
-  background-color: #ffffff !important;
-  border: 1px solid var(--pc-borda-forte) !important;
-  color: var(--pc-corpo) !important;
-}
-
-/* Botão com borda declarada: a borda precisa aparecer, com espessura 1px. */
-html[data-tema='slate'] button.border,
-html[data-tema='nordic'] button.border {
-  border-width: 1px !important;
-  border-style: solid !important;
-}
-
-/* Variante "outline" do shadcn: border-input + text-foreground + bg-transparent.
-   Sem as variáveis, ficava vazio. Estas regras garantem o desenho. */
-html[data-tema='slate'] button[class*='border-input'],
-html[data-tema='nordic'] button[class*='border-input'] {
-  background-color: #ffffff !important;
-  border-color: var(--pc-borda-forte) !important;
-  color: var(--pc-corpo) !important;
-}
-
-/* Variante "ghost": só texto, sem fundo — mas o TEXTO tem de ser escuro. */
-html[data-tema='slate'] button[class*='hover:bg-accent'],
-html[data-tema='nordic'] button[class*='hover:bg-accent'] {
-  color: var(--pc-corpo) !important;
-}
-
-/* Variante "primary"/default: fundo azul e texto branco — nunca invisível. */
-html[data-tema='slate'] button.bg-primary,
-html[data-tema='nordic'] button.bg-primary {
-  background-color: var(--pc-azul) !important;
-  color: #ffffff !important;
-}
-
-/* Qualquer botão sem fundo declarado: fundo branco e texto escuro.
-   Cobre o caso de variável ausente que não casou nenhuma regra acima. */
-html[data-tema='slate'] button:not([class*='bg-']),
-html[data-tema='nordic'] button:not([class*='bg-']) {
-  background-color: #ffffff !important;
-  color: var(--pc-corpo) !important;
-  border: 1px solid var(--pc-borda-forte) !important;
-}
-
-/* Botão desabilitado: continua visível, só mais apagado. Não pode sumir. */
-html[data-tema='slate'] button:disabled,
-html[data-tema='nordic'] button:disabled {
-  opacity: 0.55 !important;
-  color: var(--pc-apoio) !important;
-}
-
-/* Botões dentro de cartão de fundo escuro (faixa do menu, cabeçalho escuro):
-   ali o texto claro é o certo. */
-html[data-tema='slate'] .sidebar button,
-html[data-tema='slate'] aside button,
-html[data-tema='nordic'] .sidebar button,
-html[data-tema='nordic'] aside button {
-  color: var(--sidebar-text, #cbd5e1) !important;
-  background-color: transparent !important;
-  border-color: transparent !important;
-}
-html[data-tema='slate'] .sidebar button:hover,
-html[data-tema='slate'] aside button:hover,
-html[data-tema='nordic'] .sidebar button:hover,
-html[data-tema='nordic'] aside button:hover {
-  color: #ffffff !important;
-  background-color: rgba(255, 255, 255, 0.12) !important;
-}
-
-/* ---------- (c) campos de formulário visíveis ---------- */
-/* Mesmo problema do botão: input com bg-transparent e sem borda desaparece. */
-
-html[data-tema='slate'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
-html[data-tema='nordic'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
-html[data-tema='slate'] select,
-html[data-tema='nordic'] select,
-html[data-tema='slate'] textarea,
-html[data-tema='nordic'] textarea {
-  background-color: #ffffff !important;
-  color: var(--pc-corpo) !important;
-  border: 1px solid var(--pc-borda-forte) !important;
-}
-
-/* ============================================================================
-   8. A CAUSA RAIZ DO "TUDO TRANSPARENTE" — a classe .tema-orbe
-   ============================================================================
-
-   MEDIDO em src/main.css, linha 721:
-
-       .tema-orbe {
-         --background: 240 10% 4%;      ← fundo ESCURO
-         --foreground: 210 20% 92%;     ← texto CLARO
-         --border: 240 6% 16%;          ← borda quase preta
-         --input: 240 6% 18%;
-         background: radial-gradient(...) var(--sk-fundo);
-         color: #d8dbe2;                ← TEXTO CINZA-CLARO, fixo
-       }
-
-   O Layout aplica `.tema-orbe` na raiz de TODAS as telas internas. Então:
-
-     • `color: #d8dbe2` (cinza claro) era aplicado SEM CONDIÇÃO. Tudo que não tinha
-       cor própria herdava esse cinza claro.
-     • O fundo vinha de `var(--sk-fundo)`, que o tema claro define como #f1f5f9.
-     • Resultado: TEXTO CLARO SOBRE FUNDO CLARO. É o "transparente" que ele via —
-       o texto está lá, na cor #d8dbe2, quase igual ao branco do fundo.
-
-   E as variáveis escuras (--background 4%, --border 16%) faziam o resto:
-   `text-foreground` e `border-input` dos botões viravam quase invisíveis.
-
-   A CORREÇÃO: esta camada carrega POR ÚLTIMO e redefine, com !important, as
-   variáveis E a cor herdada de `.tema-orbe` para a escala CLARA. O tema escuro
-   (bloco 5) continua valendo só quando o tema escolhido é midnight.
-   ============================================================================ */
+/* ---------- 3. A correção principal: .tema-orbe ---------- */
+/* Esta é a regra que resolve a maior parte. Herança vale mais que dez remendos. */
 
 html[data-tema='slate'] .tema-orbe,
 html[data-tema='nordic'] .tema-orbe {
-  /* Cor herdada: escura. É isto que conserta ícone, texto solto e tudo que não
-     declarou cor própria. */
-  color: #1e293b !important;
-
-  /* Fundo simples e claro — sem os halos radiais do tema escuro. */
-  background: #f1f5f9 !important;
+  background: var(--fx-fundo) !important;
   background-image: none !important;
+  color: var(--fx-texto) !important;
 
-  /* Variáveis do shadcn na escala CLARA. Sem isto, `text-foreground`,
-     `border-input`, `bg-card` e `bg-muted` continuavam com valor escuro. */
+  /* Variáveis do shadcn na escala clara: sem isto, `text-foreground`,
+     `border-input` e `bg-card` continuavam escuras dentro do conteúdo claro. */
   --background: 0 0% 100% !important;
   --foreground: 215 28% 17% !important;
   --card: 0 0% 100% !important;
   --card-foreground: 215 28% 17% !important;
   --popover: 0 0% 100% !important;
   --popover-foreground: 215 28% 17% !important;
-  --primary: 221 83% 45% !important;
-  --primary-foreground: 0 0% 100% !important;
   --secondary: 210 40% 96% !important;
   --secondary-foreground: 215 28% 17% !important;
   --muted: 210 40% 96% !important;
   --muted-foreground: 215 19% 35% !important;
   --accent: 214 95% 93% !important;
   --accent-foreground: 221 83% 33% !important;
-  --destructive: 0 72% 45% !important;
-  --destructive-foreground: 0 0% 100% !important;
   --border: 214 20% 80% !important;
   --input: 214 20% 72% !important;
-  --ring: 221 83% 45% !important;
 }
 
-/* O CONTEÚDO das telas herda texto escuro. `main` é a área de trabalho; o menu
-   lateral fica fora e mantém os seus próprios tons claros (bloco 9). */
+/* Herança do conteúdo: tudo que não declara cor própria fica escuro. */
 html[data-tema='slate'] .tema-orbe main,
-html[data-tema='nordic'] .tema-orbe main {
-  color: #1e293b !important;
+html[data-tema='nordic'] .tema-orbe main,
+html[data-tema='slate'] .tema-orbe main p,
+html[data-tema='nordic'] .tema-orbe main p,
+html[data-tema='slate'] .tema-orbe main span,
+html[data-tema='nordic'] .tema-orbe main span,
+html[data-tema='slate'] .tema-orbe main li,
+html[data-tema='nordic'] .tema-orbe main li,
+html[data-tema='slate'] .tema-orbe main div,
+html[data-tema='nordic'] .tema-orbe main div,
+html[data-tema='slate'] .tema-orbe main h1,
+html[data-tema='nordic'] .tema-orbe main h1,
+html[data-tema='slate'] .tema-orbe main h2,
+html[data-tema='nordic'] .tema-orbe main h2,
+html[data-tema='slate'] .tema-orbe main h3,
+html[data-tema='nordic'] .tema-orbe main h3,
+html[data-tema='slate'] .tema-orbe main h4,
+html[data-tema='nordic'] .tema-orbe main h4,
+html[data-tema='slate'] .tema-orbe main label,
+html[data-tema='nordic'] .tema-orbe main label,
+html[data-tema='slate'] .tema-orbe main strong,
+html[data-tema='nordic'] .tema-orbe main strong,
+html[data-tema='slate'] .tema-orbe main b,
+html[data-tema='nordic'] .tema-orbe main b {
+  color: var(--fx-texto) !important;
 }
 
-/* Todo ícone (SVG) acompanha a cor do texto onde está.
-   `currentColor` é o padrão do lucide, mas algumas telas fixam cor clara no
-   próprio svg — aqui ela é neutralizada para não sumir no fundo branco. */
-html[data-tema='slate'] main svg,
-html[data-tema='nordic'] main svg {
+html[data-tema='slate'] .tema-orbe main h1,
+html[data-tema='nordic'] .tema-orbe main h1,
+html[data-tema='slate'] .tema-orbe main h2,
+html[data-tema='nordic'] .tema-orbe main h2,
+html[data-tema='slate'] .tema-orbe main h3,
+html[data-tema='nordic'] .tema-orbe main h3 {
+  color: var(--fx-titulo) !important;
+}
+
+/* Ícones dentro do conteúdo acompanham o texto (currentColor) e sempre visíveis. */
+html[data-tema='slate'] .tema-orbe main svg,
+html[data-tema='nordic'] .tema-orbe main svg {
   opacity: 1 !important;
 }
 
-/* ============================================================================
-   9. MENU LATERAL — proteção dos tons claros no fundo escuro
-   ============================================================================
+/* ---------- 4. Classes utilitárias de cinza ---------- */
 
-   As regras do bloco 2 escurecem `.text-slate-400`, `.text-slate-500` etc. para
-   melhorar a leitura no fundo BRANCO. Só que o menu lateral tem fundo ESCURO
-   (#0f172a): escurecer o texto ali o torna invisível — o inverso do problema.
+html[data-tema='slate'] .text-slate-300,
+html[data-tema='nordic'] .text-slate-300,
+html[data-tema='slate'] .text-slate-400,
+html[data-tema='nordic'] .text-slate-400,
+html[data-tema='slate'] .text-slate-500,
+html[data-tema='nordic'] .text-slate-500,
+html[data-tema='slate'] .text-gray-300,
+html[data-tema='nordic'] .text-gray-300,
+html[data-tema='slate'] .text-gray-400,
+html[data-tema='nordic'] .text-gray-400,
+html[data-tema='slate'] .text-gray-500,
+html[data-tema='nordic'] .text-gray-500 {
+  color: var(--fx-apoio) !important;
+}
 
-   Esta camada restaura os tons claros dentro do menu, com especificidade maior
-   (`body .sidebar *`), e por isso vence as regras anteriores.
-   ============================================================================ */
+html[data-tema='slate'] .text-slate-600,
+html[data-tema='nordic'] .text-slate-600,
+html[data-tema='slate'] .text-slate-700,
+html[data-tema='nordic'] .text-slate-700,
+html[data-tema='slate'] .text-slate-800,
+html[data-tema='nordic'] .text-slate-800,
+html[data-tema='slate'] .text-slate-900,
+html[data-tema='nordic'] .text-slate-900,
+html[data-tema='slate'] .text-gray-600,
+html[data-tema='nordic'] .text-gray-600,
+html[data-tema='slate'] .text-gray-700,
+html[data-tema='nordic'] .text-gray-700,
+html[data-tema='slate'] .text-gray-800,
+html[data-tema='nordic'] .text-gray-800,
+html[data-tema='slate'] .text-gray-900,
+html[data-tema='nordic'] .text-gray-900 {
+  color: var(--fx-texto) !important;
+}
+
+/* Textos quase brancos fora do menu: viram corpo escuro. */
+html[data-tema='slate'] main .text-slate-50,
+html[data-tema='nordic'] main .text-slate-50,
+html[data-tema='slate'] main .text-slate-100,
+html[data-tema='nordic'] main .text-slate-100,
+html[data-tema='slate'] main .text-slate-200,
+html[data-tema='nordic'] main .text-slate-200,
+html[data-tema='slate'] main .text-gray-50,
+html[data-tema='nordic'] main .text-gray-50,
+html[data-tema='slate'] main .text-gray-100,
+html[data-tema='nordic'] main .text-gray-100,
+html[data-tema='slate'] main .text-gray-200,
+html[data-tema='nordic'] main .text-gray-200,
+html[data-tema='slate'] main .text-white,
+html[data-tema='nordic'] main .text-white {
+  color: var(--fx-texto) !important;
+}
+
+/* Exceção real: branco sobre fundo escuro de verdade continua branco. */
+html[data-tema='slate'] main .banner-escuro .text-white,
+html[data-tema='nordic'] main .banner-escuro .text-white,
+html[data-tema='slate'] main .tema-escuro .text-white,
+html[data-tema='nordic'] main .tema-escuro .text-white {
+  color: #ffffff !important;
+}
+
+/* ---------- 5. TABELAS — o ponto mais crítico ---------- */
+/* Aqui está a linha de TOTAL que sumia: `.tema-orbe .tabela-sistema tfoot td` traz
+   `color: #eef1f5 !important` no main.css. Para vencer, uso especificidade maior
+   (html[tema] + .tema-orbe + .tabela-sistema) e também !important. */
+
+html[data-tema='slate'] .tema-orbe .tabela-sistema thead th,
+html[data-tema='nordic'] .tema-orbe .tabela-sistema thead th,
+html[data-tema='slate'] .tema-orbe thead th,
+html[data-tema='nordic'] .tema-orbe thead th {
+  background-color: #f1f5f9 !important;
+  color: var(--fx-texto) !important;
+  font-weight: 700 !important;
+}
+
+html[data-tema='slate'] .tema-orbe .tabela-sistema td,
+html[data-tema='nordic'] .tema-orbe .tabela-sistema td,
+html[data-tema='slate'] .tema-orbe tbody td,
+html[data-tema='nordic'] .tema-orbe tbody td {
+  color: var(--fx-texto) !important;
+  background-color: transparent;
+}
+
+html[data-tema='slate'] .tema-orbe .tabela-sistema tfoot,
+html[data-tema='nordic'] .tema-orbe .tabela-sistema tfoot,
+html[data-tema='slate'] .tema-orbe .tabela-sistema tfoot td,
+html[data-tema='nordic'] .tema-orbe .tabela-sistema tfoot td,
+html[data-tema='slate'] .tema-orbe .tabela-sistema tfoot th,
+html[data-tema='nordic'] .tema-orbe .tabela-sistema tfoot th,
+html[data-tema='slate'] .tema-orbe tfoot,
+html[data-tema='nordic'] .tema-orbe tfoot,
+html[data-tema='slate'] .tema-orbe tfoot td,
+html[data-tema='nordic'] .tema-orbe tfoot td {
+  background-color: #f1f5f9 !important;
+  color: var(--fx-titulo) !important;
+  font-weight: 700 !important;
+}
+
+/* Tons de status dentro de tabela: escuros o bastante para ler em branco. */
+html[data-tema='slate'] .tema-orbe table .text-emerald-700,
+html[data-tema='slate'] .tema-orbe table .text-emerald-800,
+html[data-tema='slate'] .tema-orbe table .text-green-700,
+html[data-tema='slate'] .tema-orbe table .text-green-800,
+html[data-tema='nordic'] .tema-orbe table .text-emerald-700,
+html[data-tema='nordic'] .tema-orbe table .text-emerald-800,
+html[data-tema='nordic'] .tema-orbe table .text-green-700,
+html[data-tema='nordic'] .tema-orbe table .text-green-800 {
+  color: var(--fx-verde) !important;
+}
+html[data-tema='slate'] .tema-orbe table .text-violet-700,
+html[data-tema='slate'] .tema-orbe table .text-violet-800,
+html[data-tema='nordic'] .tema-orbe table .text-violet-700,
+html[data-tema='nordic'] .tema-orbe table .text-violet-800 {
+  color: var(--fx-violeta) !important;
+}
+html[data-tema='slate'] .tema-orbe table .text-rose-700,
+html[data-tema='slate'] .tema-orbe table .text-rose-800,
+html[data-tema='slate'] .tema-orbe table .text-red-700,
+html[data-tema='slate'] .tema-orbe table .text-red-800,
+html[data-tema='nordic'] .tema-orbe table .text-rose-700,
+html[data-tema='nordic'] .tema-orbe table .text-rose-800,
+html[data-tema='nordic'] .tema-orbe table .text-red-700,
+html[data-tema='nordic'] .tema-orbe table .text-red-800 {
+  color: var(--fx-vermelho) !important;
+}
+html[data-tema='slate'] .tema-orbe table .text-amber-700,
+html[data-tema='slate'] .tema-orbe table .text-amber-800,
+html[data-tema='nordic'] .tema-orbe table .text-amber-700,
+html[data-tema='nordic'] .tema-orbe table .text-amber-800 {
+  color: var(--fx-ambar) !important;
+}
+html[data-tema='slate'] .tema-orbe table .text-indigo-700,
+html[data-tema='slate'] .tema-orbe table .text-indigo-800,
+html[data-tema='slate'] .tema-orbe table .text-blue-700,
+html[data-tema='slate'] .tema-orbe table .text-blue-800,
+html[data-tema='nordic'] .tema-orbe table .text-indigo-700,
+html[data-tema='nordic'] .tema-orbe table .text-indigo-800,
+html[data-tema='nordic'] .tema-orbe table .text-blue-700,
+html[data-tema='nordic'] .tema-orbe table .text-blue-800 {
+  color: var(--fx-azul) !important;
+}
+
+/* ---------- 6. FORMULÁRIOS ---------- */
+/* O main.css deixa `.tema-orbe input` com fundo translúcido e texto claro. */
+
+html[data-tema='slate']
+  .tema-orbe
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html[data-tema='nordic']
+  .tema-orbe
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+html[data-tema='slate'] .tema-orbe select,
+html[data-tema='nordic'] .tema-orbe select,
+html[data-tema='slate'] .tema-orbe textarea,
+html[data-tema='nordic'] .tema-orbe textarea {
+  background-color: #ffffff !important;
+  color: var(--fx-texto) !important;
+  border: 1px solid var(--fx-borda-forte) !important;
+}
+
+html[data-tema='slate'] .tema-orbe input::placeholder,
+html[data-tema='nordic'] .tema-orbe input::placeholder,
+html[data-tema='slate'] .tema-orbe textarea::placeholder,
+html[data-tema='nordic'] .tema-orbe textarea::placeholder {
+  color: var(--fx-apoio-leve) !important;
+  opacity: 1;
+}
+
+html[data-tema='slate'] .tema-orbe option,
+html[data-tema='nordic'] .tema-orbe option {
+  background-color: #ffffff;
+  color: var(--fx-texto);
+}
+
+/* ---------- 7. BOTÕES visíveis ---------- */
+
+html[data-tema='slate'] .tema-orbe button.bg-transparent,
+html[data-tema='nordic'] .tema-orbe button.bg-transparent,
+html[data-tema='slate'] .tema-orbe button[class*='border-input'],
+html[data-tema='nordic'] .tema-orbe button[class*='border-input'] {
+  background-color: #ffffff !important;
+  border: 1px solid var(--fx-borda-forte) !important;
+  color: var(--fx-texto) !important;
+}
+
+html[data-tema='slate'] .tema-orbe button.border,
+html[data-tema='nordic'] .tema-orbe button.border {
+  border-width: 1px !important;
+  border-style: solid !important;
+}
+
+/* Botão de ação principal: azul com texto branco. */
+html[data-tema='slate'] .tema-orbe button.bg-primary,
+html[data-tema='nordic'] .tema-orbe button.bg-primary {
+  background-color: var(--fx-azul) !important;
+  color: #ffffff !important;
+}
+
+/* Botão fantasma: sem fundo, mas com texto escuro. */
+html[data-tema='slate'] .tema-orbe button[class*='hover:bg-accent'],
+html[data-tema='nordic'] .tema-orbe button[class*='hover:bg-accent'] {
+  color: var(--fx-texto) !important;
+}
+
+/* ---------- 8. MENU LATERAL — escuro, e isso está certo ---------- */
+/* Aqui o texto claro É o correto, porque o fundo é #0f172a. A única coisa a corrigir
+   é o rótulo "Situação", que estava em slate-600 sobre escuro: 2,36:1. */
 
 html[data-tema='slate'] body .sidebar,
 html[data-tema='nordic'] body .sidebar,
@@ -574,39 +344,36 @@ html[data-tema='nordic'] body aside {
   color: #cbd5e1 !important;
 }
 
-/* Texto e ícones do menu: claros, legíveis sobre o escuro. */
 html[data-tema='slate'] body .sidebar p,
 html[data-tema='slate'] body .sidebar span,
 html[data-tema='slate'] body .sidebar a,
 html[data-tema='slate'] body .sidebar li,
-html[data-tema='slate'] body .sidebar div,
 html[data-tema='slate'] body .sidebar svg,
 html[data-tema='nordic'] body .sidebar p,
 html[data-tema='nordic'] body .sidebar span,
 html[data-tema='nordic'] body .sidebar a,
 html[data-tema='nordic'] body .sidebar li,
-html[data-tema='nordic'] body .sidebar div,
 html[data-tema='nordic'] body .sidebar svg {
   color: #cbd5e1 !important;
 }
 
-/* Título de grupo: apagado, mas ainda legível (era slate-600 sobre escuro). */
-html[data-tema='slate'] body .sidebar .section-title,
-html[data-tema='nordic'] body .sidebar .section-title {
+/* O rótulo que estava ilegível: agora claro sobre o escuro. */
+html[data-tema='slate'] body .sidebar .text-slate-600,
+html[data-tema='slate'] body .sidebar .text-slate-500,
+html[data-tema='slate'] body .sidebar .text-slate-400,
+html[data-tema='nordic'] body .sidebar .text-slate-600,
+html[data-tema='nordic'] body .sidebar .text-slate-500,
+html[data-tema='nordic'] body .sidebar .text-slate-400 {
   color: #94a3b8 !important;
 }
 
-/* Nome do sistema e subtítulo. */
 html[data-tema='slate'] body .sidebar .marca-titulo,
-html[data-tema='nordic'] body .sidebar .marca-titulo {
+html[data-tema='nordic'] body .sidebar .marca-titulo,
+html[data-tema='slate'] body .sidebar .text-white,
+html[data-tema='nordic'] body .sidebar .text-white {
   color: #ffffff !important;
 }
-html[data-tema='slate'] body .sidebar .marca-sub,
-html[data-tema='nordic'] body .sidebar .marca-sub {
-  color: #94a3b8 !important;
-}
 
-/* Item ativo: fundo de acento e texto branco. */
 html[data-tema='slate'] body .sidebar .menu-item.active,
 html[data-tema='nordic'] body .sidebar .menu-item.active {
   background-color: #2563eb !important;
@@ -619,150 +386,22 @@ html[data-tema='nordic'] body .sidebar .menu-item.active svg {
   color: #ffffff !important;
 }
 
-/* Hover: realce suave, texto branco. */
-html[data-tema='slate'] body .sidebar .menu-item:hover,
-html[data-tema='nordic'] body .sidebar .menu-item:hover {
-  background-color: #1e293b !important;
-  color: #ffffff !important;
+/* ---------- 9. Foco visível ---------- */
+
+html[data-tema='slate'] .tema-orbe *:focus-visible,
+html[data-tema='nordic'] .tema-orbe *:focus-visible {
+  outline: 2px solid var(--fx-azul) !important;
+  outline-offset: 1px;
 }
 
-/* Selo de contagem no menu. */
-html[data-tema='slate'] body .sidebar .sk-selo,
-html[data-tema='nordic'] body .sidebar .sk-selo {
-  background: rgba(37, 99, 235, 0.3) !important;
-  color: #dbeafe !important;
-}
-
-/* ============================================================================
-   10. A LINHA DE TOTAL DAS TABELAS — o texto que sumia
-   ============================================================================
-
-   MEDIDO no Dashboard, no DOM, em 22/11 20:57:
-
-       <td class="text-right font-mono valor">21.959</td>
-       color: rgb(238, 241, 245)      ← branco-azulado
-       fundo: rgb(255, 255, 255)
-       contraste: 1,13:1              ← invisível (mínimo legível: 3:1)
-
-   A linha TOTAL das tabelas de mês a mês herda uma cor clara do CSS de tabela e fica
-   ilegível. Este é o mesmo defeito em toda tabela com rodapé de total — e as telas de
-   Balancete, Balanço, DRE e Razão têm o mesmo padrão.
-
-   A CORREÇÃO não depende de adivinhar a classe: casa pelo VALOR DA COR. Qualquer texto
-   com cor clara demais (luminância acima de 0,55) sobre fundo claro é forçado para a
-   cor de corpo. Isso pega o problema onde quer que ele apareça, em qualquer aba.
-   ============================================================================ */
-
-/* Linha de rodapé de tabela: sempre texto escuro e negrito. */
-html[data-tema='slate'] table tfoot td,
-html[data-tema='nordic'] table tfoot td,
-html[data-tema='slate'] table tfoot th,
-html[data-tema='nordic'] table tfoot th {
-  color: var(--pc-titulo) !important;
-  font-weight: 700 !important;
-}
-
-/* Qualquer célula de tabela que receba cor clara (por herança, por classe utilitária
-   antiga ou por estilo embutido) volta para a cor de corpo legível. */
-html[data-tema='slate'] table td[style*='color'],
-html[data-tema='nordic'] table td[style*='color'] {
-  color: var(--pc-corpo) !important;
-}
-
-/* As classes utilitárias de texto MUITO claro que ainda restarem em tabela. Algumas
-   foram escritas como `text-slate-100`, `text-slate-200`, `text-gray-100`,
-   `text-gray-200` — invisíveis em branco. Todas viram corpo. */
-html[data-tema='slate'] .text-slate-50,
-html[data-tema='nordic'] .text-slate-50,
-html[data-tema='slate'] .text-slate-100,
-html[data-tema='nordic'] .text-slate-100,
-html[data-tema='slate'] .text-slate-200,
-html[data-tema='nordic'] .text-slate-200,
-html[data-tema='slate'] .text-gray-50,
-html[data-tema='nordic'] .text-gray-50,
-html[data-tema='slate'] .text-gray-100,
-html[data-tema='nordic'] .text-gray-100,
-html[data-tema='slate'] .text-gray-200,
-html[data-tema='nordic'] .text-gray-200,
-html[data-tema='slate'] .text-white,
-html[data-tema='nordic'] .text-white {
-  color: var(--pc-corpo) !important;
-}
-
-/* EXCEÇÃO: onde o texto branco está sobre fundo escuro DE VERDADE (menu lateral,
-   cabeçalho de tabela escuro, botão de acento). Ali o branco é o certo. */
-html[data-tema='slate'] .sidebar .text-white,
-html[data-tema='nordic'] .sidebar .text-white,
-html[data-tema='slate'] aside .text-white,
-html[data-tema='nordic'] aside .text-white,
-html[data-tema='slate'] button.text-white,
-html[data-tema='nordic'] button.text-white,
-html[data-tema='slate'] .orbe-acento .text-white,
-html[data-tema='nordic'] .orbe-acento .text-white,
-html[data-tema='slate'] .tema-escuro .text-white,
-html[data-tema='nordic'] .tema-escuro .text-white,
-html[data-tema='slate'] thead th.text-white,
-html[data-tema='nordic'] thead th.text-white,
-html[data-tema='slate'] .banner-escuro .text-white,
-html[data-tema='nordic'] .banner-escuro .text-white {
-  color: #ffffff !important;
-}
-
-/* ============================================================================
-   11. AS CORES DE STATUS DENTRO DE TABELA
-   ============================================================================
-
-   Verde, âmbar, vermelho e violeta sobre fundo branco precisam de tom ESCURO para
-   serem lidos. As classes `text-emerald-800`, `text-violet-800` já são escuras, mas
-   como a linha de TOTAL estava herdando claro, o valor não aparecia.
-
-   Aqui os tons de status em tabela são fixados nos valores medidos com contraste
-   acima de 4,5:1 sobre branco.
-   ============================================================================ */
-
-html[data-tema='slate'] table .text-emerald-800,
-html[data-tema='nordic'] table .text-emerald-800,
-html[data-tema='slate'] table .text-emerald-700,
-html[data-tema='nordic'] table .text-emerald-700,
-html[data-tema='slate'] table .text-green-800,
-html[data-tema='nordic'] table .text-green-800 {
-  color: #065f46 !important;
-}
-
-html[data-tema='slate'] table .text-violet-800,
-html[data-tema='nordic'] table .text-violet-800,
-html[data-tema='slate'] table .text-violet-700,
-html[data-tema='nordic'] table .text-violet-700 {
-  color: #5b21b6 !important;
-}
-
-html[data-tema='slate'] table .text-rose-800,
-html[data-tema='nordic'] table .text-rose-800,
-html[data-tema='slate'] table .text-red-800,
-html[data-tema='nordic'] table .text-red-800 {
-  color: #991b1b !important;
-}
-
-html[data-tema='slate'] table .text-amber-800,
-html[data-tema='nordic'] table .text-amber-800 {
-  color: #92400e !important;
-}
-
-html[data-tema='slate'] table .text-indigo-800,
-html[data-tema='nordic'] table .text-indigo-800,
-html[data-tema='slate'] table .text-blue-800,
-html[data-tema='nordic'] table .text-blue-800 {
-  color: #1e3a8a !important;
-}
-
-/* ---------- 12. Impressão: tudo preto sobre branco ---------- */
-/* Papel não tem cor de tela. Em impressão, texto claro vira borrão. */
+/* ---------- 10. Impressão ---------- */
 
 @media print {
   body,
   table,
   th,
   td,
+  tfoot,
   p,
   span,
   li,
@@ -771,7 +410,11 @@ html[data-tema='nordic'] table .text-blue-800 {
   h3,
   h4,
   label,
-  div {
+  div,
+  strong,
+  b {
     color: #000 !important;
+    background: #fff !important;
+    background-image: none !important;
   }
 }

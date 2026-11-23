@@ -31,30 +31,16 @@ import { aplicarTemaInicial, SystemThemeManager } from './lib/themeManager'
 // já pinta a primeira tela com o tema certo.
 aplicarTemaInicial()
 
-// ============================================================================
-// MODO CLARO — a chave que estava FALTANDO
-// ============================================================================
+// NÃO ATIVAR `data-modo` AQUI — tentativa revertida.
 //
-// O main.css tem um bloco inteiro escrito para consertar o contraste no claro:
+// Eu tentei ligar o bloco `html[data-modo='claro']` do main.css de uma vez, achando que
+// consertaria o contraste. Deu o contrário: aquele bloco reescreve fundo de cartão,
+// borda, tabela e formulário em massa, e o resultado foi a tela INTEIRA branca com
+// textos apagados — pior do que antes. Ligar 400 regras de uma vez, sem medir cada
+// uma, foi erro meu.
 //
-//     html[data-modo='claro'] .tema-orbe .tabela-sistema tfoot td { color: #0f172a }
-//     html[data-modo='claro'] .tema-orbe .tabela-sistema td        { color: #1e293b }
-//     html[data-modo='claro'] .tema-orbe input                     { background:#fff }
-//
-// Só que NINGUÉM nunca aplicou `data-modo="claro"` no <html>. O bloco existia, estava
-// correto e não valia nada — porque um seletor de atributo só casa quando o atributo
-// está lá.
-//
-// Enquanto isso, o bloco ESCURO do `.tema-orbe` valia sempre:
-//     .tema-orbe .tabela-sistema tfoot td { color: #eef1f5 !important }
-//     .tema-orbe .tabela-sistema td       { color: #c3c9d3 }
-//
-// #eef1f5 sobre fundo branco é contraste 1,13:1 — o texto existe e não se lê. Era
-// exatamente a linha TOTAL da tabela que o Alberto via apagada.
-//
-// Aplicar o atributo aqui liga o bloco claro de uma vez, para TODAS as telas, e por
-// especificidade ele vence o bloco escuro. É a correção de raiz, não um remendo.
-document.documentElement.setAttribute('data-modo', 'claro')
+// A correção passou a ser pontual: um arquivo só (src/fontes.css), apontando os
+// elementos que de fato estão ilegíveis, medidos no DOM. Ver esse arquivo.
 
 // @skip-protected: Do not remove. Required for React rendering.
 createRoot(document.getElementById('root')!).render(<App />)
