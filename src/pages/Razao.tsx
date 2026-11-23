@@ -233,7 +233,19 @@ export default function Razao() {
   //     • o termo aparece DESTACADO em amarelo no histórico.
   //   É o Ctrl+F dele, mas dentro da consulta — e sem carregar nada além do que já está
   //   no razão.
-  const [soCasam, setSoCasam] = useState(false)
+  // PADRÃO = JÁ VEM FILTRANDO.
+  //
+  // Reclamação do Alberto: "a consulta pelo complemento histórico não está funcionando,
+  // está mostrando um monte de lançamentos que não é do parâmetro da consulta".
+  //
+  // Ele tinha razão. Eu tinha deixado a busca apenas DESTACAR o termo e mostrar todas as
+  // linhas do razão — o que, na prática, parece que a consulta não filtrou nada: aparecem
+  // os 400 lançamentos da conta e só alguns em amarelo.
+  //
+  // Agora, ao digitar qualquer termo, a tabela passa a mostrar SÓ as linhas que casam.
+  // A caixa serve para o contrário: desmarcada, ele vê o razão inteiro para conferir o
+  // contexto. É o comportamento de consulta que ele pediu.
+  const [soCasam, setSoCasam] = useState(true)
 
   const termoBusca = useMemo(() => termoTexto.trim().toLowerCase(), [termoTexto])
 
@@ -1061,6 +1073,11 @@ export default function Razao() {
                 />
                 mostrar só as linhas que casam
               </label>
+              {termoBusca !== '' && !soCasam && (
+                <p className="pb-1.5 text-[10px] text-amber-800">
+                  exibindo o razão inteiro — marque a caixa para ver só o que casou
+                </p>
+              )}
               {termoBusca !== '' && (
                 <p className="pb-1.5 text-[11px] font-semibold text-slate-800">
                   {casamento.total.toLocaleString('pt-BR')} linha(s) com “{termoTexto.trim()}”
