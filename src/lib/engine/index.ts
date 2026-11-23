@@ -143,6 +143,16 @@ export {
 } from './alteracoes'
 export type { Alteracao } from './alteracoes'
 export {
+  mapaDescricaoContas,
+  linhasDeExportacao,
+  agrupar,
+  chaveSegura,
+  csvDoGrupo,
+  xlsxDosGrupos,
+  resumir as resumirExportacao,
+} from './exportarRecortes'
+export type { Recorte, Grupo, LinhaExportacao, ResumoExportacao } from './exportarRecortes'
+export {
   VERSAO_ESTADO,
   temLogin,
   gravarEstadoRemoto,

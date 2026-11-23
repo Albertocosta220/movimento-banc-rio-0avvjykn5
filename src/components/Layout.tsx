@@ -29,6 +29,7 @@ import {
   Layers,
   ListChecks,
   ListTree,
+  Table2,
   Upload,
   Wallet,
   Wrench,
@@ -117,6 +118,12 @@ const GRUPOS: Grupo[] = [
     itens: [
       { para: '/escrita-fiscal', rotulo: 'Escrita Fiscal', icone: FileUp, cor: 'laranja' },
       { para: '/exportar', rotulo: 'Exportar', icone: Download, cor: 'azul' },
+      {
+        para: '/exportar-recortes',
+        rotulo: 'Exportar por origem · data · conta',
+        icone: Table2,
+        cor: 'azul',
+      },
       { para: '/historico', rotulo: 'Histórico', icone: History, cor: 'verde' },
     ],
   },
