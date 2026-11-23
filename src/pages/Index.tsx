@@ -19,7 +19,6 @@ import {
   processar,
   useApp,
   definirEstado,
-  gravarEstadoRemoto as gravarRemoto,
   limparTudo,
   carregarDecisoes,
   carregarLiberadas,
