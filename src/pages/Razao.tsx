@@ -225,8 +225,12 @@ export default function Razao() {
   // Não há índice de texto: são 21 mil linhas e o filtro roda em memória, uma vez por
   // digitação. Medido: abaixo de 40 ms para o período inteiro.
   const achadosTexto = useMemo(() => {
-    const q = termoTexto.trim().toLowerCase()
-    if (!estado || q.length < 2) return null
+    // Aceita TEXTO e NÚMERO, sem distinção: só exige 1 caractere para números (o "29917"
+    // é uma nota, tem 5; mas ele pode querer buscar "9" de uma conta) e 2 para letras.
+    const bruto = termoTexto.trim()
+    const q = bruto.toLowerCase()
+    const soNumero = /^\d+$/.test(bruto.replace(/[./-]/g, ''))
+    if (!estado || (soNumero ? q.length < 1 : q.length < 2)) return null
 
     interface Achado {
       linha: number
@@ -251,6 +255,23 @@ export default function Razao() {
       const c = contas.get(r)
       return c ? c.descricao : null
     }
+
+    // ------------------------------------------------------------------
+    // A BUSCA VARREDORA PRECISA VER TODOS OS LOTES, NÃO SÓ O EXTRATO
+    //
+    // MEDIDO: "29917" (o termo da imagem dele) NÃO EXISTE em nenhuma linha da BD —
+    // procurei com openpyxl e deu 0. Ele está no lote FISCAL: "Receitas de Revenda de
+    // Sucata - NFe Nro 29917 de FBM...". O razão já inclui as notas fiscais (checkbox
+    // "incluir notas fiscais"), mas a minha busca olhava só as linhas da planilha
+    // bancária e por isso respondia "nada encontrado" — mentindo sobre a base.
+    //
+    // Agora são duas fontes somadas:
+    //   • o movimento bancário (BD), com Histórico Completo e Complemento planilha;
+    //   • o livro das outras origens (Fiscal, Depreciação, Folha…), com o histórico
+    //     que já traz o selo "[Fiscal]".
+    // Assim "texto ou número" funciona de verdade: número de nota, fornecedor, banco,
+    // valor de documento — esteja ele no extrato ou na escrita fiscal.
+    // ------------------------------------------------------------------
 
     for (const l of linhas) {
       if (deQ && (!l.dt || l.dt < deQ)) continue
@@ -292,6 +313,59 @@ export default function Razao() {
       }
     }
 
+    // ------------------------------------------------------------------
+    // SEGUNDA FONTE: OS OUTROS LOTES (Fiscal, Depreciação, Folha, Impostos…)
+    //
+    // Era o que faltava. O termo da imagem dele, "29917", não existe em nenhuma linha
+    // da BD — procurei com openpyxl e deu 0. Ele está no lote FISCAL:
+    //     "Receitas de Revenda de Sucata - NFe Nro 29917 de FBM FUNDICAO..."
+    // O razão já mostra essas linhas (checkbox "incluir notas fiscais"), mas a busca
+    // olhava só a planilha bancária e respondia "nada encontrado" — mentindo sobre a base.
+    //
+    // Aqui as duas fontes somam. Respeita o mesmo checkbox: se ele desmarcou "incluir
+    // notas fiscais", a busca não deve trazer o que ele decidiu esconder.
+    // ------------------------------------------------------------------
+    if (usarFiscais) {
+      for (const l of livro.lancamentos) {
+        if (l.origem === 'Financeiro') continue // já varrido acima
+        if (deQ && (!l.data || l.data < deQ)) continue
+        if (ateQ && (!l.data || l.data > ateQ)) continue
+
+        const hist = String(l.historico ?? '')
+        const compl = String(l.complemento ?? '')
+        const alvo = `${hist} ${compl}`.toLowerCase()
+        if (!alvo.includes(q)) continue
+
+        const d = l.debito !== null ? Math.trunc(Number(l.debito)) : null
+        const c = l.credito !== null ? Math.trunc(Number(l.credito)) : null
+
+        lista.push({
+          linha: -1,
+          data: l.data ?? null,
+          historico: hist,
+          complemento: compl ? `[${l.origem}] ${compl}` : `[${l.origem}]`,
+          valor: l.valor,
+          conta: d,
+          contaDescricao: desc(d),
+          contrapartida: c,
+          contrapartidaDescricao: desc(c),
+        })
+
+        for (const r of [d, c]) {
+          if (r === null) continue
+          const conta = contas.get(r)
+          if (!conta) continue
+          const atual = contasVistas.get(r) ?? {
+            reduzida: r,
+            descricao: conta.descricao,
+            achados: 0,
+          }
+          atual.achados++
+          contasVistas.set(r, atual)
+        }
+      }
+    }
+
     lista.sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''))
     return {
       termo: termoTexto.trim(),
@@ -299,7 +373,7 @@ export default function Razao() {
       linhas: lista,
       contas: [...contasVistas.values()].sort((a, b) => b.achados - a.achados),
     }
-  }, [estado, decisoes, termoTexto, de, ate, contas])
+  }, [estado, decisoes, termoTexto, de, ate, contas, livro.lancamentos, usarFiscais])
 
   // RESUMO DAS CONTRAPARTIDAS do período do relatório.
   //
