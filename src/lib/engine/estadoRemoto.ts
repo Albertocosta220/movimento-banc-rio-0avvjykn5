@@ -112,17 +112,22 @@ export async function gravarEstadoRemoto(
     }
 
     // Já existe um registro para esta combinação?
-    const filtro = pb.filter('user_id = {:u} && exercicio = {:e} && apelido = {:a}', {
-      u: userId,
-      e: exercicio,
-      a: payload.apelido,
+    // FILTRO SEM `apelido`: comparar string vazia no servidor é sintaxe inválida no
+    // PocketBase e derrubava a consulta inteira — a gravação caía no catch e a
+    // sincronização nunca acontecia, sem aviso. Agora filtra por usuário+exercício e
+    // compara o apelido em JavaScript.
+    const filtro = pb.filter('user_id = {:u} && exercicio = {:e}', { u: userId, e: exercicio })
+    const existentes = await pb.collection(COLECAO).getFullList({
+      filter: filtro,
+      fields: 'id,apelido',
     })
-    const existentes = await pb.collection(COLECAO).getList(1, 1, { filter: filtro })
+    const mesmoApelido = (existentes as Array<{ id: string; apelido?: string }>).find(
+      (r) => (r.apelido ?? '') === (payload.apelido ?? ''),
+    )
 
-    if (existentes.items.length > 0) {
-      const id = (existentes.items[0] as RegistroRemoto).id
-      await pb.collection(COLECAO).update(id, payload)
-      return { ok: true, id, bytes: dados.length }
+    if (mesmoApelido) {
+      await pb.collection(COLECAO).update(mesmoApelido.id, payload)
+      return { ok: true, id: mesmoApelido.id, bytes: dados.length }
     }
 
     const criado = await pb.collection(COLECAO).create(payload)
