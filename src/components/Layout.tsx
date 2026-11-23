@@ -79,7 +79,7 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Movimento',
     itens: [
-      { para: '/', rotulo: 'Importar', icone: Upload, fim: true, cor: 'cinza' },
+      { para: '/importar', rotulo: 'Importar', icone: Upload, cor: 'cinza' },
       { para: '/pendentes', rotulo: 'Pendentes (tabela)', icone: ListChecks, cor: 'ambar' },
       { para: '/cartoes', rotulo: 'Pendentes (cartões)', icone: LayoutGrid, cor: 'ambar' },
       { para: '/lancamento', rotulo: 'Lançamento', icone: FileText, cor: 'indigo' },

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -46,10 +46,12 @@ const App = () => (
               </Portao>
             }
           >
-            <Route path="/" element={<Index />} />
-            {/* RAIZ DEPOIS DO LOGIN → DIRETO NO SISTEMA.
-                Pedido: "peça sempre o login e direto movimento... pule esta tela".
-                O /dashboard é a visão geral; a tela de importar continua em /importar. */}
+            {/* A RAIZ NÃO É MAIS A TELA DE IMPORTAR.
+                Pedido do Alberto (23/11): "peça sempre o login e direto movimento,
+                pule esta tela... se precisar importar nós clicamos em importar".
+                Então "/" leva ao Dashboard, e a tela de importar vive em /importar — é o
+                menu que leva até ela, quando ele quiser. */}
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/importar" element={<Index />} />
             <Route path="/pendentes" element={<TabelaPendentes />} />
             <Route path="/cartoes" element={<Pendentes />} />
