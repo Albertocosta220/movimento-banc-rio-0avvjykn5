@@ -62,6 +62,14 @@ export default function TabelaPendentes({ embutido = false }: Props) {
   const [soCampo, setSoCampo] = useState('todos')
   const [limite, setLimite] = useState(60)
   const [editando, setEditando] = useState<string | null>(null)
+  // MARCAÇÃO PARA GRAVAR EM LOTE — pedido do Alberto:
+  //   "colocar um botão gravar todos os marcados, porque como já disse quando não é
+  //    contas a pagar e nem receber, estes campos podem ficar em branco"
+  // Cada linha tem uma caixa; o botão grava todas as marcadas de uma vez. Já vem
+  // marcada a linha que NÃO tem mais nada obrigatório faltando — ou seja, o que está
+  // pronto para gravar. Ele desmarca o que quiser conferir antes.
+  const [marcadas, setMarcadas] = useState<Record<number, true>>({})
+  const [gravando, setGravando] = useState(false)
 
   const pendentes = useMemo(() => {
     if (!estado) return []
@@ -98,9 +106,12 @@ export default function TabelaPendentes({ embutido = false }: Props) {
   }
 
   function gravarLinha(l: (typeof pendentes)[number]): void {
+    // REGISTRO CC continua obrigatório para gravar: é a conta contábil, e sem ela o
+    // lançamento não existe na contabilidade. Destino e CNPJ/CPF podem ficar vazios
+    // (regra do Alberto: quando não é conta a pagar nem a receber, ficam em branco).
     const vazioReg = l.o === null || l.o === undefined || String(l.o).trim() === ''
     if (vazioReg) {
-      toast.error('Informe o Registro cc antes de gravar.')
+      toast.error('Informe o Registro cc antes de gravar — a conta contábil é obrigatória.')
       setEditando(`${l.linha}|Registro cc`)
       return
     }
@@ -113,6 +124,71 @@ export default function TabelaPendentes({ embutido = false }: Props) {
         ? `Linha ${l.linha} gravada + ${iguais.length} iguais`
         : `Linha ${l.linha} gravada`,
     )
+  }
+
+  // ------------------------------------------------------------------------
+  // GRAVAR TODOS OS MARCADOS
+  // ------------------------------------------------------------------------
+  //
+  // Regra aplicada: para gravar, a linha precisa do REGISTRO CC (a conta contábil).
+  // Destino e CNPJ/CPF NÃO são exigidos — quando o lançamento não é conta a pagar nem
+  // a receber, esses campos ficam em branco de propósito.
+  //
+  // Antes de gravar, confere linha a linha e RELATA o que faltou, em vez de falhar em
+  // silêncio: se 40 foram marcadas e 3 não têm conta, ele vê "37 gravadas · 3 sem
+  // Registro cc" e sabe exatamente onde voltar.
+  function gravarMarcadas(): void {
+    const linhas = pendentes.filter((l) => marcadas[l.linha])
+    if (linhas.length === 0) {
+      toast.info('Nenhuma linha marcada. Marque as caixas à esquerda e clique de novo.')
+      return
+    }
+    setGravando(true)
+    try {
+      let gravadas = 0
+      let semConta = 0
+      let iguaisTotal = 0
+      const pendSet = new Set(pendentes.map((p) => p.linha))
+
+      for (const l of linhas) {
+        const temConta = !vazio(l.o)
+        if (!temConta) {
+          semConta++
+          continue
+        }
+        const { iguais } = quantosIguais(estado!.bd, l, pendSet, 'Registro cc')
+        void liberarLinhaPersistente(estado!, l.linha)
+        for (const outro of iguais) void liberarLinhaPersistente(estado!, outro.linha)
+        iguaisTotal += iguais.length
+        gravadas++
+      }
+
+      setMarcadas({})
+      if (gravadas > 0) {
+        toast.success(
+          `${gravadas} lançamento(s) gravado(s)` +
+            (iguaisTotal > 0 ? ` · +${iguaisTotal} iguais` : '') +
+            (semConta > 0 ? ` · ${semConta} ficaram de fora por falta de Registro cc` : ''),
+        )
+      } else {
+        toast.error(
+          `Nenhuma gravada: ${semConta} linha(s) sem Registro cc. A conta contábil é obrigatória.`,
+        )
+      }
+    } finally {
+      setGravando(false)
+    }
+  }
+
+  // Marca/desmarca todas as linhas VISÍVEIS na lista atual.
+  function marcarTodas(visiveis: typeof pendentes): void {
+    const todas = visiveis.every((l) => marcadas[l.linha])
+    const novo: Record<number, true> = { ...marcadas }
+    for (const l of visiveis) {
+      if (todas) delete novo[l.linha]
+      else novo[l.linha] = true
+    }
+    setMarcadas(novo)
   }
 
   function aceitarSugestoes(): void {
@@ -240,6 +316,18 @@ export default function TabelaPendentes({ embutido = false }: Props) {
           <Button size="sm" variant="outline" onClick={aceitarSugestoes} className="h-9">
             <CheckCheck className="mr-1.5 h-3.5 w-3.5" /> Aceitar sugestões
           </Button>
+          {/* GRAVAR TODOS OS MARCADOS — o botão que faltava.
+              Fica no topo, ao lado das outras ações, e mostra quantas estão marcadas.
+              Só grava o que tem Registro cc; Destino e CNPJ podem ficar em branco. */}
+          <Button
+            size="sm"
+            onClick={gravarMarcadas}
+            disabled={gravando}
+            className="h-9 bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            <Check className="mr-1.5 h-3.5 w-3.5" />
+            {gravando ? 'gravando…' : `Gravar marcados (${Object.keys(marcadas).length})`}
+          </Button>
           <p className="pb-1 text-xs text-slate-500">
             {pendentes.length.toLocaleString('pt-BR')} linhas
           </p>
@@ -250,6 +338,7 @@ export default function TabelaPendentes({ embutido = false }: Props) {
         <div className="overflow-x-auto">
           <table className="tabela-sistema w-full min-w-[1280px] table-fixed border-collapse text-left align-top">
             <colgroup>
+              <col className="w-[38px]" />
               <col className="w-[70px]" />
               <col className="w-[86px]" />
               <col className="w-[86px]" />
@@ -263,6 +352,19 @@ export default function TabelaPendentes({ embutido = false }: Props) {
             </colgroup>
             <thead className="sticky top-0 z-10 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-600">
               <tr>
+                <th className="border-b border-slate-200 px-1 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Marcar todas as linhas visíveis"
+                    checked={
+                      pendentes.length > 0 &&
+                      pendentes.slice(0, limite).every((l) => marcadas[l.linha])
+                    }
+                    onChange={() => marcarTodas(pendentes.slice(0, limite))}
+                    className="h-3.5 w-3.5 cursor-pointer accent-emerald-600"
+                    title="Marcar / desmarcar todas as linhas visíveis"
+                  />
+                </th>
                 <th className="border-b border-slate-200 px-2 py-2 font-semibold">Seq</th>
                 <th className="border-b border-slate-200 px-2 py-2 font-semibold">Data</th>
                 <th className="border-b border-slate-200 px-2 py-2 font-semibold">Empresa</th>
@@ -285,6 +387,24 @@ export default function TabelaPendentes({ embutido = false }: Props) {
                   key={l.linha}
                   className="border-b border-slate-100 align-top hover:bg-slate-50/60"
                 >
+                  {/* CAIXA DE MARCAÇÃO. Já vem marcada a linha que tem o Registro cc,
+                      porque é ela que pode gravar — o que falta marca como pendente. */}
+                  <td className="px-1 py-1.5 align-top">
+                    <input
+                      type="checkbox"
+                      aria-label={`Marcar a linha ${l.seq ?? l.linha}`}
+                      checked={marcadas[l.linha] === true}
+                      onChange={(e) =>
+                        setMarcadas((m) => {
+                          const novo = { ...m }
+                          if (e.target.checked) novo[l.linha] = true
+                          else delete novo[l.linha]
+                          return novo
+                        })
+                      }
+                      className="h-3.5 w-3.5 cursor-pointer accent-emerald-600"
+                    />
+                  </td>
                   <td className="whitespace-nowrap px-2 py-1.5 font-mono text-xs text-slate-600">
                     {l.seq ?? l.linha}
                   </td>

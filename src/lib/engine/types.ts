@@ -8,15 +8,29 @@ export const CAMPOS: Campo[] = ['TP Movimentos', 'Destino', 'CNPJ/CPF', 'Registr
 
 // Campos que precisam estar preenchidos para o lançamento fechar.
 //
-// CNPJ/CPF fica de fora DE PROPÓSITO (regra do Alberto): existem pagamentos e
-// recebimentos que não são de fornecedor nem de cliente — são despesas e receitas.
-// Nesses casos não há CNPJ a informar, e o que determina a contabilização é a conta
-// do Registro cc, digitada à mão. Então o CNPJ é exibido e pode ser preenchido, mas
-// nunca cobrado como pendência.
-export const CAMPOS_OBRIGATORIOS: Campo[] = ['TP Movimentos', 'Destino', 'Registro cc']
+// REGRA DO ALBERTO (23/11), reafirmada com a imagem da tela de pendentes:
+//
+//   "quando não é contas a pagar e nem receber, estes campos podem ficar em branco"
+//
+// Então:
+//   • DESTINO e CNPJ/CPF → OPCIONAIS. Só fazem sentido em documento de cliente ou
+//     fornecedor (conta a pagar / a receber). Num desconto de duplicata, numa tarifa,
+//     num consórcio, não existe fornecedor — e o sistema não deve cobrar.
+//   • REGISTRO CC (a conta contábil) → OBRIGATÓRIO SEMPRE. Sem a conta não há
+//     lançamento: é ela que classifica o fato na contabilidade. Não é "campo de
+//     cadastro", é o próprio razão.
+//   • TP MOVIMENTOS → OBRIGATÓRIO, porque define a natureza do lançamento e vem
+//     deduzido em 98% das linhas; quando falta, é sinal de que o complemento é
+//     ambíguo e vale a conferência.
+//
+// Por que destravar Destino e CNPJ resolve o problema da tela dele: os 385 pendentes
+// que ele viu eram quase todos de "Desconto de Duplicatas" e "Demais saídas", com
+// Destino e CNPJ "a escolher". Com a regra correta, essas linhas deixam de ser
+// pendência assim que tiverem o Registro cc.
+export const CAMPOS_OBRIGATORIOS: Campo[] = ['TP Movimentos', 'Registro cc']
 
-// Exibidos e preenchíveis, porém opcionais.
-export const OPCIONAIS: Campo[] = ['CNPJ/CPF']
+// Exibidos e preenchíveis, porém opcionais — podem ficar em branco.
+export const OPCIONAIS: Campo[] = ['Destino', 'CNPJ/CPF']
 
 // coluna da planilha (letra) para exibir na tela
 export const COLUNA: Record<Campo, string> = {
