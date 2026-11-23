@@ -60,6 +60,25 @@ export default function ExportarPhoenix() {
 
   const conf = useMemo(() => conferirPhoenix(linhas), [linhas])
 
+  // As 10 primeiras, como saem no arquivo.
+  //
+  // O `useMemo` precisa vir AQUI, antes do `return` de "base não carregada": hook
+  // chamado depois de um return condicional muda a ordem das chamadas entre renders e
+  // quebra a tela em runtime (a lint avisou e o build não acusa).
+  const dez = useMemo(() => linhas.slice(0, 10), [linhas])
+
+  const textoCsv = useMemo(
+    () =>
+      [
+        CABECALHO_PHOENIX.join(';'),
+        ...dez.map(
+          (l) =>
+            `${l.seq};${l.data};${l.debito ?? ''};${l.credito ?? ''};${l.valor.toFixed(2).replace('.', ',')};${l.hist};${l.historicoCompleto}`,
+        ),
+      ].join('\n'),
+    [dez],
+  )
+
   if (!estado) {
     return (
       <Card>
@@ -104,19 +123,6 @@ export default function ExportarPhoenix() {
       setOcupado(false)
     }
   }
-
-  const dez = linhas.slice(0, 10)
-  const textoCsv = useMemo(
-    () =>
-      [
-        CABECALHO_PHOENIX.join(';'),
-        ...dez.map(
-          (l) =>
-            `${l.seq};${l.data};${l.debito ?? ''};${l.credito ?? ''};${l.valor.toFixed(2).replace('.', ',')};${l.hist};${l.historicoCompleto}`,
-        ),
-      ].join('\n'),
-    [dez],
-  )
 
   return (
     <div className="w-full px-3 py-3">
