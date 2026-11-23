@@ -143,6 +143,15 @@ export {
 } from './alteracoes'
 export type { Alteracao } from './alteracoes'
 export {
+  VERSAO_ESTADO,
+  temLogin,
+  gravarEstadoRemoto,
+  lerEstadoRemoto,
+  listarEstadosRemotos,
+  apagarEstadoRemoto,
+} from './estadoRemoto'
+export type { EstadoRemoto } from './estadoRemoto'
+export {
   CONTA_AJUSTE_PADRAO,
   NOME_CONTA_AJUSTE,
   lerContaAjuste,

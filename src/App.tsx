@@ -21,8 +21,10 @@ import OrigemMovimentacao from './pages/OrigemMovimentacao'
 import PlanoContas from './pages/PlanoContas'
 import Alteracoes from './pages/Alteracoes'
 import Ajustes from './pages/Ajustes'
+import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Layout from './components/Layout'
+import Portao from './components/Portao'
 
 // ONLY IMPORT AND RENDER WORKING PAGES, NEVER ADD PLACEHOLDER COMPONENTS OR PAGES IN THIS FILE
 // AVOID REMOVING ANY CONTEXT PROVIDERS FROM THIS FILE (e.g. TooltipProvider, Toaster, Sonner)
@@ -34,7 +36,15 @@ const App = () => (
       <Sonner />
       <Erro>
         <Routes>
-          <Route element={<Layout />}>
+          {/* LOGIN fica FORA do portão e do Layout: precisa abrir sem sessão. */}
+          <Route path="/login" element={<Login />} />
+          <Route
+            element={
+              <Portao>
+                <Layout />
+              </Portao>
+            }
+          >
             <Route path="/" element={<Index />} />
             <Route path="/pendentes" element={<TabelaPendentes />} />
             <Route path="/cartoes" element={<Pendentes />} />
