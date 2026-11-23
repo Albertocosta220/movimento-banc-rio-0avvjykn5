@@ -572,7 +572,11 @@ export interface ResumoExportacao {
 export function resumir(grupos: Grupo[]): ResumoExportacao {
   const lancamentos = grupos.reduce((a, g) => a + g.lancamentos, 0)
   const valor = grupos.reduce((a, g) => a + g.total, 0)
-  const maior = [...grupos].sort((a, b) => b.valor - a.valor)[0] ?? null
+  // BUG CORRIGIDO: eu ordenava por `b.valor`, mas o campo do Grupo é `total`. O
+  // comparador recebia `undefined`, virava NaN, o sort não mexia em nada e a tela
+  // anunciava o PRIMEIRO grupo como se fosse o maior — aparecia "maior grupo: 1 -
+  // CAIXA ADM (R$ 852,01)" com o BANCO COOPERATIVA ao lado valendo R$ 177 milhões.
+  const maior = [...grupos].sort((a, b) => b.total - a.total)[0] ?? null
   return {
     grupos: grupos.length,
     lancamentos,
