@@ -386,6 +386,38 @@ html[data-tema='nordic'] body .sidebar .menu-item.active svg {
   color: #ffffff !important;
 }
 
+/* ---------- 8-b. O BOTÃO DE TEMA NO RODAPÉ DO MENU ---------- */
+/* Medido: o seletor de tema tem fundo BRANCO (`bg-white`) dentro do menu escuro. A
+   regra de "todo span do menu é claro" deixava o texto branco SOBRE branco — o único
+   elemento que ainda sumia depois da correção anterior.
+   Aqui o fundo branco dele recebe texto escuro, e o ícone acompanha. */
+
+html[data-tema='slate'] body .sidebar .menu-tema,
+html[data-tema='nordic'] body .sidebar .menu-tema {
+  background-color: #ffffff !important;
+  color: var(--fx-texto) !important;
+  border: 1px solid var(--fx-borda-forte) !important;
+}
+
+html[data-tema='slate'] body .sidebar .menu-tema *,
+html[data-tema='nordic'] body .sidebar .menu-tema * {
+  color: var(--fx-texto) !important;
+}
+
+html[data-tema='slate'] body .sidebar .menu-tema:hover,
+html[data-tema='nordic'] body .sidebar .menu-tema:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Regra de segurança, pela mesma razão: qualquer botão de fundo branco DENTRO do menu
+   escuro precisa de texto escuro, senão some. */
+html[data-tema='slate'] body .sidebar button.bg-white,
+html[data-tema='nordic'] body .sidebar button.bg-white,
+html[data-tema='slate'] body .sidebar button.bg-white *,
+html[data-tema='nordic'] body .sidebar button.bg-white * {
+  color: var(--fx-texto) !important;
+}
+
 /* ---------- 9. Foco visível ---------- */
 
 html[data-tema='slate'] .tema-orbe *:focus-visible,
