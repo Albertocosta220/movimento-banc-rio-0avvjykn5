@@ -12,6 +12,7 @@ import TabelaPendentes from './pages/TabelaPendentes'
 import LancamentoUnico from './pages/LancamentoUnico'
 import Exportar from './pages/Exportar'
 import ExportarRecortes from './pages/ExportarRecortes'
+import ExportarPhoenix from './pages/ExportarPhoenix'
 import Dashboard from './pages/Dashboard'
 import BalanceteDre from './pages/BalanceteDre'
 import Razao from './pages/Razao'
@@ -59,6 +60,7 @@ const App = () => (
             <Route path="/lancamento" element={<LancamentoUnico />} />
             <Route path="/exportar" element={<Exportar />} />
             <Route path="/exportar-recortes" element={<ExportarRecortes />} />
+            <Route path="/contmatic" element={<ExportarPhoenix />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/balancete" element={<BalanceteDre />} />
             <Route path="/balanco" element={<BalancoPatrimonial />} />

@@ -125,6 +125,12 @@ const GRUPOS: Grupo[] = [
         icone: Table2,
         cor: 'azul',
       },
+      {
+        para: '/contmatic',
+        rotulo: 'Contmatic Phoenix',
+        icone: FileCode2,
+        cor: 'verde',
+      },
       { para: '/historico', rotulo: 'Histórico', icone: History, cor: 'verde' },
     ],
   },

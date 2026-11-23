@@ -143,6 +143,15 @@ export {
 } from './alteracoes'
 export type { Alteracao } from './alteracoes'
 export {
+  linhasPhoenix,
+  phoenixCSV,
+  phoenixXlsx,
+  conferirPhoenix,
+  HIST_PADRAO,
+  CABECALHO_PHOENIX,
+} from './phoenix'
+export type { LinhaPhoenix, ConferenciaPhoenix } from './phoenix'
+export {
   mapaDescricaoContas,
   linhasDeExportacao,
   agrupar,
