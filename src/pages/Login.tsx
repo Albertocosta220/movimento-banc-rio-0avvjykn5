@@ -42,7 +42,11 @@ export default function Login() {
   // importação fica lá como um botão, para quando ele precisar.
   // Se ele tentou abrir uma tela específica (Razão, Pendentes) e o login apareceu no
   // caminho, volta para essa tela — que é o comportamento esperado de um portão.
-  const destino = (local.state as { de?: string } | null)?.de || '/dashboard'
+  // O portão manda `de: '/'` quando o endereço pedido era a raiz — e a raiz é a tela de
+  // importar, justo a que ele não quer ver. Então a raiz NÃO conta como destino: nesse
+  // caso vai para o Dashboard, que é o sistema de verdade.
+  const pedido = (local.state as { de?: string } | null)?.de
+  const destino = !pedido || pedido === '/' ? '/dashboard' : pedido
 
   // Marca a sessão como viva nesta aba: o Portão não pede login de novo ao navegar.
   function marcarSessao(): void {
