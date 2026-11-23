@@ -36,9 +36,47 @@ function texto(v: unknown): string | null {
   return s === '' ? null : s
 }
 
-function numero(v: unknown): number | null {
-  if (v === null || v === undefined || String(v).trim() === '') return null
-  const n = Number(v)
+// ============================================================================
+// NÚMERO — e o bug do #N/A lido como CONTA 42
+// ============================================================================
+//
+// MEDIDO no arquivo real (23/11), célula AD74 da aba BD:
+//
+//     SheetJS lê:  { t: 'e', v: 42, w: '#N/A' }
+//
+// No Excel, `t: 'e'` significa ERRO, e `v` é o CÓDIGO NUMÉRICO do erro — #N/A é o
+// código 42 (os demais: #DIV/0!=7, #VALOR!=15, #REF!=23, #NÚM!=36).
+//
+// A versão anterior fazia `Number(v)` → 42, que é finito → devolvia 42. Resultado: toda
+// célula com #N/A era tratada como a CONTA 42, e as 520 linhas que não têm Partida ou
+// Contra (435 sem Partida, 85 sem Contra) eram lidas como COMPLETAS.
+//
+// Consequências medidas desse único erro:
+//   • a aba "Ajustes Pendentes" mostrava 22 linhas em vez de 1.328;
+//   • o livro somava as linhas sem contrapartida na conta 42 em vez de deixá-las fora;
+//   • o Balancete e o Balanço divergiam da planilha;
+//   • a igualdade Ativo + Passivo + Resultado não fechava.
+//
+// A CORREÇÃO: rejeitar explicitamente célula de erro. `t:'e'` nunca é número de conta.
+// Aceita-se número puro ou texto numérico (o Excel às vezes grava conta como texto).
+function numero(celulaOuValor: unknown): number | null {
+  if (celulaOuValor === null || celulaOuValor === undefined) return null
+
+  // Objeto-célula do SheetJS (modo dense entrega { v, t, w }).
+  if (typeof celulaOuValor === 'object') {
+    const c = celulaOuValor as { v?: unknown; t?: string; w?: string }
+    // ERRO DO EXCEL (#N/A, #REF!, #VALOR!…) — NUNCA é conta nem valor.
+    if (c.t === 'e') return null
+    // Texto formatado de erro, quando vier só o `w`.
+    if (typeof c.w === 'string' && c.w.startsWith('#')) return null
+    return numero(c.v)
+  }
+
+  const s = String(celulaOuValor).trim()
+  if (s === '') return null
+  // Texto de erro que tenha virado string no meio do caminho.
+  if (s.startsWith('#')) return null
+  const n = Number(s)
   return Number.isFinite(n) ? n : null
 }
 
@@ -274,6 +312,9 @@ export async function lerPlanilha(
     if (!temDado) continue
 
     const g = (letra: string): unknown => l[indiceColuna(letra)]?.v
+    // A CÉLULA INTEIRA, não só o `.v`. É o que permite ver `t:'e'` (erro do Excel).
+    // Sem isto, `#N/A` chega como o número 42 — ver o comentário de numero().
+    const cel = (letra: string): unknown => l[indiceColuna(letra)]
 
     // TESTE: não é mais pelo número do Seq (que passou de 99.000 em outubro e
     // derrubava o mês inteiro). Agora é pela DATA fora do exercício, com o
@@ -288,21 +329,23 @@ export async function lerPlanilha(
     // CONTA a linha com Seq e Data: é lançamento de verdade, tenha valor ou não.
     if (texto(g('A')) !== null && texto(g('H')) !== null) {
       linhasComDados++
-      if (numero(g('AC')) === null) semValorAC++
+      if (numero(cel('AC')) === null) semValorAC++
     }
 
     const linha: LinhaBD = {
       linha: row,
       seq: typeof g('A') === 'number' ? (g('A') as number) : texto(g('A')),
       dt: dataISO(g('H')),
-      o: numero(g('O')),
-      ad: numero(g('AD')),
-      ae: numero(g('AE')),
-      ac: numero(g('AC')),
+      // `cel` (a célula inteira) e não `g` (só o `.v`): é o que permite distinguir
+      // um número de conta de uma célula de ERRO. Ver o comentário de numero().
+      o: numero(cel('O')),
+      ad: numero(cel('AD')),
+      ae: numero(cel('AE')),
+      ac: numero(cel('AC')),
       af: texto(g('AF')),
-      z: numero(g('Z')),
-      aa: numero(g('AA')),
-      ab: numero(g('AB')),
+      z: numero(cel('Z')),
+      aa: numero(cel('AA')),
+      ab: numero(cel('AB')),
     }
     for (const [col, campo] of Object.entries(TEXTO_BD)) {
       ;(linha as Record<string, unknown>)[campo] = texto(g(col))
