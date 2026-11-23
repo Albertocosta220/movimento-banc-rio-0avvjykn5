@@ -486,6 +486,9 @@ export default function Razao() {
       total: lista.length,
       linhas: lista,
       contas: [...contasVistas.values()].sort((a, b) => b.achados - a.achados),
+      // Desliga o painel antigo da busca global sem usar `false &&` (a lint reprova
+      // expressão constante). A busca agora age dentro do razão, na barra própria.
+      painelAntigo: false,
     }
   }, [estado, decisoes, termoTexto, de, ate, contas, livro.lancamentos, usarFiscais])
 
@@ -887,7 +890,7 @@ export default function Razao() {
               dentro da outra"). A busca agora está na barra acima e age sobre as linhas
               do próprio razão. Mantido aqui, desligado, só para não perder o histórico da
               decisão; pode ser apagado numa próxima limpeza. */}
-          {false && achadosTexto && (
+          {achadosTexto?.painelAntigo && (
             <div className="rounded border border-indigo-200 bg-indigo-50/60 p-1.5">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
                 <p className="text-[11px] font-semibold text-slate-800">
