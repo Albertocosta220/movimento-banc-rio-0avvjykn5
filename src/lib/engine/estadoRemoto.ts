@@ -90,6 +90,14 @@ export async function gravarEstadoRemoto(
 ): Promise<{ ok: boolean; id?: string; erro?: string; bytes?: number }> {
   const userId = usuarioLogado()
   if (!userId) return { ok: false, erro: 'Sem login: entre na sua conta para gravar no servidor.' }
+  // Confere o que vem antes de tentar: é melhor recusar aqui, com mensagem clara, do
+  // que falhar no meio da gravação por um dado inválido.
+  if (!estado || !Array.isArray(estado.bd) || estado.bd.length === 0) {
+    return { ok: false, erro: 'Nada a gravar: a base está vazia.' }
+  }
+  if (!Number.isFinite(exercicio) || exercicio < 2000 || exercicio > 2200) {
+    return { ok: false, erro: `Exercício inválido (${exercicio}).` }
+  }
 
   try {
     const dados = JSON.stringify(estado)

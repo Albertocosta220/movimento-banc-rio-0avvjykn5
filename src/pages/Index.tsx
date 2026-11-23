@@ -353,11 +353,16 @@ export default function Index() {
       // apenas avisa que a sincronização não foi feita, e ele pode repetir no botão.
       // ------------------------------------------------------------------
       setEtapa('Gravando na sua conta (sincroniza entre aparelhos)…')
-      const remoto = await gravarEstadoRemoto(
-        novoEstado,
-        Number((linhas[0]?.dt ?? new Date().toISOString()).slice(0, 4)) || 2026,
-        apelidoUsado ?? null,
-      )
+      // O EXERCÍCIO vem do MEDIANO das datas da própria base, não de uma variável
+      // inexistente. Eu tinha escrito `linhas[0]` — que não existe neste escopo — e o
+      // erro era engolido pelo try/catch da função, então a gravação remota nunca
+      // acontecia e nada avisava. Corrigido: deduz do estado que acabou de ser montado.
+      const datas = novoEstado.bd
+        .map((l) => l.dt)
+        .filter((d): d is string => typeof d === 'string' && d.length >= 4)
+        .sort()
+      const exercicio = Number((datas[Math.floor(datas.length / 2)] ?? '2026').slice(0, 4)) || 2026
+      const remoto = await gravarEstadoRemoto(novoEstado, exercicio, apelidoUsado ?? null)
       if (remoto.ok) {
         toast.success(
           `Gravado na sua conta — abra em qualquer aparelho com o mesmo e-mail (${Math.round((remoto.bytes ?? 0) / 1024).toLocaleString('pt-BR')} KB)`,
@@ -368,7 +373,6 @@ export default function Index() {
           { duration: 9000 },
         )
       }
-
       // CÓPIA AUTOMÁTICA (2/2) — depois de gravar, com o estado novo.
       // Fica uma cópia com as decisões já reconciliadas com a planilha importada.
       await salvarBackup(file.name, true)
