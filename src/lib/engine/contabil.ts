@@ -91,6 +91,17 @@ export interface LinhaDre {
   codigo: string
   descricao: string
   nivel: number
+  // A REDUZIDA na linha do DRE — Alberto (23/11): "a conta reduzida não está
+  // aparecendo no relatório, como as contas no Balanço Patrimonial".
+  //
+  // A causa era simples e minha: a interface `LinhaDre` NÃO TINHA este campo, então o
+  // DRE nunca o carregava. A tela já tinha a coluna, o Excel já tinha a coluna, o
+  // `ContaLink` já estava ligado — todos liam `l.reduzida`, que chegava `undefined`.
+  // A coluna existia e aparecia vazia.
+  //
+  // É `null` para conta SINTÉTICA (.00000), porque ela só agrupa e a sua "reduzida" no
+  // plano é desprezada em todo o sistema. Mostrar um número ali seria enganoso.
+  reduzida: number | null
   valor: number // credito - debito do período
   movimentos: number
   sintetica: boolean
@@ -539,6 +550,9 @@ export function calcularDre(
       codigo,
       descricao: a.descricao,
       nivel: a.nivel,
+      // A reduzida vem da ÁRVORE do plano. `a.reduzida` já é `null` para sintética
+      // (ver montarArvore), então a regra de não numerar conta de grupo fica mantida.
+      reduzida: a.reduzida,
       valor: m.credito - m.debito,
       movimentos: m.movimentos,
       sintetica: a.sintetica,
