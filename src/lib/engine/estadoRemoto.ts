@@ -112,28 +112,41 @@ export async function gravarEstadoRemoto(
     }
 
     // Já existe um registro para esta combinação?
-    // FILTRO SEM `apelido`: comparar string vazia no servidor é sintaxe inválida no
-    // PocketBase e derrubava a consulta inteira — a gravação caía no catch e a
-    // sincronização nunca acontecia, sem aviso. Agora filtra por usuário+exercício e
-    // compara o apelido em JavaScript.
-    const filtro = pb.filter('user_id = {:u} && exercicio = {:e}', { u: userId, e: exercicio })
-    const existentes = await pb.collection(COLECAO).getFullList({
-      filter: filtro,
-      fields: 'id,apelido',
-    })
-    const mesmoApelido = (existentes as Array<{ id: string; apelido?: string }>).find(
-      (r) => (r.apelido ?? '') === (payload.apelido ?? ''),
-    )
-
-    if (mesmoApelido) {
-      await pb.collection(COLECAO).update(mesmoApelido.id, payload)
-      return { ok: true, id: mesmoApelido.id, bytes: dados.length }
+    // ESTRATÉGIA "CRIAR PRIMEIRO" — sem depender de consulta prévia.
+    //
+    // Tentei antes consultar por filtro e depois gravar; a consulta falhava por
+    // sintaxe (comparar string vazia de `apelido`) e derrubava tudo em silêncio.
+    // Aqui o caminho principal é o mais simples possível: CRIA. Se o índice único
+    // recusar porque já existe, aí sim procura e atualiza.
+    //
+    // Isso também deixa o erro visível: qualquer falha volta com a mensagem do
+    // servidor, e a tela mostra ao usuário em vez de fingir que gravou.
+    try {
+      const criado = await pb.collection(COLECAO).create(payload)
+      return { ok: true, id: (criado as RegistroRemoto).id, bytes: dados.length }
+    } catch (erroCriar) {
+      const msgCriar = erroCriar instanceof Error ? erroCriar.message : String(erroCriar)
+      const jaExiste = /unique|already|idx_estado/i.test(msgCriar)
+      if (!jaExiste) {
+        return { ok: false, erro: `Servidor recusou: ${msgCriar}` }
+      }
+      // Já existe: procura todos do usuário+exercício e acha o do mesmo apelido.
+      const existentes = await pb.collection(COLECAO).getFullList({
+        filter: pb.filter('user_id = {:u} && exercicio = {:e}', { u: userId, e: exercicio }),
+        fields: 'id,apelido',
+      })
+      const alvo = (existentes as Array<{ id: string; apelido?: string }>).find(
+        (r) => (r.apelido ?? '') === (payload.apelido ?? ''),
+      )
+      if (!alvo) {
+        return { ok: false, erro: 'Existe registro, mas não consegui identificá-lo.' }
+      }
+      await pb.collection(COLECAO).update(alvo.id, payload)
+      return { ok: true, id: alvo.id, bytes: dados.length }
     }
-
-    const criado = await pb.collection(COLECAO).create(payload)
-    return { ok: true, id: (criado as RegistroRemoto).id, bytes: dados.length }
   } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : 'Falha ao gravar no servidor' }
+    const msg = e instanceof Error ? e.message : String(e)
+    return { ok: false, erro: msg || 'Falha ao gravar no servidor' }
   }
 }
 
