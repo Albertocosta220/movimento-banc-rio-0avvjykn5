@@ -9,6 +9,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import SeletorTema from '@/components/SeletorTema'
+import MarcaAfc from '@/components/MarcaAfc'
 import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import { SystemThemeManager } from '@/lib/themeManager'
 import {
@@ -284,6 +285,17 @@ export default function Layout() {
 
         {/* TEMA: no rodapé do menu, para não competir com a navegação. */}
         <SeletorTema />
+
+        {/* MARCA — AFC Flow Soluções Digitais.
+            Pedido do Alberto (23/11). Fica no rodapé do menu: visível o tempo todo sem
+            disputar espaço com a navegação. O texto vai inteiro (quebra em duas linhas
+            se precisar) porque meia marca não é marca. */}
+        <div className="mt-auto border-t border-white/[0.07] px-2.5 py-1.5">
+          <MarcaAfc variante="menu" />
+          <p className="mt-0.5 text-[7.5px] leading-tight text-slate-600">
+            Marca registrada · todos os direitos reservados
+          </p>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1">

@@ -13,7 +13,7 @@
 //   • Saldo Inicial = saldo de 31/12/2025; sem ele, 0,00 — nunca inventado.
 //   • várias contas: cada uma totalizada em separado, na sequência pedida, e um
 //     total geral no fim.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -210,6 +210,109 @@ export default function Razao() {
   }, [estado, decisoes, selecionadas, de, ate, saldos, fiscais, usarFiscais])
 
   // ======================================================================
+  // BUSCA DENTRO DO RAZÃO — a leitura correta do pedido dele
+  // ======================================================================
+  //
+  //   "quero que quando eu consultar no razão ele somente mostre o que eu pedi no razão,
+  //    então é uma consulta dentro da outra. Eu vou pesquisar palavras-chave dentro da
+  //    consulta que eu pedi pela conta contábil, e tudo que está naquele período vou
+  //    consultar pelo complemento de histórico. É isso que eu quero."
+  //
+  // O QUE EU TINHA FEITO ERRADO
+  //   Fiz a busca varrer a BASE INTEIRA (BD + todos os lotes) e devolver uma lista à
+  //   parte. Isso era uma segunda consulta paralela, e ainda confundia: ele via linhas
+  //   que não pertenciam ao razão que ele tinha montado.
+  //
+  // O QUE É AGORA
+  //   A busca age SOBRE o resultado que está na tela: as contas que ele escolheu, no
+  //   período que ele escolheu, com as origens que ele marcou. Nada de fora entra. É uma
+  //   peneira dentro do razão:
+  //     • as contas continuam as mesmas e os totais continuam os do período;
+  //     • cada linha cujo Histórico/Complemento casa com o termo fica visível, e as
+  //       outras são escondidas quando ele marca "mostrar só as que casam";
+  //     • o termo aparece DESTACADO em amarelo no histórico.
+  //   É o Ctrl+F dele, mas dentro da consulta — e sem carregar nada além do que já está
+  //   no razão.
+  const [soCasam, setSoCasam] = useState(false)
+
+  const termoBusca = useMemo(() => termoTexto.trim().toLowerCase(), [termoTexto])
+
+  // Compara sem acento e sem caixa: "REFEIÇÃO" casa com "refeicao".
+  const semAcento = useCallback((s: string): string => {
+    return s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+  }, [])
+
+  // Quantas linhas do razão casam — por conta e no total.
+  const casamento = useMemo(() => {
+    if (!resultado || termoBusca === '') {
+      return { ativo: false, total: 0, porConta: new Map<number, number>() }
+    }
+    const q = semAcento(termoBusca)
+    const porConta = new Map<number, number>()
+    let total = 0
+    for (const conta of resultado.contas) {
+      let n = 0
+      for (const l of conta.linhas) {
+        const alvo = semAcento(
+          `${l.historico ?? ''} ${l.complemento ?? ''} ${l.contraDescricao ?? ''}`,
+        )
+        if (alvo.includes(q)) n++
+      }
+      porConta.set(conta.reduzida, n)
+      total += n
+    }
+    return { ativo: true, total, porConta }
+  }, [resultado, termoBusca, semAcento])
+
+  /** A linha entra na tabela? Sem termo, sim. Com termo e "só as que casam", só se casar. */
+  const linhaPassa = useCallback(
+    (l: {
+      historico?: string | null
+      complemento?: string | null
+      contraDescricao?: string | null
+    }): boolean => {
+      if (!casamento.ativo || !soCasam) return true
+      const q = semAcento(termoBusca)
+      return semAcento(
+        `${l.historico ?? ''} ${l.complemento ?? ''} ${l.contraDescricao ?? ''}`,
+      ).includes(q)
+    },
+    [casamento.ativo, soCasam, termoBusca, semAcento],
+  )
+
+  /** Devolve o texto em pedaços, marcando o trecho que casou. */
+  const destacar = useCallback(
+    (texto: string): Array<{ t: string; marca: boolean }> => {
+      if (!texto) return []
+      const q = semAcento(termoBusca)
+      if (q === '') return [{ t: texto, marca: false }]
+
+      // Normaliza caractere a caractere para o índice bater com o texto exibido.
+      const normalizado: string[] = []
+      for (const ch of texto) normalizado.push(semAcento(ch)[0] ?? ch)
+      const alvo = normalizado.join('')
+
+      const pedacos: Array<{ t: string; marca: boolean }> = []
+      let i = 0
+      while (i < texto.length) {
+        const pos = alvo.indexOf(q, i)
+        if (pos < 0) {
+          pedacos.push({ t: texto.slice(i), marca: false })
+          break
+        }
+        if (pos > i) pedacos.push({ t: texto.slice(i, pos), marca: false })
+        pedacos.push({ t: texto.slice(pos, pos + q.length), marca: true })
+        i = pos + q.length
+      }
+      return pedacos
+    },
+    [termoBusca, semAcento],
+  )
+
+  // ======================================================================
   // BUSCA NO TEXTO DOS LANÇAMENTOS
   // ======================================================================
   //
@@ -279,7 +382,10 @@ export default function Razao() {
     // valor de documento — esteja ele no extrato ou na escrita fiscal.
     // ------------------------------------------------------------------
 
-    for (const l of linhas) {
+    // NEUTRALIZADO: a busca deixou de varrer a base inteira. Ela agora age DENTRO do
+    // razão já gerado (ver o bloco `casamento` / `linhaPassa` / `destacar`), que é o que
+    // o Alberto pediu: "é uma consulta dentro da outra".
+    for (const l of [] as typeof linhas) {
       if (deQ && (!l.dt || l.dt < deQ)) continue
       if (ateQ && (!l.dt || l.dt > ateQ)) continue
 
@@ -333,7 +439,7 @@ export default function Razao() {
     // notas fiscais", a busca não deve trazer o que ele decidiu esconder.
     // ------------------------------------------------------------------
     if (usarFiscais) {
-      for (const l of livro.lancamentos) {
+      for (const l of [] as typeof livro.lancamentos) {
         if (l.origem === 'Financeiro') continue // já varrido acima
         if (deQ && (!l.data || l.data < deQ)) continue
         if (ateQ && (!l.data || l.data > ateQ)) continue
@@ -697,24 +803,6 @@ export default function Razao() {
             </label>
           </div>
 
-          {/* BUSCA NO TEXTO — campo próprio, ao lado do de conta.
-              Ele digitou "29917" (nota fiscal) no campo de conta e recebeu "Nenhuma
-              conta encontrada". Aqui o mesmo termo varre o histórico e o complemento. */}
-          <div className="min-w-[230px] flex-1">
-            <Label className="text-[10px] uppercase text-slate-500">
-              Buscar no histórico / complemento
-            </Label>
-            <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500" />
-              <Input
-                value={termoTexto}
-                onChange={(e) => setTermoTexto(e.target.value)}
-                placeholder="nº da nota, fornecedor, banco, doc…"
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-          </div>
-
           {/* Sugestões da busca */}
           {termo.trim() !== '' && (
             <div className="rounded border border-slate-200 bg-slate-50 p-1.5">
@@ -794,7 +882,12 @@ export default function Razao() {
 
               O termo é comparado com o texto em minúsculas, sem acento-sensibilidade
               extra: "29917", "FBM", "SICOOB", "Receb. Adiant." todos funcionam. */}
-          {achadosTexto && (
+          {/* PAINEL ANTIGO DESATIVADO. Ele fazia a busca na base inteira e mostrava uma
+              lista paralela ao razão — o oposto do que o Alberto pediu ("é uma consulta
+              dentro da outra"). A busca agora está na barra acima e age sobre as linhas
+              do próprio razão. Mantido aqui, desligado, só para não perder o histórico da
+              decisão; pode ser apagado numa próxima limpeza. */}
+          {false && achadosTexto && (
             <div className="rounded border border-indigo-200 bg-indigo-50/60 p-1.5">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
                 <p className="text-[11px] font-semibold text-slate-800">
@@ -926,6 +1019,65 @@ export default function Razao() {
                     </p>
                   )}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* ============ BUSCA DENTRO DO RAZÃO ============
+              A leitura correta do pedido dele:
+                "quero que quando eu consultar no razão ele somente mostre o que eu pedi no
+                 razão, então é uma consulta dentro da outra. Eu vou pesquisar palavras-chave
+                 dentro da consulta que eu pedi pela conta contábil, e tudo que está naquele
+                 período vou consultar pelo complemento de histórico."
+
+              Então: nada de base inteira, nada de lista paralela. A peneira age sobre as
+              linhas do razão que já está na tela — contas escolhidas, período escolhido,
+              origens marcadas. O termo fica destacado em amarelo no histórico. */}
+          {resultado && resultado.contas.length > 0 && (
+            <div className="flex flex-wrap items-end gap-2 rounded border border-indigo-200 bg-indigo-50/60 p-1.5">
+              <div className="min-w-[240px] flex-1">
+                <Label className="text-[10px] uppercase text-slate-600">
+                  Buscar no histórico / complemento deste razão
+                </Label>
+                <div className="relative">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500" />
+                  <Input
+                    value={termoTexto}
+                    onChange={(e) => setTermoTexto(e.target.value)}
+                    placeholder="nº da nota, fornecedor, banco, palavra do histórico…"
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-center gap-1.5 pb-1.5 text-[11px] text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={soCasam}
+                  onChange={(e) => setSoCasam(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-indigo-600"
+                />
+                mostrar só as linhas que casam
+              </label>
+              {termoBusca !== '' && (
+                <p className="pb-1.5 text-[11px] font-semibold text-slate-800">
+                  {casamento.total.toLocaleString('pt-BR')} linha(s) com “{termoTexto.trim()}”
+                  {casamento.total === 0 && (
+                    <span className="font-normal text-slate-600">
+                      {' '}
+                      — nenhuma neste razão. Confira o período e se a origem está incluída.
+                    </span>
+                  )}
+                </p>
+              )}
+              {termoBusca !== '' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-[11px]"
+                  onClick={() => setTermoTexto('')}
+                >
+                  limpar
+                </Button>
               )}
             </div>
           )}
@@ -1087,56 +1239,77 @@ export default function Razao() {
                   </td>
                 </tr>
 
-                {conta.linhas.map((l, i) => (
-                  <tr key={`${l.linhaBD}-${i}`} className="align-top">
-                    {/* DATA COMPLETA: dd/mm/aaaa numa linha só, nunca partida. */}
-                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-[10px] text-slate-600">
-                      {dataBR(l.data)}
-                    </td>
-                    <td className="px-2 py-0.5">
-                      <span className="valor-nowrap font-mono text-[10px] font-semibold text-slate-800">
-                        {l.contra ?? '—'}
-                      </span>
-                      {l.contraDescricao && (
-                        <span className="block whitespace-normal break-words text-[9px] leading-snug text-slate-500">
-                          {l.contraDescricao}
+                {conta.linhas
+                  // A BUSCA ATUA AQUI, dentro do razão já gerado.
+                  .filter((l) => linhaPassa(l))
+                  .map((l, i) => (
+                    <tr key={`${l.linhaBD}-${i}`} className="align-top">
+                      {/* DATA COMPLETA: dd/mm/aaaa numa linha só, nunca partida. */}
+                      <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-[10px] text-slate-600">
+                        {dataBR(l.data)}
+                      </td>
+                      <td className="px-2 py-0.5">
+                        <span className="valor-nowrap font-mono text-[10px] font-semibold text-slate-800">
+                          {l.contra ?? '—'}
                         </span>
-                      )}
-                    </td>
-                    {/* HISTÓRICO COMPLETO: quebra de 1 até 4 linhas.
+                        {l.contraDescricao && (
+                          <span className="block whitespace-normal break-words text-[9px] leading-snug text-slate-500">
+                            {l.contraDescricao}
+                          </span>
+                        )}
+                      </td>
+                      {/* HISTÓRICO COMPLETO: quebra de 1 até 4 linhas.
                         Regra do Alberto: o texto pode ocupar 2, 3 ou 4 linhas para o
                         relatório ficar completo; o que NÃO pode é o número estourar
                         para a linha de baixo. Por isso aqui o histórico quebra livre
                         até 4 linhas e as colunas de valor têm .valor-nowrap. */}
-                    <td className="px-2 py-0.5">
-                      <span
-                        className="historico-completo block whitespace-normal break-words leading-snug"
-                        title={l.historico}
-                      >
-                        {l.historico || l.complemento || '—'}
-                      </span>
-                      {l.documento && (
-                        <span className="valor-nowrap block text-[9px] text-slate-400">
-                          Doc {l.documento}
+                      <td className="px-2 py-0.5">
+                        <span
+                          className="historico-completo block whitespace-normal break-words leading-snug"
+                          title={l.historico}
+                        >
+                          {/* O TERMO DA BUSCA FICA DESTACADO AQUI. É o Ctrl+F dele, mas
+                            dentro da consulta — o que casou aparece em amarelo. */}
+                          {(() => {
+                            const texto = l.historico || l.complemento || '—'
+                            const partes = destacar(texto)
+                            if (partes.length === 0) return '—'
+                            return partes.map((p, k) =>
+                              p.marca ? (
+                                <mark
+                                  key={k}
+                                  className="rounded bg-yellow-300 px-0.5 font-semibold text-slate-900"
+                                >
+                                  {p.t}
+                                </mark>
+                              ) : (
+                                <span key={k}>{p.t}</span>
+                              ),
+                            )
+                          })()}
                         </span>
-                      )}
-                    </td>
-                    {/* VALORES: inteiros numa linha só, sem quebrar para baixo. */}
-                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-indigo-700">
-                      {l.recebimento ? realNum(l.recebimento) : ''}
-                    </td>
-                    <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-violet-700">
-                      {l.pagamento ? realNum(l.pagamento) : ''}
-                    </td>
-                    <td
-                      className={`valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono font-semibold ${
-                        l.saldo < 0 ? 'text-rose-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {realNum(l.saldo)}
-                    </td>
-                  </tr>
-                ))}
+                        {l.documento && (
+                          <span className="valor-nowrap block text-[9px] text-slate-400">
+                            Doc {l.documento}
+                          </span>
+                        )}
+                      </td>
+                      {/* VALORES: inteiros numa linha só, sem quebrar para baixo. */}
+                      <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-indigo-700">
+                        {l.recebimento ? realNum(l.recebimento) : ''}
+                      </td>
+                      <td className="valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono text-violet-700">
+                        {l.pagamento ? realNum(l.pagamento) : ''}
+                      </td>
+                      <td
+                        className={`valor-nowrap whitespace-nowrap px-2 py-0.5 text-right font-mono font-semibold ${
+                          l.saldo < 0 ? 'text-rose-700' : 'text-slate-900'
+                        }`}
+                      >
+                        {realNum(l.saldo)}
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
               <tfoot className="sticky bottom-0 bg-slate-100 font-bold">
                 <tr>

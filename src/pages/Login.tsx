@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
+import MarcaAfc from '@/components/MarcaAfc'
 
 type Modo = 'entrar' | 'criar' | 'recuperar'
 
@@ -279,6 +280,13 @@ export default function Login() {
             </div>
           </CardContent>
         </Card>
+
+        <div className="mt-3 flex flex-col items-center gap-1 border-t border-slate-300 pt-2">
+          <MarcaAfc variante="claro" />
+          <p className="text-center text-[7.5px] leading-tight text-slate-500">
+            Marca registrada · todos os direitos reservados
+          </p>
+        </div>
 
         <p className="mt-2 text-center text-[10px] leading-snug text-slate-600">
           A planilha é lida no seu navegador. O que vai para a sua conta é o resultado do tratamento
