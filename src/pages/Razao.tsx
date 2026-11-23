@@ -235,6 +235,12 @@ export default function Razao() {
     interface Achado {
       linha: number
       data: string | null
+      // DE QUAL ORIGEM veio o achado — pedido do Alberto:
+      //   "no razão vai ter origem de fiscal, financeiro, depreciação, folha de
+      //    pagamentos, duplicata descontada e muitas origens de lugares diferentes numa
+      //    tela só, por isso que precisa ler o razão e consultar dentro dele."
+      // Sem este campo, ele veria o lançamento mas não saberia de onde veio.
+      origem: string
       historico: string
       complemento: string
       valor: number
@@ -294,6 +300,7 @@ export default function Razao() {
       lista.push({
         linha: l.linha,
         data: l.dt ?? null,
+        origem: 'Financeiro',
         historico: hist,
         complemento: compl,
         valor,
@@ -342,6 +349,7 @@ export default function Razao() {
         lista.push({
           linha: -1,
           data: l.data ?? null,
+          origem: l.origem,
           historico: hist,
           complemento: compl ? `[${l.origem}] ${compl}` : `[${l.origem}]`,
           valor: l.valor,
@@ -839,6 +847,7 @@ export default function Razao() {
                     <thead className="sticky top-0 z-10 bg-slate-100">
                       <tr>
                         <th className="text-left">Data</th>
+                        <th className="text-left">Origem</th>
                         <th className="text-left">Conta</th>
                         <th className="text-left">Histórico / complemento</th>
                         <th className="text-right">Valor</th>
@@ -850,6 +859,25 @@ export default function Razao() {
                         <tr key={`${a.linha}-${a.data}`} className="align-top">
                           <td className="whitespace-nowrap px-1.5 py-0.5 text-slate-700">
                             {dataBR(a.data)}
+                          </td>
+                          {/* SELO DA ORIGEM: Financeiro, Fiscal, Depreciação, Folha,
+                              Duplicata Descontada… É a resposta ao pedido dele de que o
+                              razão junta várias origens e a consulta precisa dizer de
+                              onde veio cada lançamento. */}
+                          <td className="whitespace-nowrap px-1.5 py-0.5">
+                            <span
+                              className={`rounded px-1 py-0.5 text-[9px] font-semibold ${
+                                a.origem === 'Financeiro'
+                                  ? 'bg-sky-100 text-sky-900'
+                                  : a.origem === 'Fiscal'
+                                    ? 'bg-emerald-100 text-emerald-900'
+                                    : a.origem === 'Ajuste'
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : 'bg-violet-100 text-violet-900'
+                              }`}
+                            >
+                              {a.origem}
+                            </span>
                           </td>
                           <td className="whitespace-nowrap px-1.5 py-0.5">
                             <span className="font-mono font-semibold text-slate-900">
