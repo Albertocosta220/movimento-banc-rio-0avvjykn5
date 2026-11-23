@@ -20,6 +20,7 @@ import {
   Calculator,
   CheckCheck,
   Download,
+  FileCode2,
   FileSpreadsheet,
   FileText,
   FileUp,
