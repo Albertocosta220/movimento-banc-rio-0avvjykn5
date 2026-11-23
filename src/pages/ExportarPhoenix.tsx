@@ -10,7 +10,7 @@
 //
 // Esta tela monta o formato e MOSTRA as 10 primeiras linhas na própria página, antes de
 // gerar o arquivo. Ele vê exatamente o que vai sair.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,8 @@ import {
   phoenixCSV,
   phoenixXlsx,
   conferirPhoenix,
+  origensDisponiveis,
+  filtrarOrigens,
   HIST_PADRAO,
   CABECALHO_PHOENIX,
 } from '@/lib/engine/phoenix'
@@ -53,10 +55,39 @@ export default function ExportarPhoenix() {
   const [ate, setAte] = useState('2026-01-31')
   const [ocupado, setOcupado] = useState(false)
 
+  // ------------------------------------------------------------------
+  // FILTRO DE ORIGEM — pedido do Alberto (23/11):
+  //   "inserir no filtro para gerar o arquivo a origem para não gerar tudo"
+  //
+  // O livro junta várias origens (Financeiro, Fiscal, Depreciação, Folha, Ajuste). O
+  // arquivo contábil do extrato NÃO deve levar nota fiscal junto: são escritas
+  // diferentes, e misturar gera lançamento duplicado na contabilidade.
+  //
+  // Ele viu o sintoma: 2.552 lançamentos em janeiro, quando o extrato tem 2.034. A
+  // diferença são as notas fiscais e ajustes que entraram no mesmo arquivo.
+  //
+  // Padrão: só o FINANCEIRO marcado — é o movimento bancário, que é o que ele exporta
+  // para a contabilidade. As outras origens ele marca quando quiser incluí-las.
+  // ------------------------------------------------------------------
+  const origens = useMemo(() => origensDisponiveis(livro.lancamentos), [livro.lancamentos])
+
+  const [selecionadas, setSelecionadas] = useState<string[] | null>(null)
+
+  // Marca o Financeiro na primeira vez que a lista de origens fica conhecida.
+  const [marcouPadrao, setMarcouPadrao] = useState(false)
+  useEffect(() => {
+    if (marcouPadrao) return
+    if (origens.length === 0) return
+    const financeiro = origens.find((o) => o.origem === 'Financeiro')
+    setSelecionadas(financeiro ? ['Financeiro'] : origens.map((o) => o.origem))
+    setMarcouPadrao(true)
+  }, [origens, marcouPadrao])
+
   const linhas = useMemo(() => {
-    const filtrado = filtrarPeriodo(livro.lancamentos, de || null, ate || null)
+    const porOrigem = filtrarOrigens(livro.lancamentos, selecionadas)
+    const filtrado = filtrarPeriodo(porOrigem, de || null, ate || null)
     return linhasPhoenix(filtrado, estado?.planoContas ?? [])
-  }, [livro.lancamentos, de, ate, estado])
+  }, [livro.lancamentos, de, ate, estado, selecionadas])
 
   const conf = useMemo(() => conferirPhoenix(linhas), [linhas])
 
@@ -163,6 +194,112 @@ export default function ExportarPhoenix() {
             para importar — é a posição do layout oficial dela. O texto do lançamento vai inteiro no{' '}
             <strong>Histórico Completo</strong>.
           </p>
+        </CardContent>
+      </Card>
+
+      {/* ============ ORIGEM — pedido do Alberto (23/11) ============
+          "inserir no filtro para gerar o arquivo a origem para não gerar tudo"
+
+          Vem ANTES do período de propósito: a origem é a decisão principal (é o que
+          define QUAL escrita vai para a contabilidade), e o período recorta dentro dela.
+
+          O extrato bancário (Financeiro) e a nota fiscal (Fiscal) são escritas
+          diferentes. Misturar num arquivo só gera lançamento duplicado no contador — foi
+          o que ele viu: 2.552 em janeiro, dos quais 2.034 são do extrato. */}
+      <Card className="mb-3 border-indigo-300 bg-indigo-50/40">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-[13px]">Origem — o que entra no arquivo</CardTitle>
+          <CardDescription className="text-[10.5px]">
+            O extrato bancário e as notas fiscais são escritas diferentes. Marque só o que vai para
+            esta importação.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap gap-1.5">
+            {origens.map((o) => {
+              const marcada = selecionadas === null || selecionadas.includes(o.origem)
+              return (
+                <button
+                  key={o.origem}
+                  type="button"
+                  onClick={() => {
+                    const atual = selecionadas ?? origens.map((x) => x.origem)
+                    setSelecionadas(
+                      atual.includes(o.origem)
+                        ? atual.filter((x) => x !== o.origem)
+                        : [...atual, o.origem],
+                    )
+                  }}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-left transition ${
+                    marcada
+                      ? 'border-indigo-500 bg-white ring-1 ring-indigo-300'
+                      : 'border-slate-300 bg-slate-50 opacity-70 hover:border-slate-400'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={marcada}
+                    readOnly
+                    className="h-3.5 w-3.5 accent-indigo-600"
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={`block text-[11px] font-semibold ${
+                        marcada ? 'text-indigo-900' : 'text-slate-600'
+                      }`}
+                    >
+                      {o.origem}
+                    </span>
+                    <span className="block font-mono text-[9px] text-slate-600">
+                      {o.lancamentos.toLocaleString('pt-BR')} ·{' '}
+                      {o.valor.toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+            {origens.length === 0 && (
+              <p className="text-[11px] text-slate-600">
+                Nenhuma origem no livro — importe a planilha primeiro.
+              </p>
+            )}
+          </div>
+
+          {origens.length > 1 && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelecionadas(['Financeiro'])}
+                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:bg-slate-50"
+              >
+                só o financeiro
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelecionadas(origens.map((o) => o.origem))}
+                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:bg-slate-50"
+              >
+                todas
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelecionadas(origens.map((o) => o.origem).filter((x) => x !== 'Financeiro'))
+                }
+                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-700 hover:bg-slate-50"
+              >
+                sem o financeiro
+              </button>
+              {selecionadas !== null && selecionadas.length === 0 && (
+                <span className="self-center text-[10px] font-semibold text-rose-800">
+                  nenhuma origem marcada — o arquivo sairia vazio
+                </span>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

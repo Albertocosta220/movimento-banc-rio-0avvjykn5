@@ -95,11 +95,45 @@ export function linhasPhoenix(livro: LancamentoLivro[], plano: ContaPlano[]): Li
     credito: l.credito,
     valor: l.valor,
     hist: HIST_PADRAO,
-    historicoCompleto: (l.historico ?? '').trim(),
+    historicoCompleto: textoDoHistorico(l),
     debitoDescricao: l.debito !== null ? (desc.get(l.debito) ?? '') : '',
     creditoDescricao: l.credito !== null ? (desc.get(l.credito) ?? '') : '',
     origem: l.origem,
   }))
+}
+
+/**
+ * O TEXTO DA COLUNA "Histórico Completo".
+ *
+ * BUG QUE ELE VIU NA TELA (23/11): as primeiras linhas do arquivo fiscal saíam com
+ * "9996" no lugar do histórico. Motivo: no lote Fiscal, o campo `historico` do documento
+ * É o histórico padrão (9996) — o texto descritivo mora no `complemento` ("Receitas de
+ * Revenda de Sucata - NFe Nro 29917 de FBM..."). Eu lia só o `historico` e repetia 9996
+ * em cada linha, jogando fora a informação que o contador precisa.
+ *
+ * A regra agora:
+ *   1. se o historico tem texto de verdade (não é 9996 nem vazio), usa ele;
+ *   2. senão, usa o complemento — que é onde o texto está nos lotes importados;
+ *   3. se os dois existirem e forem diferentes, junta: histórico + complemento.
+ */
+export function textoDoHistorico(l: {
+  historico?: string | null
+  complemento?: string | null
+}): string {
+  const h = (l.historico ?? '').trim()
+  const c = (l.complemento ?? '').trim()
+  const hUtil = h !== '' && h !== HIST_PADRAO
+  const cUtil = c !== '' && c !== HIST_PADRAO
+
+  if (hUtil && cUtil) {
+    // Evita repetir o mesmo texto duas vezes quando um já contém o outro.
+    if (h.includes(c)) return h
+    if (c.includes(h)) return c
+    return `${h} ${c}`
+  }
+  if (hUtil) return h
+  if (cUtil) return c
+  return ''
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +239,47 @@ export interface ConferenciaPhoenix {
   somaDebito: number
   somaCredito: number
   fecha: boolean
+}
+
+/** Origens presentes no livro, com quantidade e valor — para montar o filtro. */
+export interface OrigemDisponivel {
+  origem: string
+  lancamentos: number
+  valor: number
+}
+
+export function origensDisponiveis(livro: LancamentoLivro[]): OrigemDisponivel[] {
+  const mapa = new Map<string, { lancamentos: number; valor: number }>()
+  for (const l of livro) {
+    const a = mapa.get(l.origem) ?? { lancamentos: 0, valor: 0 }
+    a.lancamentos++
+    a.valor += l.valor
+    mapa.set(l.origem, a)
+  }
+  return [...mapa.entries()]
+    .map(([origem, v]) => ({ origem, ...v }))
+    .sort((a, b) => b.valor - a.valor)
+}
+
+/**
+ * Filtra o livro por origem.
+ *
+ * PEDIDO DO ALBERTO (23/11): "inserir no filtro para gerar o arquivo a origem para não
+ * gerar tudo".
+ *
+ * Por que isso importa de verdade e não é só conveniência: o livro junta Financeiro
+ * (extrato bancário), Fiscal (notas), Depreciação, Folha, Ajuste. O arquivo contábil do
+ * extrato não deve levar nota fiscal junto — são escritas diferentes, e misturar gera
+ * lançamento duplicado na contabilidade. Sem este filtro, o arquivo saía com a base
+ * inteira, e foi o que ele viu: 2.552 lançamentos em janeiro quando o extrato tem 2.034.
+ */
+export function filtrarOrigens(
+  livro: LancamentoLivro[],
+  origens: string[] | null,
+): LancamentoLivro[] {
+  if (!origens || origens.length === 0) return livro
+  const set = new Set(origens)
+  return livro.filter((l) => set.has(l.origem))
 }
 
 export function conferirPhoenix(linhas: LinhaPhoenix[]): ConferenciaPhoenix {
