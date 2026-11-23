@@ -88,8 +88,12 @@ const RECORTES: Array<{ id: Recorte; rotulo: string; desc: string; icone: typeof
 ]
 
 export default function ExportarRecortes() {
-  const { estado } = useApp()
-  const { livro } = useLivro()
+  const { estado, decisoes } = useApp()
+  // O ERRO QUE DEIXAVA A EXPORTAÇÃO VAZIA: eu chamava `useLivro()` sem argumentos, então
+  // o hook recebia `estado = undefined` e o livro do movimento bancário saía `[]`. A tela
+  // mostrava "0 grupos · 0 lançamentos" mesmo com 21.959 na base — verificado na
+  // produção. O hook precisa do estado e das decisões para montar o livro.
+  const { livro } = useLivro(estado, decisoes)
 
   const limite = useMemo(
     () => (estado ? periodoDoBanco(estado) : { min: null, max: null }),
