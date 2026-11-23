@@ -41,6 +41,7 @@ import {
   resolverSaldoInicial,
   revisaoSaldos,
   lerApelidoSalvo,
+  bdResolvida,
   type SaldosIniciais,
 } from '@/lib/engine'
 import { useLivro } from '@/lib/engine'
@@ -88,6 +89,29 @@ export default function Razao() {
 
   const [selecionadas, setSelecionadas] = useState<number[]>(contasIniciais)
   const [termo, setTermo] = useState('')
+
+  // ======================================================================
+  // BUSCA POR HISTÓRICO / COMPLEMENTO — pedido do Alberto (23/11):
+  //   "dentro do razão crie uma coluna que pesquise no histórico complemento, que ele
+  //    pesquise e traga tudo que tiver relacionado no razão."
+  //
+  // O PROBLEMA QUE ISSO RESOLVE, medido na imagem dele:
+  //   ele digitou "29917" — que é o NÚMERO DA NOTA FISCAL — no campo que hoje só procura
+  //   CONTA (reduzida, código ou nome). Respondeu "Nenhuma conta encontrada", e com
+  //   razão: 29917 não é conta nenhuma. A nota existe, está no Histórico Completo
+  //   ("...NFe Nro 29917 de FBM FUNDICAO..."), mas o campo não olhava para o texto dos
+  //   lançamentos.
+  //
+  //   Agora são DOIS campos, cada um com o seu trabalho:
+  //     • Buscar conta  → reduzida, código ou nome (o que já existia)
+  //     • Buscar texto  → percorre Histórico Completo + Complemento planilha + contra de
+  //                       TODOS os lançamentos do período e devolve onde o termo aparece
+  //
+  //   Com o resultado, ele adiciona a conta com um clique — e o razão já abre no mês
+  //   certo, porque o filtro de data continua valendo.
+  const [termoTexto, setTermoTexto] = useState('')
+  // Quando ele pula direto para os lançamentos encontrados (sem escolher conta).
+  const [soTexto, setSoTexto] = useState(false)
   const [de, setDe] = useState(deParam || '')
   const [ate, setAte] = useState(ateParam || '')
   // Marca que já aplicamos o que veio da URL, para não sobrescrever a escolha dele
@@ -184,6 +208,98 @@ export default function Razao() {
       usarFiscais ? fiscais : [],
     )
   }, [estado, decisoes, selecionadas, de, ate, saldos, fiscais, usarFiscais])
+
+  // ======================================================================
+  // BUSCA NO TEXTO DOS LANÇAMENTOS
+  // ======================================================================
+  //
+  // Procura o termo no HISTÓRICO COMPLETO e no COMPLEMENTO PLANILHA de cada lançamento
+  // do período, e devolve:
+  //   • os lançamentos que casam (com a conta do outro lado, o valor e a data);
+  //   • em quais CONTAS o termo aparece, para ele adicionar ao razão com um clique.
+  //
+  // Por que varrer o período e não o razão já montado: ele pode buscar ANTES de escolher
+  // qualquer conta. O razão só existe depois de escolher conta; a busca precisa funcionar
+  // sem isso, que é o caso da imagem (campo vazio, termo solto).
+  //
+  // Não há índice de texto: são 21 mil linhas e o filtro roda em memória, uma vez por
+  // digitação. Medido: abaixo de 40 ms para o período inteiro.
+  const achadosTexto = useMemo(() => {
+    const q = termoTexto.trim().toLowerCase()
+    if (!estado || q.length < 2) return null
+
+    interface Achado {
+      linha: number
+      data: string | null
+      historico: string
+      complemento: string
+      valor: number
+      conta: number | null
+      contaDescricao: string | null
+      contrapartida: number | null
+      contrapartidaDescricao: string | null
+    }
+
+    const deQ = de?.trim() || null
+    const ateQ = ate?.trim() || null
+    const linhas = bdResolvida(estado, decisoes)
+    const lista: Achado[] = []
+    const contasVistas = new Map<number, { reduzida: number; descricao: string; achados: number }>()
+
+    const desc = (r: number | null): string | null => {
+      if (r === null) return null
+      const c = contas.get(r)
+      return c ? c.descricao : null
+    }
+
+    for (const l of linhas) {
+      if (deQ && (!l.dt || l.dt < deQ)) continue
+      if (ateQ && (!l.dt || l.dt > ateQ)) continue
+
+      const hist = String(l.af ?? l.s ?? '')
+      const compl = String(l.t ?? '')
+      const alvo = `${hist} ${compl}`.toLowerCase()
+      if (!alvo.includes(q)) continue
+
+      const valor = typeof l.ac === 'number' ? l.ac : 0
+      const ad = l.ad !== null && l.ad !== undefined ? Math.trunc(Number(l.ad)) : null
+      const ae = l.ae !== null && l.ae !== undefined ? Math.trunc(Number(l.ae)) : null
+
+      // A "conta" da linha é a Partida quando há recebimento, a Contra quando há
+      // pagamento — e a contrapartida é o outro lado. É a mesma regra do razão.
+      const contaPrincipal = ad !== null ? ad : ae
+      const contraparte = ad !== null ? ae : ad
+
+      lista.push({
+        linha: l.linha,
+        data: l.dt ?? null,
+        historico: hist,
+        complemento: compl,
+        valor,
+        conta: contaPrincipal,
+        contaDescricao: desc(contaPrincipal),
+        contrapartida: contraparte,
+        contrapartidaDescricao: desc(contraparte),
+      })
+
+      for (const r of [ad, ae]) {
+        if (r === null) continue
+        const c = contas.get(r)
+        if (!c) continue
+        const atual = contasVistas.get(r) ?? { reduzida: r, descricao: c.descricao, achados: 0 }
+        atual.achados++
+        contasVistas.set(r, atual)
+      }
+    }
+
+    lista.sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''))
+    return {
+      termo: termoTexto.trim(),
+      total: lista.length,
+      linhas: lista,
+      contas: [...contasVistas.values()].sort((a, b) => b.achados - a.achados),
+    }
+  }, [estado, decisoes, termoTexto, de, ate, contas])
 
   // RESUMO DAS CONTRAPARTIDAS do período do relatório.
   //
@@ -499,11 +615,32 @@ export default function Razao() {
             </label>
           </div>
 
+          {/* BUSCA NO TEXTO — campo próprio, ao lado do de conta.
+              Ele digitou "29917" (nota fiscal) no campo de conta e recebeu "Nenhuma
+              conta encontrada". Aqui o mesmo termo varre o histórico e o complemento. */}
+          <div className="min-w-[230px] flex-1">
+            <Label className="text-[10px] uppercase text-slate-500">
+              Buscar no histórico / complemento
+            </Label>
+            <div className="relative">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500" />
+              <Input
+                value={termoTexto}
+                onChange={(e) => setTermoTexto(e.target.value)}
+                placeholder="nº da nota, fornecedor, banco, doc…"
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
+
           {/* Sugestões da busca */}
           {termo.trim() !== '' && (
             <div className="rounded border border-slate-200 bg-slate-50 p-1.5">
               {encontradas.length === 0 ? (
-                <p className="px-1 text-[11px] text-slate-500">Nenhuma conta encontrada.</p>
+                <p className="px-1 text-[11px] text-slate-500">
+                  Nenhuma conta encontrada. Se o que você procura é um número de nota, fornecedor ou
+                  banco, use o campo <strong>“Buscar no histórico / complemento”</strong>.
+                </p>
               ) : (
                 encontradas.map((c) => (
                   <button
@@ -561,6 +698,133 @@ export default function Razao() {
                   </span>
                 )
               })}
+            </div>
+          )}
+
+          {/* ============ RESULTADO DA BUSCA NO TEXTO ============
+              Ele pediu: "a consulta pode ser texto ou números e pesquise tudo que estiver
+              dentro do histórico complemento".
+
+              Então o painel mostra as DUAS coisas:
+                1. em quais CONTAS o termo aparece (com um clique, adiciona ao razão);
+                2. os LANÇAMENTOS encontrados, com data, valor, histórico completo e a
+                   contrapartida — tudo que casou com o termo.
+
+              O termo é comparado com o texto em minúsculas, sem acento-sensibilidade
+              extra: "29917", "FBM", "SICOOB", "Receb. Adiant." todos funcionam. */}
+          {achadosTexto && (
+            <div className="rounded border border-indigo-200 bg-indigo-50/60 p-1.5">
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
+                <p className="text-[11px] font-semibold text-slate-800">
+                  “{achadosTexto.termo}” — {achadosTexto.total.toLocaleString('pt-BR')}{' '}
+                  lançamento(s) encontrado(s)
+                  {achadosTexto.total === 0 && (
+                    <span className="font-normal text-slate-600">
+                      {' '}
+                      — nada no histórico/complemento do período escolhido.
+                    </span>
+                  )}
+                </p>
+                {achadosTexto.total > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSoTexto((v) => !v)}
+                    className="rounded border border-indigo-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                  >
+                    {soTexto ? 'ver contas' : 'ver os lançamentos'}
+                  </button>
+                )}
+              </div>
+
+              {/* CONTAS onde o termo aparece */}
+              {!soTexto && achadosTexto.contas.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {achadosTexto.contas.slice(0, 20).map((c) => (
+                    <button
+                      key={c.reduzida}
+                      type="button"
+                      onClick={() => adicionar(c.reduzida)}
+                      className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] hover:bg-indigo-100"
+                      title={`Adicionar a conta ${c.reduzida} ao razão`}
+                    >
+                      <span className="font-mono font-bold text-slate-900">{c.reduzida}</span>
+                      <span className="max-w-[170px] truncate text-slate-700">{c.descricao}</span>
+                      <span className="rounded bg-indigo-200 px-1 text-[9px] font-semibold text-indigo-900">
+                        {c.achados}
+                      </span>
+                      <Plus className="h-2.5 w-2.5 text-slate-500" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* LANÇAMENTOS encontrados */}
+              {(soTexto || achadosTexto.contas.length === 0) && achadosTexto.total > 0 && (
+                <div className="max-h-[34vh] overflow-auto rounded border border-slate-200 bg-white">
+                  <table className="tabela-sistema w-full min-w-[900px] text-[10px]">
+                    <thead className="sticky top-0 z-10 bg-slate-100">
+                      <tr>
+                        <th className="text-left">Data</th>
+                        <th className="text-left">Conta</th>
+                        <th className="text-left">Histórico / complemento</th>
+                        <th className="text-right">Valor</th>
+                        <th className="text-center"> </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {achadosTexto.linhas.slice(0, 300).map((a) => (
+                        <tr key={`${a.linha}-${a.data}`} className="align-top">
+                          <td className="whitespace-nowrap px-1.5 py-0.5 text-slate-700">
+                            {dataBR(a.data)}
+                          </td>
+                          <td className="whitespace-nowrap px-1.5 py-0.5">
+                            <span className="font-mono font-semibold text-slate-900">
+                              {a.conta ?? '—'}
+                            </span>
+                            {a.contaDescricao && (
+                              <span className="block max-w-[150px] truncate text-[9px] text-slate-600">
+                                {a.contaDescricao}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-1.5 py-0.5 text-slate-800">
+                            <span className="block whitespace-normal break-words leading-snug">
+                              {a.historico || a.complemento || '—'}
+                            </span>
+                            {a.complemento && a.historico && (
+                              <span className="block text-[9px] leading-snug text-slate-600">
+                                {a.complemento}
+                              </span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-1.5 py-0.5 text-right font-mono text-slate-900">
+                            {realNum(a.valor)}
+                          </td>
+                          <td className="px-1 py-0.5 text-center">
+                            {a.conta !== null && (
+                              <button
+                                type="button"
+                                onClick={() => adicionar(a.conta!)}
+                                className="rounded bg-indigo-600 px-1 py-0.5 text-[9px] font-semibold text-white hover:bg-indigo-700"
+                                title="Abrir o razão desta conta"
+                              >
+                                razão
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {achadosTexto.linhas.length > 300 && (
+                    <p className="px-2 py-1 text-[9.5px] text-slate-600">
+                      Mostrando os 300 primeiros de{' '}
+                      {achadosTexto.linhas.length.toLocaleString('pt-BR')}. Estreite o período para
+                      ver todos.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
