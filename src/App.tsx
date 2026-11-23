@@ -47,6 +47,10 @@ const App = () => (
             }
           >
             <Route path="/" element={<Index />} />
+            {/* RAIZ DEPOIS DO LOGIN → DIRETO NO SISTEMA.
+                Pedido: "peça sempre o login e direto movimento... pule esta tela".
+                O /dashboard é a visão geral; a tela de importar continua em /importar. */}
+            <Route path="/importar" element={<Index />} />
             <Route path="/pendentes" element={<TabelaPendentes />} />
             <Route path="/cartoes" element={<Pendentes />} />
             <Route path="/lancamentos" element={<Lancamentos />} />

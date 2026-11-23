@@ -10,6 +10,7 @@ import { useEffect, useMemo } from 'react'
 import { useApp, resumoTratamento } from '@/lib/engine'
 import SeletorTema from '@/components/SeletorTema'
 import MarcaAfc from '@/components/MarcaAfc'
+import CarregarEstado from '@/components/CarregarEstado'
 import { PeriodoRazaoHost, BarraSelecao } from '@/components/ContaLink'
 import { SystemThemeManager } from '@/lib/themeManager'
 import {
@@ -166,6 +167,11 @@ export default function Layout() {
 
   return (
     <div className="tema-orbe flex min-h-screen flex-col lg:flex-row">
+      {/* CARREGA O ESTADO DA CONTA EM QUALQUER TELA.
+          Pedido: "pule esta tela e vá direto no sistema" — sem isto, quem entrava e ia
+          direto para Pendentes/Razão/Exportar via "a planilha não está carregada", mesmo
+          com tudo gravado na conta. A tela de importar deixa de ser pedágio. */}
+      <CarregarEstado />
       {/* SIDEBAR: recebe .sidebar (exigido pelo tema) além das classes da tela. */}
       {/* LARGURA DO MENU: min 208px, crescendo até o rótulo mais longo.
           Antes era `w-52` fixo e o texto vazava por cima do conteúdo. A regra agora

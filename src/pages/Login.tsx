@@ -19,7 +19,7 @@
 //   Não guarda senha em lugar nenhum do código. A sessão fica no `authStore` do
 //   PocketBase (token com validade), e a cada abertura a sessão é revalidada.
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertCircle, KeyRound, LogIn, Mail, UserPlus } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
@@ -33,6 +33,25 @@ type Modo = 'entrar' | 'criar' | 'recuperar'
 
 export default function Login() {
   const navegar = useNavigate()
+  const local = useLocation()
+
+  // PARA ONDE IR DEPOIS DE ENTRAR — pedido do Alberto (23/11):
+  //   "peça sempre o login e direto movimento... pule esta tela e vá direto no sistema"
+  //
+  // Ele NÃO quer cair na tela de importar. Cai no Dashboard (visão do sistema), e a
+  // importação fica lá como um botão, para quando ele precisar.
+  // Se ele tentou abrir uma tela específica (Razão, Pendentes) e o login apareceu no
+  // caminho, volta para essa tela — que é o comportamento esperado de um portão.
+  const destino = (local.state as { de?: string } | null)?.de || '/dashboard'
+
+  // Marca a sessão como viva nesta aba: o Portão não pede login de novo ao navegar.
+  function marcarSessao(): void {
+    try {
+      sessionStorage.setItem('movimento-sessao-viva', '1')
+    } catch {
+      /* ignora */
+    }
+  }
   const [modo, setModo] = useState<Modo>('entrar')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -50,8 +69,10 @@ export default function Login() {
     setOcupado(true)
     try {
       await pb.collection('users').authWithPassword(email.trim(), senha)
-      toast.success('Entrou — seus dados são os mesmos em qualquer aparelho')
-      navegar('/', { replace: true })
+      marcarSessao()
+      // DIRETO NO SISTEMA — não passa pela tela de importar.
+      toast.success('Entrou — indo para o sistema')
+      navegar(destino, { replace: true })
     } catch {
       setErro('E-mail ou senha não conferem. Confira e tente de novo.')
     } finally {
@@ -78,10 +99,11 @@ export default function Login() {
         name: nome.trim() || undefined,
       })
       await pb.collection('users').authWithPassword(email.trim(), senha)
+      marcarSessao()
       toast.success(
         'Conta criada. Guarde o e-mail e a senha — é com eles que você entra em qualquer aparelho.',
       )
-      navegar('/', { replace: true })
+      navegar(destino, { replace: true })
     } catch (e) {
       const msg = e instanceof Error ? e.message : ''
       setErro(

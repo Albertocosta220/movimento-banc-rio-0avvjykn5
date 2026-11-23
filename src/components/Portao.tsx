@@ -20,11 +20,40 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 
+// SESSÃO SÓ NESTA ABERTURA — pedido do Alberto (23/11):
+//   "quero que sempre peça para login, e que pule esta tela e vá direto no sistema"
+//
+// Ele quer o login como porta de entrada TODA vez. O PocketBase guarda o token no
+// localStorage, que sobrevive a fechar e abrir o navegador — então sem isto ele entrava
+// direto e nunca via a tela de entrar.
+//
+// A marca `sessao-viva` fica em sessionStorage: existe enquanto a aba está aberta e
+// desaparece quando ela fecha. Então:
+//   • primeira abertura do dia (ou aba nova) → pede login;
+//   • recarregar a página no meio do trabalho → NÃO pede de novo (sessionStorage
+//     sobrevive ao F5), para não perder o fio da meada.
+// Se ele quiser sair, o botão Sair do menu limpa tudo.
+const MARCA_SESSAO = 'movimento-sessao-viva'
+
+function garantirsessaoNova(): void {
+  try {
+    const viva = sessionStorage.getItem(MARCA_SESSAO)
+    if (viva === '1') return // já entrou nesta aba: respeita a sessão
+    // Aba nova: derruba o token antigo para exigir o login.
+    if (pb.authStore.isValid || pb.authStore.token) pb.authStore.clear()
+    sessionStorage.setItem(MARCA_SESSAO, '1')
+  } catch {
+    /* sem sessionStorage, segue o comportamento padrão */
+  }
+}
+
 export default function Portao({ children }: { children: ReactNode }) {
   const local = useLocation()
-  const [estado, setEstado] = useState<'checando' | 'dentro' | 'fora'>(() =>
-    pb.authStore.isValid ? 'checando' : 'fora',
-  )
+  // Roda uma vez, antes da primeira checagem de sessão.
+  const [estado, setEstado] = useState<'checando' | 'dentro' | 'fora'>(() => {
+    garantirsessaoNova()
+    return pb.authStore.isValid ? 'checando' : 'fora'
+  })
 
   useEffect(() => {
     let vivo = true
